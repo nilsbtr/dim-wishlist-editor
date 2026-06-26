@@ -38,8 +38,8 @@ const EditWishlistIdWeaponHashRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/edit': typeof EditIndexRoute
-  '/edit/$wishlistId': typeof EditWishlistIdIndexRoute
+  '/edit/': typeof EditIndexRoute
+  '/edit/$wishlistId/': typeof EditWishlistIdIndexRoute
   '/edit/$wishlistId/weapon/$hash': typeof EditWishlistIdWeaponHashRoute
 }
 export interface FileRoutesByTo {
@@ -59,8 +59,8 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/edit'
-    | '/edit/$wishlistId'
+    | '/edit/'
+    | '/edit/$wishlistId/'
     | '/edit/$wishlistId/weapon/$hash'
   fileRoutesByTo: FileRoutesByTo
   to: '/' | '/edit' | '/edit/$wishlistId' | '/edit/$wishlistId/weapon/$hash'
@@ -91,14 +91,14 @@ declare module '@tanstack/react-router' {
     '/edit/': {
       id: '/edit/'
       path: '/edit'
-      fullPath: '/edit'
+      fullPath: '/edit/'
       preLoaderRoute: typeof EditIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/edit/$wishlistId/': {
       id: '/edit/$wishlistId/'
       path: '/edit/$wishlistId'
-      fullPath: '/edit/$wishlistId'
+      fullPath: '/edit/$wishlistId/'
       preLoaderRoute: typeof EditWishlistIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }

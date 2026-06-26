@@ -193,13 +193,13 @@ function WeaponDetail() {
                 className="group gap-2"
                 render={
                   <a
-                    href={`https://d2foundry.gg/w/${weaponHash}`}
+                    href={`https://destiny.report/w/${weaponHash}`}
                     target="_blank"
                     rel="noopener noreferrer"
                   />
                 }
               >
-                d2foundry.gg
+                destiny.report
                 <ExternalLink className="size-3 transition-transform group-hover:translate-x-0.5" />
               </Button>
             </div>

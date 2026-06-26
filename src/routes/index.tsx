@@ -209,11 +209,11 @@ function HomePage() {
                     size="sm"
                     className="group gap-2"
                     render={
-                      <a href="https://d2foundry.gg" target="_blank" rel="noopener noreferrer" />
+                      <a href="https://destiny.report" target="_blank" rel="noopener noreferrer" />
                     }
                   >
                     <span className="size-4 rounded bg-gradient-to-br from-rose-400 to-rose-600" />
-                    d2foundry.gg
+                    destiny.report
                     <ExternalLink className="size-3 transition-transform group-hover:translate-x-0.5" />
                   </Button>
                 </div>

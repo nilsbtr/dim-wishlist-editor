@@ -1,0 +1,156 @@
+import type { Armory, PerkColumn, PerkOption } from './armory.ts'
+
+export type Verdict = 'good' | 'trash'
+
+/**
+ * Chosen perks by socket index. Perks in one socket are alternatives, sockets combine with "and".
+ * A missing socket means "any".
+ *
+ * Negative keys hold perks from imported lists that fit no column of the weapon. They still count
+ * as "and", so nothing is lost or silently changed.
+ */
+export type Perks = Record<number, number[]>
+
+export interface RollContent {
+  weapon: number
+  verdict: Verdict
+  /** "PvE", "PvP", a custom word, or empty. */
+  usage: string
+  notes: string
+  perks: Perks
+}
+
+/** Sockets with a choice, in the order of the weapon's columns, unmatched ones last. */
+export const chosenColumns = (perks: Perks): [socket: number, hashes: number[]][] =>
+  Object.entries(perks)
+    .map(([socket, hashes]): [number, number[]] => [Number(socket), hashes])
+    .filter(([, hashes]) => hashes.length > 0)
+    .toSorted(([a], [b]) => (a < 0 ? Infinity : a) - (b < 0 ? Infinity : b) || b - a)
+
+export const isChosen = (perks: Perks, socket: number, option: PerkOption) =>
+  option.hashes.some((hash) => perks[socket]?.includes(hash))
+
+export function togglePerk(perks: Perks, socket: number, option: PerkOption): Perks {
+  const { [socket]: current = [], ...others } = perks
+  const rest = current.filter((hash) => !option.hashes.includes(hash))
+  const next = rest.length < current.length ? rest : [...current, ...option.hashes]
+  return next.length > 0 ? { ...others, [socket]: next } : others
+}
+
+/** Every combination of alternatives becomes one line in a DIM wish list. */
+export const countLines = (perks: Perks) =>
+  chosenColumns(perks).reduce((count, [, hashes]) => count * hashes.length, 1)
+
+/** The columns a player sees as parts of the gun: barrel, magazine, sight and so on. */
+export const isPart = (column: PerkColumn) =>
+  !/^(Trait|Origin|Intrinsic|Sword Frame|Catalyst)/.test(column.label)
+
+/**
+ * For each roll the index of an earlier roll that already matches everything it could match, or
+ * -1. DIM uses the first match, so such a roll never shows up.
+ */
+export function findHidden(rolls: Pick<RollContent, 'perks'>[]): number[] {
+  const columns = rolls.map(({ perks }) => new Map(chosenColumns(perks)))
+  return columns.map((mine, index) =>
+    columns.slice(0, index).findIndex((earlier) =>
+      [...earlier].every(([socket, hashes]) => {
+        const own = mine.get(socket)
+        return own !== undefined && own.every((hash) => hashes.includes(hash))
+      }),
+    ),
+  )
+}
+
+/** The roll as a sentence, for newcomers and screen readers. */
+export function describeRoll(armory: Armory, weapon: number, perks: Perks): string {
+  const parts = chosenColumns(perks).map(([, hashes]) => {
+    const names = [
+      ...new Set(hashes.map((hash) => armory.plug(hash)?.name ?? `Unknown perk ${hash}`)),
+    ]
+    return names.length > 2
+      ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
+      : names.join(' or ')
+  })
+  if (parts.length === 0) return `Any ${armory.weapon(weapon)?.name ?? 'copy'}`
+  return parts.join(', and ')
+}
+
+/**
+ * Finds the columns for groups of perks that belong together, such as one line of a wish list.
+ * A perk can exist in two columns, so this looks for the assignment that places the most groups.
+ * Groups without a column get negative sockets.
+ */
+export function assignSockets(armory: Armory, weapon: number, groups: number[][]): number[] {
+  const columns = armory.columns(weapon)
+  const candidates = groups.map((group) =>
+    columns
+      .map(({ socket, options }) => ({
+        socket,
+        fitting: group.filter((perk) => options.some(({ hashes }) => hashes.includes(perk))).length,
+      }))
+      .filter(({ fitting }) => fitting > 0)
+      .toSorted((a, b) => b.fitting - a.fitting)
+      .map(({ socket }) => socket),
+  )
+  let best: (number | undefined)[] = []
+  let bestCount = -1
+  const attempt = (index: number, chosen: (number | undefined)[], count: number) => {
+    if (bestCount === groups.length || count + groups.length - index <= bestCount) return
+    if (index === groups.length) {
+      best = [...chosen]
+      bestCount = count
+      return
+    }
+    for (const socket of candidates[index]!)
+      if (!chosen.includes(socket)) attempt(index + 1, [...chosen, socket], count + 1)
+    attempt(index + 1, [...chosen, undefined], count)
+  }
+  attempt(0, [], 0)
+
+  let unmatched = 0
+  return best.map((socket) => socket ?? --unmatched)
+}
+
+/** Builds the perks of a roll from groups of alternatives whose columns are not known. */
+export function placeGroups(armory: Armory, weapon: number, groups: number[][]): Perks {
+  const filled = groups.filter((group) => group.length > 0)
+  const sockets = assignSockets(armory, weapon, filled)
+  return Object.fromEntries(filled.map((group, index) => [sockets[index]!, group]))
+}
+
+/** True if the roll contains perks that this weapon does not have. */
+export const hasUnmatched = (armory: Armory, { weapon, perks }: RollContent) =>
+  chosenColumns(perks).some(([socket, hashes]) => {
+    const column = armory.columns(weapon).find((entry) => entry.socket === socket)
+    return !hashes.every((hash) => column?.options.some((option) => option.hashes.includes(hash)))
+  })
+
+/**
+ * Moves a roll to another version of the weapon. Only perks that version really has are kept.
+ * `lost` names columns where nothing was left; copying those would match far too much.
+ */
+export function adaptPerks(armory: Armory, perks: Perks, target: number) {
+  const columns = armory.columns(target)
+  const adapted: Perks = {}
+  const lost: string[] = []
+  const dropped: string[] = []
+
+  for (const [, hashes] of chosenColumns(perks)) {
+    const names = new Set(hashes.map((hash) => armory.plug(hash)?.name))
+    const [best] = columns
+      .filter(({ socket }) => !adapted[socket])
+      .map(({ socket, options }) => ({
+        socket,
+        options: options.filter(({ name, status }) => names.has(name) && status !== 'unlikely'),
+      }))
+      .toSorted((a, b) => b.options.length - a.options.length)
+    const kept = best?.options ?? []
+    const keptNames = new Set(kept.map(({ name }) => name))
+    const missing = [...names].flatMap((name) => (name && !keptNames.has(name) ? [name] : []))
+    if (best && kept.length > 0) {
+      adapted[best.socket] = kept.flatMap((option) => option.hashes)
+      dropped.push(...missing)
+    } else lost.push(missing.join(' or '))
+  }
+  return { perks: adapted, dropped, lost }
+}

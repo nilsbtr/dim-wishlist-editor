@@ -4,7 +4,13 @@ import react from '@vitejs/plugin-react'
 import { nitro } from 'nitro/vite'
 import { defineConfig } from 'vite-plus'
 
-const generated = ['src/routeTree.gen.ts', 'data/**', 'docs/research/**']
+// Generated files and copies of other people's code stay as they are.
+const generated = [
+  'src/routeTree.gen.ts',
+  'data/**',
+  'docs/research/**',
+  'src/domain/dim/vendor/{types,wishlist-file,wishlists}.ts',
+]
 
 export default defineConfig(({ mode }) => ({
   server: { port: 3100 },
@@ -41,6 +47,8 @@ export default defineConfig(({ mode }) => ({
       'unicorn/consistent-function-scoping': 'off',
       // Files and network answers are typed where they are read.
       'typescript/no-unsafe-type-assertion': 'off',
+      // The second argument of expect() is the message shown on failure.
+      'vitest/valid-expect': ['error', { maxArgs: 2 }],
       'import/no-unassigned-import': ['error', { allow: ['**/*.css'] }],
     },
     options: { typeAware: true, typeCheck: true },

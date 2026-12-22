@@ -27,7 +27,7 @@ export function enhancedBy(upgrade: Upgrade, { label }: Pick<PerkColumn, 'label'
 
 export const TAG_LABELS: Record<WeaponTag, string> = {
   craftable: 'Craftable',
-  reshapeable: 'Can be enhanced',
+  enhanceable: 'Enhanceable',
   adept: 'Adept',
   holofoil: 'Holofoil',
 }

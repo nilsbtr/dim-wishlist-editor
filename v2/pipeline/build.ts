@@ -65,8 +65,8 @@ export function buildDataset(m: Manifest, evidence: Evidence, problems: Problems
   for (const weapon of items) {
     const recipe = recipes.get(weapon.hash)
     const columns = readColumns(m, weapon, recipe, enhanced, evidence, problems)
-    const isEnhanceable = columns.some(({ pool }) => pool.some(([, , enhanceable]) => enhanceable))
-    const upgrade = isEnhanceable && upgradeOf(m, weapon, recipe)
+    const upgrade = upgradeOf(m, weapon, recipe)
+    const hasEnhanced = columns.some(({ pool }) => pool.some(([, , enhanceable]) => enhanceable))
     const { column, catalyst } = readCatalyst(m, weapon)
     if (column) columns.push(column)
 
@@ -80,7 +80,7 @@ export function buildDataset(m: Manifest, evidence: Evidence, problems: Problems
       describeWeapon(
         m,
         weapon,
-        { recipe, patterns, intrinsics, choosesElement: choosesElement(m, weapon) },
+        { recipe, upgrade, patterns, intrinsics, choosesElement: choosesElement(m, weapon) },
         watermarks.id,
         problems,
       ),
@@ -90,7 +90,7 @@ export function buildDataset(m: Manifest, evidence: Evidence, problems: Problems
       ...(catalyst && { catalyst }),
       statGroup: weapon.stats?.statGroupHash ?? 0,
       stats: statRows(weapon, knownStats),
-      ...(upgrade && { upgrade }),
+      ...(upgrade && hasEnhanced && { upgrade }),
       columns: columns.map((entry) => [entry.socketIndex, entry.label, pools.id(entry.pool)]),
     }
     if (frame) usedPlugs.add(frame.hash)

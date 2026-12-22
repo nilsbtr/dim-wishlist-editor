@@ -63,6 +63,9 @@ export type Enhanced = ReturnType<typeof pairEnhanced>
 /**
  * How a weapon's perks get enhanced, if at all. The game says so on the upgrades themselves:
  * gear tier 2 enhances traits, tier 4 the parts and tier 5 the origin trait.
+ *
+ * Enhanced perks in the pools prove nothing. Marsilion-C lists them, but Bungie said in update
+ * 7.1.0 that it can neither be shaped nor enhanced, and it has no socket for it.
  */
 export function upgradeOf(
   m: Manifest,

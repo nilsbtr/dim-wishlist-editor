@@ -5,7 +5,7 @@ type Value = string | number
 
 /** The game's own order. Values that are missing here follow in alphabetical order. */
 const ORDER: Value[] =
-  'Kinetic Energy Power Arc Solar Void Stasis Strand Primary Special Heavy Exotic Legendary Rare Uncommon Common craftable reshapeable adept holofoil'.split(
+  'Kinetic Energy Power Arc Solar Void Stasis Strand Primary Special Heavy Exotic Legendary Rare Uncommon Common craftable enhanceable adept holofoil'.split(
     ' ',
   )
 const rank = (value: Value | undefined) => {

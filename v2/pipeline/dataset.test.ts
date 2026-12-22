@@ -145,6 +145,19 @@ describe('enhanced perks', () => {
     expect(enhanceable(hash)).toEqual(columns)
   })
 
+  it('are named by the tag of a weapon whose copies can be enhanced', () => {
+    for (const { hash, tags } of catalog.weapons)
+      expect(tags?.includes('enhanceable') ?? false).toBe(
+        rolls.weapons[hash]!.upgrade === 'enhance',
+      )
+    // destiny.report lists 345 and counts the 36 raid Adepts as tiered. One of them is Marsilion-C.
+    const [marsilion] = named('Marsilion-C')
+    expect(rolls.weapons[marsilion!.hash]!.upgrade).toBeUndefined()
+    expect(
+      catalog.weapons.filter(({ tags }) => tags?.includes('enhanceable')).length,
+    ).toBeGreaterThanOrEqual(380)
+  })
+
   it('have their own text and stats where those differ', () => {
     const quickdraw = plugNamed('Quickdraw')
     expect(quickdraw.stats).toBeUndefined()

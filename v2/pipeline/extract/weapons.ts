@@ -5,6 +5,7 @@ import type {
   Element,
   Rarity,
   Slot,
+  Upgrade,
   WeaponTag,
 } from '../../src/domain/dataset.ts'
 import { categoryOf, EXOTIC, type Item, type Manifest, nameOf, tierOf } from '../manifest.ts'
@@ -88,6 +89,7 @@ function championsOf(m: Manifest, weapon: Item, intrinsics: Item[], problems: Pr
 
 export interface WeaponContext {
   recipe: Item | undefined
+  upgrade: Upgrade | undefined
   patterns: Set<string>
   /** All frames or intrinsics the weapon can have. */
   intrinsics: Item[]
@@ -98,18 +100,19 @@ export interface WeaponContext {
 export function describeWeapon(
   m: Manifest,
   weapon: Item,
-  { recipe, patterns, intrinsics, choosesElement }: WeaponContext,
+  { recipe, upgrade, patterns, intrinsics, choosesElement }: WeaponContext,
   watermarkIndex: (path: string) => number,
   problems: Problems,
 ): CatalogWeapon {
   const { hash } = weapon
   const name = nameOf(weapon)
   const tags: WeaponTag[] = []
-  if (recipe) {
-    if (patterns.has(name) && !weapon.isAdept) tags.push('craftable')
-    else if (weapon.isAdept) tags.push('reshapeable')
+  // The recipes of raid Adepts only reshape copies that have been enhanced.
+  if (recipe && !weapon.isAdept) {
+    if (patterns.has(name)) tags.push('craftable')
     else problems.add(`${name} (${hash}) has a recipe but no pattern`)
   }
+  if (upgrade === 'enhance') tags.push('enhanceable')
   if (weapon.isAdept) tags.push('adept')
   if (weapon.isHolofoil) tags.push('holofoil')
 

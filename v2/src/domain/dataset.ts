@@ -10,8 +10,11 @@ export type Slot = 'Kinetic' | 'Energy' | 'Power'
 export type Ammo = 'Primary' | 'Special' | 'Heavy'
 export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'Legendary' | 'Exotic'
 export type Champion = 'Barrier' | 'Overload' | 'Unstoppable'
-/** `reshapeable` weapons are raid Adepts that can be enhanced but have no pattern to craft. */
-export type WeaponTag = 'craftable' | 'reshapeable' | 'adept' | 'holofoil'
+/**
+ * `enhanceable` weapons can be enhanced copy by copy, see `Upgrade`. Newer ones have gear tiers
+ * instead.
+ */
+export type WeaponTag = 'craftable' | 'enhanceable' | 'adept' | 'holofoil'
 
 export interface CatalogWeapon {
   hash: number

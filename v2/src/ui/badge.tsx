@@ -162,7 +162,7 @@ export const AmmoBadge = ({ ammo }: { ammo: Ammo }) => (
 const TAG_ICONS: Record<WeaponTag, [icon: typeof Gem, tone: string]> = {
   adept: [Gem, 'Exotic'],
   craftable: [Wrench, 'Solar'],
-  reshapeable: [ChevronsUp, 'Exotic'],
+  enhanceable: [ChevronsUp, 'Exotic'],
   holofoil: [Sparkles, 'Arc'],
 }
 

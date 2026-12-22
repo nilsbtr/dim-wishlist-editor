@@ -13,7 +13,7 @@ const FULL = 10
 
 /**
  * The game adds the gear tier to every stat of a masterwork, but no definition says so. Checked
- * against copies in the game, see `docs/research/masterworks.md`.
+ * against copies in the game, see `docs/stat-differences.md`.
  */
 const GEAR_TIER = 5
 /** The same for Adepts: a fully enhanced one gets this much more than its frame says. */

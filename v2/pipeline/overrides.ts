@@ -1,6 +1,6 @@
 /**
  * Facts the manifest does not contain or gets wrong. Each entry was checked by hand; see
- * `docs/research`. The build fails when an entry no longer matches a weapon.
+ * `docs/workarounds.md`. The build fails when an entry no longer matches a weapon.
  */
 
 /**

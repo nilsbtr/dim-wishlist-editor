@@ -37,18 +37,14 @@ src/
   ui/         theme and shared components
   routes/     addresses
 e2e/          browser tests
-docs/         research behind the dataset
+docs/         where the weapon data comes from and how stats are calculated
 ```
 
 ## Weapon data
 
 The dataset is built from Bungie's manifest and committed, so the app never depends on Bungie's API while it runs. A daily workflow looks for a new manifest, builds and validates the dataset, and opens a pull request that lists new weapons and changed perks.
 
-Bungie flags every perk as available, even impossible ones. Perks that no real weapon has are therefore marked as unlikely and hidden until asked for, based on [observed rolls](https://github.com/devinamar/d2-perk-popularity). [docs/research](docs/research/README.md) explains how the data was checked.
-
-Enhanced perks are not perks of their own, because DIM treats both versions as the same. The dataset only keeps what the enhanced version changes, its text and its stats, and which weapons can really have it: the shared pools list it even for weapons without any upgrades.
-
-Masterworks count in full, and on tiered weapons as on a copy of gear tier 5, where they improve several stats. The manifest does not say so in numbers, see [docs/research/masterworks.md](docs/research/masterworks.md).
+[docs](docs/README.md) describes all of it: the sources, how each field is filled, how stats are calculated, where they differ from destiny.report and DIM, and what to do if an update of the game stops the build.
 
 ## Publishing to GitHub
 

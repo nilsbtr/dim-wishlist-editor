@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { nitro } from 'nitro/vite'
 import { defineConfig } from 'vite-plus'
 
-const generated = ['src/routeTree.gen.ts', 'public/data/**', 'docs/research/**']
+const generated = ['src/routeTree.gen.ts', 'data/**', 'docs/research/**']
 
 export default defineConfig(({ mode }) => ({
   server: { port: 3100 },
@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => ({
     printWidth: 100,
     semi: false,
     singleQuote: true,
-    ignorePatterns: [...generated, 'pnpm-lock.yaml'],
+    ignorePatterns: [...generated, 'pipeline/evidence/**', 'pnpm-lock.yaml'],
   },
   lint: {
     plugins: ['typescript', 'react', 'jsx-a11y', 'import', 'unicorn', 'vitest'],
@@ -38,6 +38,9 @@ export default defineConfig(({ mode }) => ({
     rules: {
       'react/react-in-jsx-scope': 'off',
       'react/rules-of-hooks': 'error',
+      'unicorn/consistent-function-scoping': 'off',
+      // Files and network answers are typed where they are read.
+      'typescript/no-unsafe-type-assertion': 'off',
       'import/no-unassigned-import': ['error', { allow: ['**/*.css'] }],
     },
     options: { typeAware: true, typeCheck: true },

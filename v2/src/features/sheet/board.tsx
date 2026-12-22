@@ -85,7 +85,7 @@ export function Board({ editor, wanted }: BoardProps) {
   )
   const hasGhost =
     !isTesting && (compared !== undefined || (changed >= 0 && ghost[changed] !== stops[changed]))
-  const view = `${active?.id} ${test.settled}`
+  const view = `${active?.id} ${test.settled} ${hasStrip}`
   const seen = useRef<string>(undefined)
   useEffect(() => {
     if (seen.current === view || !board.current) return

@@ -3,8 +3,9 @@
 @import '@fontsource-variable/source-serif-4/wght.css';
 
 /*
- * Neutral surfaces and one amber accent. Everything that is picked, active or the main action is
- * amber. The game's own colors (elements, rarities, ammo) only appear on small badges and icons.
+ * Neutral surfaces and one amber accent. Only picked perks, their line and the main action are
+ * amber. The light theme is warm paper, never plain white. The game's own colors (elements,
+ * rarities, ammo) only appear on small badges and icons.
  *
  * `theme.test.ts` checks the contrast of all colors in both themes.
  */

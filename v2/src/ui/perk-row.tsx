@@ -117,12 +117,14 @@ export function PerkFace(props: PerkFaceProps) {
         )}
       </span>
       {picked.length > 1 && lit && (
-        <Rank className="ml-auto @max-[9.5rem]/column:absolute @max-[9.5rem]/column:bottom-0 @max-[9.5rem]/column:left-(--badge)">
+        <Rank className="ml-auto @max-[11.5rem]/column:absolute @max-[11.5rem]/column:bottom-0.5 @max-[11.5rem]/column:left-(--badge)">
           {rank + 1}
         </Rank>
       )}
       {/* Not where the name would have to make room for it. */}
-      {next > 1 && <Rank className="absolute bottom-0 left-(--badge) animate-appear">{next}</Rank>}
+      {next > 1 && (
+        <Rank className="absolute bottom-0.5 left-(--badge) animate-appear">{next}</Rank>
+      )}
       {drop && <span className="sr-only"> Dropped.</span>}
       {drop?.roll && (
         <MarkTag mark={drop.mark} delay={drop.delay} className="right-1">

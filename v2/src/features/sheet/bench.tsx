@@ -59,7 +59,7 @@ function StatsBar({ editor }: { editor: RollEditor }) {
  * the numbers move, and takes no room of its own.
  */
 const TrialTag = ({ option, first, replaces, rank, changes }: Trial) => (
-  <p className="pointer-events-none absolute -top-3.5 left-3 z-5 flex h-7 max-w-[calc(100%-1.5rem)] animate-appear items-center gap-3 rounded-full border bg-float px-3 text-note whitespace-nowrap text-quiet shadow-float max-md:hidden xl:left-4">
+  <p className="pointer-events-none absolute -top-3.5 tight:-top-6.5 left-3 z-5 flex h-7 max-w-[calc(100%-1.5rem)] animate-appear items-center gap-3 rounded-full border bg-float px-3 text-note whitespace-nowrap text-quiet shadow-float max-md:hidden xl:left-4">
     <span className="truncate">
       <b className="font-semibold text-ink">{option.name}</b>
       {replaces ? ' as the only choice' : rank > 1 && ` as choice ${rank}`}

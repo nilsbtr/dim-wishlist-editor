@@ -26,6 +26,8 @@ DIM's perk table ──┘                                             only comp
 | [build-and-updates.md](build-and-updates.md) | What is in the files, what is checked, and how do updates work?        |
 | [research/](research/README.md)              | The first extraction and two audits, kept as a record                  |
 
+Not about data: [repository.md](repository.md) lists the settings of the repository on GitHub.
+
 ## Words
 
 | Word     | Meaning                                                                                |

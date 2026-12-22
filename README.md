@@ -2,6 +2,13 @@
 
 Create weapon wishlists for [Destiny Item Manager](https://destinyitemmanager.com) in the browser: pick the perks you want on a weapon, order them, mark rolls as good or trash, and load the result in DIM. Drop a random copy of a weapon to see what DIM will make of it.
 
+**[Open the editor](https://wishlist.punchedyou.de)**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.jpg">
+  <img src="docs/images/editor-light.jpg" alt="A weapon in the editor: its perks in columns with the chosen ones highlighted, its stats below, and the saved rolls beside them">
+</picture>
+
 Wishlists are stored in the browser. There is no account and no database. Publishing to GitHub is optional.
 
 On the domain of the first version, the wishlists it saved in a browser are copied over on the first visit.
@@ -37,7 +44,7 @@ src/
   ui/         theme and shared components
   routes/     addresses
 e2e/          browser tests
-docs/         where the weapon data comes from and how stats are calculated
+docs/         where the weapon data comes from, how stats are calculated, settings of the repository
 ```
 
 ## Weapon data
@@ -61,3 +68,16 @@ Users can sign in and publish a wishlist as an unlisted Gist, which gives them a
 3. Restart the server.
 
 The app only asks for access to Gists. The token is kept in an encrypted cookie that scripts in the page cannot read, and nothing is stored on the server.
+
+## Contributing
+
+Bug reports, corrections of weapon data and ideas are welcome as [issues](https://github.com/nilsbtr/dim-wishlist-editor/issues/new/choose). Pull requests from outside are closed for now, see [CONTRIBUTING](.github/CONTRIBUTING.md). Please report security problems [in private](.github/SECURITY.md).
+
+## Credits and license
+
+The code is available under the [MIT license](LICENSE). It builds on the work of others:
+
+- [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT): its parser for wishlists runs in the tests, and [d2-additional-info](https://github.com/DestinyItemManager/d2-additional-info) confirms which perks have an enhanced version.
+- [d2-perk-popularity](https://github.com/devinamar/d2-perk-popularity) (MIT): perks seen on real weapons.
+
+This is a fan project and not affiliated with Bungie or Destiny Item Manager. Destiny, its weapon data, icons and pictures belong to Bungie.

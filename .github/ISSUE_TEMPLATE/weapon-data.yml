@@ -1,0 +1,41 @@
+name: Wrong weapon data
+description: A perk, stat, source or other fact about a weapon is wrong or missing
+labels: [weapon data]
+body:
+  - type: markdown
+    attributes:
+      value: The data is updated once a day. [How stats are calculated, and where they differ from other sites on purpose](https://github.com/nilsbtr/dim-wishlist-editor/blob/main/docs/stat-differences.md)
+  - type: input
+    id: weapon
+    attributes:
+      label: Link to the weapon
+      description: From light.gg or destiny.report. Many weapons exist in several versions, and the link says which one it is.
+      placeholder: https://www.light.gg/db/items/4219826183/
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong?
+      options:
+        - A perk is missing
+        - A perk cannot be on this weapon
+        - A stat
+        - A masterwork or catalyst
+        - An enhanced perk
+        - Source, season, element or another fact
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What does the app show, and what is right?
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: How do you know?
+      description: A picture from the game is best. For stats, please say which perks, masterwork, mod and gear tier the copy has.
+    validations:
+      required: true

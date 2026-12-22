@@ -2,7 +2,13 @@
   "name": "dim-wishlist-editor",
   "version": "2.0.0",
   "private": true,
+  "homepage": "https://wishlist.punchedyou.de",
+  "bugs": "https://github.com/nilsbtr/dim-wishlist-editor/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nilsbtr/dim-wishlist-editor.git"
+  },
   "type": "module",
   "imports": {
     "#/*": "./src/*"

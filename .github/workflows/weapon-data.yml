@@ -8,17 +8,22 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency: weapon-data
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # to push the branch
+      pull-requests: write # to open it
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
 
@@ -42,10 +47,11 @@ jobs:
           node pipeline/changes.ts > "$RUNNER_TEMP/changes.md"
           if [ -s "$RUNNER_TEMP/changes.md" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.build.outputs.changed
       - name: Test
-        # Pull requests opened by a workflow do not start other workflows, so the tests run here.
+        # CI waits for a click on "Approve workflows to run" when a workflow opened the pull request.
+        # Testing here as well means that broken data is never proposed.
         if: steps.build.outputs.changed
         run: |
           pnpm install --frozen-lockfile
@@ -56,6 +62,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Only this step can write, so no installed package ever gets the token.
+          gh auth setup-git
           branch=data/manifest-update
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

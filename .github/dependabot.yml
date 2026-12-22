@@ -1,0 +1,37 @@
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Berlin
+    # Bad releases are usually found within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      # The first group that fits wins. `vite` in package.json and pnpm-workspace.yaml has to match vite-plus, so check both by hand.
+      toolchain:
+        patterns: ['vite', 'vite-plus', 'vitest']
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The React Compiler plugin only works with 0.156 for now.
+      - dependency-name: oxc-transform-react
+        versions: ['>=0.157.0']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

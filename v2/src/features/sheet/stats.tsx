@@ -16,7 +16,7 @@ export function Stats({ stats, changed = [], className }: StatsProps) {
   const bars = stats.filter(({ numeric }) => !numeric)
   const numbers = stats.filter(({ numeric }) => numeric)
   return (
-    <dl className={cx('grid gap-y-2.5 text-note short:gap-y-1.5', className)}>
+    <dl className={cx('grid gap-y-2.5 text-note tight:gap-y-1 tight:leading-4', className)}>
       {[...bars, ...numbers].map((stat) => (
         <div
           key={stat.hash}
@@ -31,7 +31,7 @@ export function Stats({ stats, changed = [], className }: StatsProps) {
           {!stat.numeric && (
             <dd
               aria-hidden
-              className="relative col-span-2 mt-1 h-1 overflow-hidden rounded-full bg-ink/10 transition-opacity duration-150 group-data-still/stat:opacity-45"
+              className="relative col-span-2 mt-1 h-1 tight:mt-0.5 overflow-hidden rounded-full bg-ink/10 transition-opacity duration-150 group-data-still/stat:opacity-45"
             >
               <Bar {...stat} />
             </dd>
@@ -98,7 +98,7 @@ function Bar({ base, low, high }: StatPreview) {
 
 function Value({ base, low, high, conditional }: StatPreview) {
   const [loses, gains] = [low < base, high > base]
-  const tone = loses && gains ? 'text-accent-ink' : loses ? 'text-trash' : gains && 'text-good'
+  const tone = loses && gains ? 'text-ink' : loses ? 'text-trash' : gains && 'text-good'
   return (
     <dd
       className={cx(

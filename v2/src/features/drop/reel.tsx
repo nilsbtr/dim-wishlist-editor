@@ -118,8 +118,8 @@ function Meaning({ fits, asked }: Outcome) {
   if (fits)
     return (
       <>
-        <Check {...symbol} className="shrink-0 text-accent-ink" />
-        <span className="font-medium text-accent-ink">Fits</span>
+        <Check {...symbol} className="shrink-0 text-ink" />
+        <span className="font-semibold text-ink">Fits</span>
       </>
     )
   const [first, ...others] = asked

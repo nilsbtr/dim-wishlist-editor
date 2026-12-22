@@ -5,7 +5,7 @@ import type { ComponentProps } from 'react'
 
 import type { PerkOption } from '../../domain/armory.ts'
 import { STATUS_LABELS } from '../../domain/labels.ts'
-import { isChosen } from '../../domain/roll.ts'
+import { chosenOptions, isChosen } from '../../domain/roll.ts'
 import type { StatChange } from '../../domain/stats.ts'
 import { BottomSheet } from '../../ui/bottom-sheet.tsx'
 import { Button, buttonClass } from '../../ui/button.tsx'
@@ -59,14 +59,26 @@ export const PerkDetails = ({ editor }: { editor: RollEditor }) => (
 
 /** What a finger gets instead of the popup, with room to act on it. */
 function PerkSheet({ editor, socket, option }: Payload & { editor: RollEditor }) {
-  const isPicked = isChosen(editor.perks, socket, option)
+  const { perks, columns } = editor
+  const isPicked = isChosen(perks, socket, option)
+  const column = columns.find((other) => other.socket === socket)
+  const hasOthers = column && chosenOptions(column, perks).some((other) => other !== option)
   return (
     <div data-verdict={editor.active?.verdict} className="flex items-start gap-3.5">
       <PerkIcon plug={option.plug} lit={isPicked ? 'first' : undefined} className="mt-0.5" />
       <div className="min-w-0 grow text-small">
         <Explanation option={option} effects={editor.effectsOf(socket, option)} />
-        <div className="mt-5 flex justify-end gap-2.5">
-          <Drawer.Close className={buttonClass({ look: 'quiet' }, 'h-11')}>Close</Drawer.Close>
+        <div className="mt-5 flex flex-wrap justify-end gap-2.5">
+          {hasOthers ? (
+            <Drawer.Close
+              className={buttonClass({ look: 'outline' }, 'h-11')}
+              onClick={() => editor.pick(socket, option, true)}
+            >
+              Only this one
+            </Drawer.Close>
+          ) : (
+            <Drawer.Close className={buttonClass({ look: 'quiet' }, 'h-11')}>Close</Drawer.Close>
+          )}
           <Drawer.Close
             render={<Button look={isPicked ? 'outline' : 'primary'} className="h-11" />}
             onClick={() => editor.pick(socket, option)}
@@ -80,6 +92,12 @@ function PerkSheet({ editor, socket, option }: Payload & { editor: RollEditor })
   )
 }
 
+/** Never over the next traits, because those are what players compare while they read. */
+const sideOf = ({ columns }: RollEditor, socket: number) => {
+  const next = columns[columns.findIndex((column) => column.socket === socket) + 1]
+  return next?.label.startsWith('Trait') ? 'left' : 'right'
+}
+
 function PerkPopup({ editor }: { editor: RollEditor }) {
   return (
     // It may cover the rolls, so it leaves with the pointer instead of staying open under it.
@@ -87,7 +105,7 @@ function PerkPopup({ editor }: { editor: RollEditor }) {
       {({ payload }) => (
         <Tooltip.Portal>
           <Tooltip.Positioner
-            side="right"
+            side={payload ? sideOf(editor, payload.socket) : 'right'}
             align="center"
             sideOffset={8}
             className="pointer-events-none z-40"
@@ -115,7 +133,8 @@ function Explanation({ option, effects }: { option: PerkOption; effects: StatCha
       {status && <p className="text-note text-quiet">{status[1]}</p>}
       <p className="mt-1.5 whitespace-pre-line text-ink/85">{option.plug.description}</p>
       {effects.length > 0 && (
-        <ul className="mt-2.5 flex flex-wrap gap-1.5">
+        <ul className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <li className="mr-1 text-note text-quiet">On its own</li>
           {effects.map(({ name, by }) => (
             <li
               key={name}

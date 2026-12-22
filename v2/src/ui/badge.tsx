@@ -138,7 +138,7 @@ export const Count = ({
   <span
     className={cx(
       'inline-grid h-5.5 min-w-5.5 shrink-0 place-items-center rounded-full px-1.5 text-note leading-none font-semibold tabular-nums',
-      solid ? 'bg-accent text-on-accent' : 'bg-accent/14 text-accent-ink',
+      solid ? 'bg-ink text-ground' : 'bg-ink/9 text-ink',
       className,
     )}
     {...props}

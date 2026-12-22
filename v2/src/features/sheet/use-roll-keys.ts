@@ -1,4 +1,4 @@
-import { isSmallScreen } from '../../ui/screen.ts'
+import { isPhone, isSmallScreen } from '../../ui/screen.ts'
 import { useShortcut } from '../../ui/use-shortcut.ts'
 import { closePerkDetails } from './perk-details.tsx'
 import { notesField } from './roll-panel.tsx'
@@ -36,7 +36,7 @@ export function useRollKeys(editor: RollEditor) {
     closePerkDetails()
     test.start()
     // The copy drops inside of it.
-    if (isSmallScreen()) setDrawer({ open: true, tab: 'stats' })
+    if (isPhone()) setDrawer({ open: true, tab: 'stats' })
   })
   useShortcut('Escape', test.close, { ignoreInputs: true, enabled: test.run !== undefined })
 }

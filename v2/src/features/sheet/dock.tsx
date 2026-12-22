@@ -55,29 +55,35 @@ export function Dock({ editor }: { editor: RollEditor }) {
             )}
           </span>
           <span
-            className={cx(
-              'flex items-center gap-1.5 text-note',
-              state ? 'text-warn' : 'text-quiet',
-            )}
+            className={cx('flex items-center gap-1.5 text-note', state ? 'text-ink' : 'text-quiet')}
           >
-            {state && <TriangleAlert size={14} aria-hidden className="shrink-0" />}
+            {state && <TriangleAlert size={14} aria-hidden className="shrink-0 text-warn" />}
             <span className="truncate">
               {state ?? result ?? (active ? titleOf(columns, perks) : 'Tap a perk to start it')}
             </span>
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1.5 text-small font-semibold">
-          Rolls and stats
+          Rolls<span className="-ml-0.5 md:hidden">and stats</span>
           <ChevronUp size={18} aria-hidden className="text-quiet" />
         </span>
       </Drawer.Trigger>
-      <BottomSheet label="Rolls and stats" {...(drawer.writing && { initialFocus: notesField })}>
+      <BottomSheet label="Rolls" {...(drawer.writing && { initialFocus: notesField })}>
         <div className="sticky top-0 z-4 -mx-4 flex items-center gap-2.5 bg-float px-4 py-3">
+          {/* Tablets have the stats below the perks. */}
+          <h2
+            className={cx(
+              'grow font-serif text-title font-bold tracking-tight max-md:hidden',
+              tab === 'stats' && 'hidden',
+            )}
+          >
+            Rolls
+          </h2>
           <Segmented
             label="Show"
             value={tab}
             onChange={(next) => setDrawer({ open: true, tab: next })}
-            className="min-w-0 grow"
+            className={cx('min-w-0 grow', tab === 'rolls' && 'md:hidden')}
             options={[
               {
                 value: 'rolls',

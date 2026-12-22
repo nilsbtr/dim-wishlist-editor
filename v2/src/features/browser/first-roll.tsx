@@ -4,6 +4,7 @@ import type { Roll } from '../../storage/db.ts'
 import { UsageBadge, VerdictThumb } from '../../ui/badge.tsx'
 import { cx } from '../../ui/classes.ts'
 import { iconLook, PerkIcon } from '../../ui/game-icon.tsx'
+import { RollMark } from '../../ui/roll-mark.tsx'
 
 /** The picks a roll is about. A perk the search asked for stands for its column. */
 const leadOf = (picks: ColumnPicks[], wanted: number[]) =>
@@ -64,9 +65,10 @@ export function FirstRoll({ columns, roll, number, wanted }: FirstRollProps) {
   return (
     <div className="flex min-w-0 items-center gap-3">
       <VerdictThumb verdict={roll.verdict} />
+      <RollMark columns={columns} roll={roll} className="@max-3xl:hidden" />
       {main.length > 0 && (
         // As wide as two icons, so that the names of all rows line up.
-        <span className="flex w-17.5 shrink-0 gap-1.5 @max-3xl:hidden">
+        <span className="flex w-17.5 shrink-0 gap-1.5 @max-5xl:hidden">
           {main.slice(0, 2).map(({ column, shown }) => (
             <PerkIcon key={column.socket} plug={shown.plug} size="small" {...iconLook(column)} />
           ))}

@@ -26,7 +26,7 @@ export const crumb = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name })
 
 /** Small screens keep the rolls in a drawer. */
-export const dock = (page: Page) => page.getByRole('button', { name: /Rolls and stats$/ })
+export const dock = (page: Page) => page.getByRole('button', { name: /Rolls( and stats)?$/ })
 export async function showRolls(page: Page) {
   if (await dock(page).isVisible()) await dock(page).click()
 }

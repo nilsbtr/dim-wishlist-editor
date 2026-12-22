@@ -123,7 +123,7 @@ function NewRoll({ number, isEmptied }: { number: number; isEmptied: boolean }) 
       ref={card}
       data-open-roll
       tabIndex={-1}
-      className="scroll-mt-4 scroll-mb-4 lg:scroll-mt-1 rounded-lg border border-dashed border-accent-ink/70 bg-accent/7 p-4 not-first:mt-2 [ol:empty+&]:mt-0"
+      className="scroll-mt-22 scroll-mb-4 lg:scroll-mt-3 rounded-lg border border-dashed border-accent-ink/70 bg-accent/7 p-4 not-first:mt-2 [ol:empty+&]:mt-0"
     >
       <p className="font-semibold">
         {!isFirst ? `Roll ${number}` : isEmptied ? 'No rolls left' : 'Your first roll'}
@@ -190,8 +190,8 @@ function RollCard({ editor, roll, index }: RollCardProps) {
       tabIndex={-1}
       style={{ transitionDelay: mark && `${arrival}ms` }}
       className={cx(
-        'relative scroll-mt-4 scroll-mb-4 rounded-lg border bg-well transition-[border-color,background-color,box-shadow]',
-        isActive && 'border-accent-ink/60 shadow-[inset_2px_0_0_var(--accent)]',
+        'relative scroll-mt-3 scroll-mb-4 max-lg:scroll-mt-22 rounded-lg border bg-well transition-[border-color,background-color,box-shadow]',
+        isActive && 'border-accent-ink/60 bg-card',
         !isActive && !isDragging && 'hover:border-ink/30 hover:bg-ink/6',
         isDragging && 'shadow-float',
         mark && 'border-(--mark)!',
@@ -392,7 +392,7 @@ function ChosenPerks({ editor, roll, index }: RollCardProps) {
       </dl>
       {lines > 1 && (
         <p className="mt-2.5 text-note text-pretty text-quiet">
-          <b className="font-semibold text-accent-ink">{plural(lines, 'combination')}</b>
+          <b className="font-semibold text-ink">{plural(lines, 'combination')}</b>
           {!editor.knowsOrder && '. Drag your favorites to the front.'}
         </p>
       )}
@@ -411,7 +411,7 @@ function Choices({ column, options }: ColumnPicks) {
   return (
     <div
       className={cx(
-        'grid grid-cols-[4.25rem_1fr] gap-2 lg:max-xl:grid-cols-[3.75rem_1fr] lg:max-xl:gap-1.5 2xl:grid-cols-[4.75rem_1fr]',
+        'grid grid-cols-[4.25rem_1fr] gap-2 lg:max-xl:grid-cols-[3.75rem_1fr] lg:max-xl:gap-1.5 wide:grid-cols-[4.75rem_1fr]',
         shown.length <= ROW && 'items-center',
       )}
     >
@@ -420,7 +420,7 @@ function Choices({ column, options }: ColumnPicks) {
       </dt>
       <dd
         className={cx(
-          'flex min-w-0 items-center gap-x-1.5 gap-y-2.5 max-lg:gap-x-3 lg:max-xl:gap-x-1 2xl:gap-x-3',
+          'flex min-w-0 items-center gap-x-1.5 gap-y-2.5 max-lg:gap-x-3 lg:max-xl:gap-x-1 wide:gap-x-3',
           rest === 0 && 'flex-wrap',
         )}
       >
@@ -478,7 +478,7 @@ function SortablePerk({ column, option, index }: SortablePerkProps) {
         )}
       >
         <PerkIcon plug={option.plug} lit={litAt(index)} size="medium" {...iconLook(column)} />
-        <Rank>{index + 1}</Rank>
+        <Rank className="absolute -right-1 -bottom-1 ring-2 ring-well">{index + 1}</Rank>
       </button>
     </Hint>
   )

@@ -8,6 +8,7 @@ import { Dock } from './dock.tsx'
 import { PerkDetails } from './perk-details.tsx'
 import { RollLine } from './roll-line.tsx'
 import { RollHead, RollList } from './roll-panel.tsx'
+import { UnlikelySwitch } from './unlikely-switch.tsx'
 import { useRollEditor } from './use-roll-editor.ts'
 import { useRollKeys } from './use-roll-keys.ts'
 
@@ -39,24 +40,29 @@ export function Workspace({ wanted, ...props }: WorkspaceProps) {
   return (
     <>
       <div className="relative flex min-h-0 grow gap-4 max-xl:gap-3">
-        <div className="@container flex min-w-0 grow flex-col gap-3">
+        <div data-fit className="@container flex min-w-0 grow flex-col gap-3">
           <section
             id={PERKS}
             tabIndex={-1}
             aria-label="Perks"
             data-verdict={editor.active?.verdict}
-            className="flex min-h-0 flex-col outline-none lg:panel"
+            className="relative flex min-h-0 flex-col outline-none lg:panel"
           >
-            <div data-scroller className="min-h-0 lg:fade-below lg:overflow-y-auto lg:p-3 xl:p-4">
+            <div
+              data-scroller
+              className="min-h-0 lg:fade-below lg:overflow-y-auto lg:p-3 xl:p-4 tight:py-2"
+            >
               {/* Its size tells the line to the roll when something in it moves. */}
               <div>
                 <Board editor={editor} wanted={wanted} />
               </div>
             </div>
+            <UnlikelySwitch editor={editor} />
           </section>
           <section
+            data-fit-below
             aria-label="Stats and test"
-            className="relative panel shrink-0 px-3 py-3 max-lg:hidden xl:px-4 xl:not-short:py-3.5"
+            className="relative panel shrink-0 px-3 py-3 max-md:hidden max-lg:px-4 max-lg:py-4 xl:px-4 xl:not-short:py-3.5 tight:py-2"
           >
             <Bench editor={editor} />
           </section>
@@ -65,13 +71,13 @@ export function Workspace({ wanted, ...props }: WorkspaceProps) {
           id={ROLLS}
           tabIndex={-1}
           aria-label="Your rolls"
-          className="panel flex shrink-0 flex-col self-start outline-none max-lg:hidden lg:max-h-full lg:w-76 xl:w-88 2xl:w-100"
+          className="panel flex shrink-0 flex-col self-start outline-none max-lg:hidden lg:max-h-full lg:w-76 xl:w-88 wide:w-100"
         >
           <RollHead editor={editor} className="px-3 py-3 xl:px-4" />
-          {/* The room at the top is for the tag on the edge of the first card. */}
+          {/* The room at the top is for the tag on the edge of a card. */}
           <div
             data-scroller
-            className="-mt-2 min-h-0 fade-below overflow-y-auto px-3 pt-2 pb-4 xl:px-4"
+            className="-mt-3 min-h-0 fade-below overflow-y-auto px-3 pt-3 pb-4 xl:px-4"
           >
             <RollList editor={editor} />
           </div>

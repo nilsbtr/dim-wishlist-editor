@@ -132,7 +132,7 @@ test('a roll without perks is announced before the export', async ({ page }) => 
 
   await page.getByRole('button', { name: 'Export' }).click()
   await expect(page.getByRole('dialog', { name: /^Export/ })).toContainText(
-    '1 roll has no perks, so DIM marks every copy of its weapon.',
+    '1 roll has no perks and marks every copy',
   )
   await page.getByRole('link', { name: 'Show 1 weapon' }).click()
   await expect(page).toHaveURL(/roll=.*any/)
@@ -170,13 +170,116 @@ test('all rolls can be deleted at once and brought back', async ({ page }) => {
   await expect(rolls(page)).toHaveCount(2)
 })
 
-test('the key for a test drop works where the result is in a drawer', async ({ page }) => {
+test('the key for a test drop works wherever the result is', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  const result = /Thumbs-up from roll 1|DIM leaves it unmarked/
+  const drawer = page.getByRole('dialog', { name: 'Rolls' })
+  await page.keyboard.press('t')
+  await expect(drawer).toContainText(result)
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+
+  // Tablets have room for it below the perks.
   await page.setViewportSize({ width: 820, height: 1180 })
+  await page.keyboard.press('t')
+  await expect(page.getByRole('region', { name: 'Stats and test' })).toContainText(result)
+  await expect(page.getByRole('button', { name: 'Drop again' })).toBeInViewport()
+  await expect(drawer).toHaveCount(0)
+})
+
+test('all perks of a weapon are in view, and no column is larger than another', async ({ page }, {
+  project,
+}) => {
+  test.skip(project.name === 'phone', 'The whole page scrolls there')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  // Has as many perks as a column ever gets.
+  await openWeapon(page, 'Avalanche machine gun', 'Avalanche')
+  const look = () =>
+    page.locator('[data-board]').evaluate((board) => {
+      const list = board.closest('[data-scroller]')!
+      const rows = [...board.querySelectorAll('.perk-row')].map((row) => row.clientHeight)
+      const widths = [...board.querySelectorAll('[data-column]')].map((column) =>
+        Math.round(column.getBoundingClientRect().width),
+      )
+      return {
+        hidden: list.scrollHeight - list.clientHeight,
+        lowest: Math.min(...rows),
+        heights: new Set(rows).size,
+        widths: new Set(widths).size,
+      }
+    })
+  await expect.poll(look).toMatchObject({ hidden: 0, heights: 1, widths: 1 })
+  expect((await look()).lowest).toBeGreaterThanOrEqual(31)
+  // With more room they grow.
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await expect.poll(async () => (await look()).lowest).toBeGreaterThan(40)
+  expect(await look()).toMatchObject({ hidden: 0, heights: 1, widths: 1 })
+})
+
+test('a click adds a choice, and with Shift it replaces the others', async ({ page }, {
+  project,
+}) => {
+  test.skip(project.name === 'phone', 'Needs a mouse and a keyboard')
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  const [first, second, third] = ['Arrowhead Brake', 'Smallbore', 'Full Bore'].map((name) =>
+    perk(page, 'Barrel', name),
+  )
+  await first!.click()
+  await second!.hover()
+  const stats = page.getByRole('region', { name: 'Stats and test' })
+  await expect(stats).toContainText('Smallbore as choice 2')
+  await expect(stats).toContainText('vs Arrowhead Brake')
+  await page.keyboard.down('Shift')
+  await expect(stats).toContainText('Smallbore as the only choice')
+  await page.keyboard.up('Shift')
+  await second!.click()
+  await expect(first!).toHaveAttribute('aria-pressed', 'true')
+  await expect(second!).toHaveAttribute('aria-pressed', 'true')
+
+  await third!.click({ modifiers: ['Shift'] })
+  await expect(
+    page.getByRole('group', { name: 'Barrel' }).locator('[aria-pressed=true]'),
+  ).toHaveCount(1)
+  await expect(third!).toHaveAttribute('aria-pressed', 'true')
+  // One step brings both back.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(first!).toHaveAttribute('data-lit', 'first')
+  await expect(second!).toHaveAttribute('data-lit', 'other')
+
+  await first!.focus()
+  await page.keyboard.press('Shift+Space')
+  await expect(first!).toHaveAttribute('aria-pressed', 'true')
+  await expect(second!).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('what decided about a test drop is not cut off', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'The rolls are in a drawer there')
   await openWeapon(page, 'Fatebringer', 'Fatebringer')
   await pick(page, 'Trait 1', 'Osmosis')
   await page.keyboard.press('t')
-  const drawer = page.getByRole('dialog', { name: 'Rolls' })
-  await expect(drawer).toContainText(/Thumbs-up from roll 1|DIM leaves it unmarked/)
+  const stats = page.getByRole('region', { name: 'Stats and test' })
+  await expect(stats).toContainText(/Thumbs-up|DIM leaves it unmarked/)
+  if (await stats.getByText('DIM leaves it unmarked').isVisible())
+    await stats.getByRole('button', { name: 'Drop one that fits' }).click()
+  const tag = rolls(page).getByText('Decides')
+  await expect(tag).toBeVisible()
+  const room = await tag.evaluate((text) => {
+    const list = text.closest('[data-scroller]')!
+    return text.parentElement!.getBoundingClientRect().top - list.getBoundingClientRect().top
+  })
+  expect(room).toBeGreaterThanOrEqual(0)
+})
+
+test('the shape of a roll stands for it in the table and on the card', async ({ page }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await pick(page, 'Trait 2', 'Firefly')
+  await expect.poll(async () => JSON.stringify(await stored(page))).toContain('perks')
+  await page.goto('/lists')
+  const card = page.getByRole('article')
+  await expect(card.locator('svg[data-verdict=good] circle')).toHaveCount(2)
 })
 
 test('an outdated way back never replaces a newer choice', async ({ page }) => {

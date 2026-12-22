@@ -136,7 +136,7 @@ export function WeaponPage({ armory, search, session, weapon, params }: WeaponPa
           sheets={sheets}
           selected={hash}
         />
-        <main className="flex min-h-0 min-w-0 grow flex-col gap-3 p-4 max-lg:pb-24 max-sm:p-3 max-sm:pb-24 lg:max-xl:p-3">
+        <main className="flex min-h-0 min-w-0 grow flex-col gap-3 p-4 max-lg:pb-24 max-sm:p-3 max-sm:pb-24 tight:p-3">
           <WeaponCard
             armory={armory}
             weapon={weapon}

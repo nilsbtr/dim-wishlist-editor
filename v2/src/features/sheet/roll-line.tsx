@@ -41,7 +41,7 @@ export function RollLine({ editor }: { editor: RollEditor }) {
         look="solid"
         delay={delay}
         verdict={active?.verdict}
-        className="text-accent"
+        className="text-accent-line"
       />
       {compared && (
         <JointTo
@@ -58,7 +58,7 @@ export function RollLine({ editor }: { editor: RollEditor }) {
 }
 
 interface JointProps {
-  /** Which card it leads to, and which perks it can start at. The last one counts. */
+  /** Which card it leads to, and which perks it can start at. The last one in view counts. */
   card: string
   row: string
   look: 'solid' | 'broken' | 'ghost'
@@ -108,21 +108,25 @@ function JointTo(props: JointProps) {
 const EDGE = 10
 
 function isInView(element: Element) {
-  const list = element.closest('[data-scroller]')?.getBoundingClientRect()
+  const scroller = element.closest('[data-scroller]')
+  if (!scroller) return true
+  const list = scroller.getBoundingClientRect()
+  const strip = scroller.querySelector('[data-strip]')?.getBoundingClientRect().height ?? 0
   const { top, height } = element.getBoundingClientRect()
   const middle = top + height / 2
-  return !list || (middle > list.top + EDGE && middle < list.bottom - EDGE)
+  return middle > list.top + strip + EDGE && middle < list.bottom - EDGE
 }
 
 function measure(around: Element, card: string, row: string, isGhost: boolean): Joint | undefined {
   const target = around.querySelector(`li${card}, div${card}`)
   // Its first line, with the number.
   const line = target?.querySelector('[data-number]') ?? target
-  const from = [...around.querySelectorAll(`.perk-row${row}`)].at(-1)
+  // The last one can be in a row of columns that is out of view.
+  const from = [...around.querySelectorAll(`.perk-row${row}`)].filter(isInView).at(-1)
   const column = from?.closest('[data-column]')
   const board = from?.closest('section')
   if (!target || !line || !from || !column || !board) return undefined
-  if (!isInView(from) || !isInView(line)) return undefined
+  if (!isInView(line)) return undefined
 
   const origin = around.getBoundingClientRect()
   const boxOf = (element: Element) => {

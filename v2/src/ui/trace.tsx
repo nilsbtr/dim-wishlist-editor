@@ -129,25 +129,28 @@ export interface Box {
 
 /** Above the name of a column that the line passes, and below its last perk. */
 const [ABOVE, BELOW] = [4, 8]
+/** Beside the outermost columns, and above the next row of them. */
+const [OUTSIDE, BETWEEN] = [6, 9]
 
 /**
  * The way from one point to another past some boxes. It goes straight on wherever they leave room,
  * so it never looks as if it wanted to frame one of them.
  */
 export function wayPast(start: Point, end: Point, between: [x: number, x: number], boxes: Box[]) {
-  const [leave, arrive] = between
   const [from, to] = [start[1], end[1]]
-  const first: Point = [leave, from]
-  const last: Point = [arrive, to]
-  if (boxes.length === 0) return rounded([start, first, last, end])
+  if (boxes.length === 0) return rounded([start, [between[0], from], [between[1], to], end])
   const top = Math.min(...boxes.map((box) => box.top)) - ABOVE
   const bottom = Math.max(...boxes.map((box) => box.bottom)) + BELOW
   const detour = (y: number) => Math.abs(y - from) + Math.abs(y - to)
   const [lane = top] = [from, to, bottom, top]
     .filter((y) => y >= bottom || y <= top)
     .toSorted((a, b) => detour(a) - detour(b))
-  return rounded([start, first, [leave, lane], [arrive, lane], last, end])
+  return throughLane(start, end, between, lane)
 }
+
+/** Leaves its column, goes along at the height of the lane and turns to where it ends. */
+const throughLane = (start: Point, end: Point, [leave, arrive]: Point, lane: number) =>
+  rounded([start, [leave, start[1]], [leave, lane], [arrive, lane], [arrive, end[1]], end])
 
 function measure(
   board: Element,
@@ -174,24 +177,28 @@ function measure(
     }
   })
   const through = columns.flatMap(({ row, ...column }) => (row ? { ...column, row } : []))
+  /** Halfway to the next column in the same row, or just outside of the last one. */
+  const gutter = (column: (typeof columns)[number], side: 1 | -1) => {
+    const next = columns[column.index + side]
+    const edge = side > 0 ? column.right : column.left
+    if (!next || Math.abs(next.top - column.top) > 2) return edge + side * OUTSIDE
+    return (edge + (side > 0 ? next.left : next.right)) / 2
+  }
   return through.slice(1).flatMap((to, position): Segment[] => {
     const from = through[position]!
-    if (Math.abs(to.top - from.top) > 2) return []
     if (around !== undefined && from.index !== around && to.index !== around) return []
     const start: Point = [from.row.right, from.row.y]
     const end: Point = [to.row.left, to.row.y]
+    const between: Point = [gutter(from, 1), gutter(to, -1)]
+    const isBelow = Math.abs(to.top - from.top) > 2
+    // Phones have one column per row, which leaves no room beside them.
+    if (isBelow && to.right - to.left > origin.width * 0.75) return []
     return [
       {
         id: `${from.index}-${to.index}`,
-        path: wayPast(
-          start,
-          end,
-          [
-            (from.right + columns[from.index + 1]!.left) / 2,
-            (columns[to.index - 1]!.right + to.left) / 2,
-          ],
-          columns.slice(from.index + 1, to.index),
-        ),
+        path: isBelow
+          ? throughLane(start, end, between, to.top - BETWEEN)
+          : wayPast(start, end, between, columns.slice(from.index + 1, to.index)),
         ends: [start, end],
         isBroken: to.index >= brokenAt || from.index >= brokenAt,
       },
@@ -202,21 +209,21 @@ function measure(
 const RADIUS = 6
 
 /** A path through all points with round corners. It always has the same parts, so it can move. */
-function rounded(points: Point[]) {
+export function rounded(points: Point[], radius = RADIUS) {
   return points
     .map(([x, y], index) => {
       const [before, after] = [points[index - 1], points[index + 1]]
       if (!before) return `M${x} ${y}`
       if (!after) return `L${x} ${y}`
-      const [fromX, fromY] = towards([x, y], before)
-      const [toX, toY] = towards([x, y], after)
+      const [fromX, fromY] = towards([x, y], before, radius)
+      const [toX, toY] = towards([x, y], after, radius)
       return `L${fromX} ${fromY}Q${x} ${y} ${toX} ${toY}`
     })
     .join('')
 }
 
-function towards([x, y]: Point, [toX, toY]: Point): Point {
+function towards([x, y]: Point, [toX, toY]: Point, radius: number): Point {
   const distance = Math.hypot(toX - x, toY - y)
-  const part = distance > 0 ? Math.min(RADIUS, distance / 2) / distance : 0
+  const part = distance > 0 ? Math.min(radius, distance / 2) / distance : 0
   return [x + (toX - x) * part, y + (toY - y) * part]
 }

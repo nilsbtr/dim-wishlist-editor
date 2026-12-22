@@ -108,7 +108,7 @@ const ALL_GRID =
 /** What the wishlist wants from a weapon. `label` names the roll that stands for it. */
 const ownColumns = (label: string): Column[] => [
   { ...ELEMENT, className: WIDER },
-  { ...AMMO, className: '@max-5xl:hidden' },
+  { ...AMMO, className: '@max-7xl:hidden' },
   {
     label,
     className: WIDE,
@@ -136,7 +136,7 @@ const OWN_GRID =
   'grid-cols-[minmax(0,1fr)_4rem] ' +
   '@2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_4rem] ' +
   '@4xl:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1.7fr)_4rem] ' +
-  '@5xl:grid-cols-[minmax(0,1fr)_6rem_6.5rem_minmax(0,1.7fr)_4rem]'
+  '@7xl:grid-cols-[minmax(0,1fr)_6rem_6.5rem_minmax(0,1.7fr)_4rem]'
 
 /** Where the player was in each view, so coming back from a weapon continues there. */
 const positions = new Map<string, number>()
@@ -257,7 +257,7 @@ export function WeaponTable(props: WeaponTableProps) {
               style={{ top: start, height: ROW }}
               className={cx(
                 grid,
-                'group absolute inset-x-0 border-b border-line/45 text-small text-quiet transition-colors hover:bg-accent/7',
+                'group absolute inset-x-0 border-b border-line/45 text-small text-quiet transition-colors hover:bg-ink/6',
                 index % 2 === 1 && 'bg-ink/2',
               )}
             >
@@ -279,7 +279,7 @@ export function WeaponTable(props: WeaponTableProps) {
                       onClick={(event) => nameIcon(event.currentTarget)}
                       data-index={index}
                       onKeyDown={moveFocus}
-                      className="truncate font-medium text-ink outline-none transition-colors group-hover:text-accent-ink after:absolute after:inset-0 after:-outline-offset-2 focus-visible:after:outline-2 focus-visible:after:outline-ink"
+                      className="truncate font-medium text-ink outline-none after:absolute after:inset-0 after:-outline-offset-2 focus-visible:after:outline-2 focus-visible:after:outline-ink"
                     >
                       {name}
                     </Link>
@@ -415,7 +415,7 @@ function SortHeader({ column, sorting, onSort, className, children }: SortHeader
         onClick={() => onSort(next)}
         className={cx(
           'group/sort -mx-1.5 flex h-8 items-center gap-1 rounded-md px-1.5 transition-colors hover:text-ink pointer-coarse:h-11',
-          active && 'text-accent-ink hover:text-accent-ink',
+          active && 'text-ink',
         )}
       >
         {children}

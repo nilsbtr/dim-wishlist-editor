@@ -15,6 +15,7 @@ import { WeaponIcon } from '../../ui/game-icon.tsx'
 import { textLinkClass } from '../../ui/popup.ts'
 import { Kbd } from '../../ui/surfaces.tsx'
 import { Correction } from '../browser/correction.tsx'
+import { RollMark } from '../../ui/roll-mark.tsx'
 
 const LIMIT = 40
 
@@ -98,7 +99,7 @@ function Results(props: ResultsProps) {
         <Search
           size={18}
           aria-hidden
-          className="absolute top-1/2 left-4 -translate-y-1/2 text-accent-ink"
+          className="absolute top-1/2 left-4 -translate-y-1/2 text-quiet"
         />
         <Autocomplete.Input
           aria-label="Search weapons or perks"
@@ -131,13 +132,13 @@ function Results(props: ResultsProps) {
       </Autocomplete.Empty>
       <Autocomplete.List className="max-h-[min(28rem,64dvh)] scroll-py-1.5 overflow-y-auto py-1.5 data-empty:hidden">
         {({ weapon, perks }: WeaponHit) => {
-          const count = sheets.get(weapon.hash)?.length ?? 0
+          const rolls = sheets.get(weapon.hash) ?? []
           return (
             <Autocomplete.Item
               key={weapon.hash}
               value={{ weapon, perks }}
               onClick={() => onPick(weapon.hash, query)}
-              className="mx-1.5 flex items-center gap-3 rounded-md px-3 py-2 outline-none select-none data-highlighted:bg-accent/16 data-highlighted:shadow-[inset_2px_0_0_var(--accent)]"
+              className="mx-1.5 flex items-center gap-3 rounded-md px-3 py-2 outline-none select-none data-highlighted:bg-ink/9"
             >
               <WeaponIcon
                 icon={weapon.icon}
@@ -168,8 +169,11 @@ function Results(props: ResultsProps) {
                   )}
                 </span>
               </span>
-              {count > 0 && (
-                <span className="shrink-0 text-note text-quiet">{plural(count, 'roll')}</span>
+              {rolls.length > 0 && (
+                <span className="flex shrink-0 items-center gap-3 text-note text-quiet">
+                  {plural(rolls.length, 'roll')}
+                  <RollMark columns={armory.columns(weapon.hash)} roll={rolls[0]!} />
+                </span>
               )}
             </Autocomplete.Item>
           )

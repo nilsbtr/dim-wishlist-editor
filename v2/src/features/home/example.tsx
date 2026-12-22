@@ -13,14 +13,7 @@ import { AmmoBadge, ElementBadge } from '../../ui/badge.tsx'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { litAt, WeaponIcon } from '../../ui/game-icon.tsx'
-import {
-  columnClass,
-  ColumnHead,
-  gridOf,
-  PerkFace,
-  perkRowClass,
-  sizeOf,
-} from '../../ui/perk-row.tsx'
+import { columnClass, ColumnHead, gridOf, PerkFace, perkRowClass } from '../../ui/perk-row.tsx'
 import { Trace } from '../../ui/trace.tsx'
 import { DroppedWeapon } from '../drop/dropped-weapon.tsx'
 import { arrivalOf, marksOf, outcomesOf } from '../drop/marks.ts'
@@ -31,7 +24,7 @@ import { KeepRoll } from './keep-roll.tsx'
 
 const grid = gridOf(EXAMPLE_COLUMNS)
 const gridClass =
-  'mt-3.5 grid grid-cols-(--widths) gap-3 max-sm:grid-cols-2 max-sm:gap-2 lg:max-xl:grid-cols-2'
+  'mt-3.5 grid grid-cols-(--all) gap-3 max-sm:grid-cols-2 max-sm:gap-2 lg:max-xl:grid-cols-2'
 
 /** The first column does not matter for the roll, so small screens leave it out. */
 const onlyWide = (index: number) => index === 0 && 'max-sm:hidden lg:max-xl:hidden'
@@ -84,12 +77,7 @@ export function Example({ className }: { className?: string }) {
         {EXAMPLE_COLUMNS.map((column, index) => {
           const picked = chosenOptions(column, perks)
           return (
-            <div
-              key={column.socket}
-              data-column
-              data-size={sizeOf(column, EXAMPLE_COLUMNS)}
-              className={cx(columnClass, 'perk-column', onlyWide(index))}
-            >
+            <div key={column.socket} data-column className={cx(columnClass, onlyWide(index))}>
               <ColumnHead label={column.label} picked={picked.length} />
               <div
                 role="group"
@@ -134,7 +122,7 @@ export function Example({ className }: { className?: string }) {
           stops={stops}
           brokenAt={missing < 0 ? undefined : missing}
           isRunning={settled}
-          className={run ? (settled && match ? 'text-good' : 'text-ink') : 'text-accent'}
+          className={run ? (settled && match ? 'text-good' : 'text-ink') : 'text-accent-line'}
         />
       </div>
 

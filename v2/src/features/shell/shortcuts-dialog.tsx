@@ -20,6 +20,7 @@ const groups = (): [title: string, shortcuts: Shortcut[]][] => [
     'On a weapon',
     [
       ['Pick a perk', 'Space'],
+      ['Pick only this perk', 'Shift', 'Space or click'],
       ['Next or previous weapon', 'J', 'K'],
       ['Open a roll', '1–9'],
       ['Add a roll', 'N'],

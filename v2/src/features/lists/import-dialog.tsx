@@ -214,7 +214,11 @@ function Review({ armory, list, title, onBack, onImported }: ReviewProps) {
       <p className="mt-4 mb-3 text-lead font-semibold">
         {plural(rolls.length, 'roll')} on {plural(byWeapon.size, 'weapon')}
       </p>
-      <WeaponStrip armory={armory} weapons={[...byWeapon.keys()]} total={byWeapon.size} />
+      <WeaponStrip
+        armory={armory}
+        weapons={[...byWeapon].map(([weapon, [roll]]) => ({ weapon, roll }))}
+        total={byWeapon.size}
+      />
       <ul className="mt-3.5 space-y-1.5 text-small text-quiet empty:hidden">
         {skipped.weapon > 0 && (
           <Left count={skipped.weapon}>The game has no such weapon, or no longer.</Left>

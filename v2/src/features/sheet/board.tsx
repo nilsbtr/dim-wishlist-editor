@@ -1,19 +1,18 @@
-import { Eye, EyeOff } from 'lucide-react'
-import { type KeyboardEvent, type RefObject, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
-import { plural, sharedStatus, STATUS_LABELS } from '../../domain/labels.ts'
+import { sharedStatus, STATUS_LABELS } from '../../domain/labels.ts'
 import { chosenOptions, isChosen, isPart } from '../../domain/roll.ts'
-import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { litAt } from '../../ui/game-icon.tsx'
-import {
-  ColumnHead,
-  columnClass,
-  gridOf,
-  PerkFace,
-  perkRowClass,
-  sizeOf,
-} from '../../ui/perk-row.tsx'
+import { ColumnHead, columnClass, gridOf, PerkFace, perkRowClass } from '../../ui/perk-row.tsx'
+import { isSmallScreen } from '../../ui/screen.ts'
 import { Trace } from '../../ui/trace.tsx'
 import { ColumnStrip } from './column-strip.tsx'
 import { PerkTrigger } from './perk-details.tsx'
@@ -29,14 +28,24 @@ const NOWHERE: undefined[] = []
 
 /** Every perk the weapon can have, one column per socket. */
 export function Board({ editor, wanted }: BoardProps) {
-  const { active, columns, compared, hovered, perks, marks, test, pick, setHovered } = editor
-  const [showUnlikely, setShowUnlikely] = useState(false)
+  const {
+    active,
+    columns,
+    compared,
+    trial,
+    hovered,
+    perks,
+    marks,
+    test,
+    pick,
+    setHovered,
+    showsUnlikely,
+  } = editor
   /** Icons only pop in answer to a click, not when another roll opens. */
   const [popped, setPopped] = useState<string>()
   /** The perk of each column that the Tab key leads to. The arrow keys go on from there. */
   const [entrances, setEntrances] = useState<Record<number, string>>({})
   const board = useRef<HTMLDivElement>(null)
-  const isWrapped = useIsWrapped(board)
   const grid = gridOf(columns)
 
   const shown = columns.map((column) => {
@@ -45,7 +54,7 @@ export function Board({ editor, wanted }: BoardProps) {
     const others = compared ? chosenOptions(column, compared.perks) : []
     const options = column.options.filter(
       (option) =>
-        showUnlikely ||
+        showsUnlikely ||
         option.status !== 'unlikely' ||
         option.name === drop?.perk ||
         others.includes(option) ||
@@ -55,7 +64,8 @@ export function Board({ editor, wanted }: BoardProps) {
     const entrance = options.find(({ name }) => name === entrances[socket]) ?? picked[0]
     return { ...column, options, picked, others, drop, entrance: entrance ?? options[0] }
   })
-  const unlikely = columns.flatMap(({ options }) => options).filter((o) => o.status === 'unlikely')
+
+  const hasStrip = useFit(board, shown.map(({ options }) => options.length).join(' '))
 
   // The line follows the first choices, and the copy while one is tested.
   const isTesting = test.run !== undefined
@@ -69,17 +79,27 @@ export function Board({ editor, wanted }: BoardProps) {
   /** Where the line would go with the perk under the pointer, or for the other roll. */
   const changed = isTesting ? -1 : shown.findIndex(({ socket }) => socket === hovered?.socket)
   const ghost = stopsAt(({ socket, picked, others }) =>
-    compared ? others[0]?.name : (socket === hovered?.socket ? hovered.option : picked[0])?.name,
+    compared
+      ? others[0]?.name
+      : (socket === hovered?.socket && trial?.rank === 1 ? trial.option : picked[0])?.name,
   )
   const hasGhost =
     !isTesting && (compared !== undefined || (changed >= 0 && ghost[changed] !== stops[changed]))
+  const view = `${active?.id} ${test.settled}`
+  const seen = useRef<string>(undefined)
+  useEffect(() => {
+    if (seen.current === view || !board.current) return
+    seen.current = view
+    showStops(board.current)
+  }, [view])
+
   /** Partial matches do without the first parts of the gun. */
   const optional = columns.filter(isPart).slice(0, editor.options.partial)
   const missing = shown.findIndex(({ drop }) => drop?.mark === 'misses')
 
   return (
     <>
-      {isWrapped && (
+      {hasStrip && (
         <ColumnStrip
           board={board}
           columns={shown.map(({ socket, label, picked }) => ({
@@ -96,7 +116,7 @@ export function Board({ editor, wanted }: BoardProps) {
         ref={board}
         data-board
         className={cx(
-          'relative grid grid-cols-1 items-start gap-x-3 gap-y-6 lg:max-xl:gap-x-2',
+          'relative grid grid-cols-1 items-start gap-x-3 gap-y-6 lg:gap-y-4 lg:max-xl:gap-x-2',
           grid.className,
         )}
         style={grid.style}
@@ -108,9 +128,8 @@ export function Board({ editor, wanted }: BoardProps) {
             <div
               key={socket}
               data-column={socket}
-              data-size={sizeOf(columns[place]!, columns)}
               tabIndex={-1}
-              className={cx(columnClass, 'perk-column scroll-mt-28 outline-none lg:scroll-mt-14')}
+              className={cx(columnClass, 'scroll-mt-28 outline-none lg:scroll-mt-14')}
             >
               <ColumnHead
                 label={label}
@@ -122,7 +141,7 @@ export function Board({ editor, wanted }: BoardProps) {
               <div
                 role="group"
                 aria-label={label}
-                className="grid grid-cols-1 gap-0.5 tray p-1.5 max-sm:grid-cols-2 lg:max-xl:p-1"
+                className="grid grid-cols-1 gap-0.5 tray p-1.5 max-sm:grid-cols-2 tight:gap-0 tight:p-1"
               >
                 {options.map((option, index) => {
                   const lit = litAt(picked.indexOf(option))
@@ -141,9 +160,9 @@ export function Board({ editor, wanted }: BoardProps) {
                       aria-pressed={lit !== undefined}
                       tabIndex={option === entrance ? 0 : -1}
                       data-entrance={option === entrance || undefined}
-                      onClick={() => {
+                      onClick={({ shiftKey }) => {
                         setPopped(lit ? undefined : id)
-                        pick(socket, option)
+                        pick(socket, option, shiftKey)
                       }}
                       onKeyDown={moveFocus}
                       onPointerEnter={({ pointerType }) => {
@@ -162,6 +181,7 @@ export function Board({ editor, wanted }: BoardProps) {
                         option={option}
                         picked={picked}
                         popped={popped === id}
+                        next={trial?.option === option ? trial.rank : undefined}
                         status={!status && STATUS_LABELS[option.status]?.[0]}
                         found={option.hashes.some((hash) => wanted.includes(hash))}
                         drop={isDropped ? drop : undefined}
@@ -180,7 +200,7 @@ export function Board({ editor, wanted }: BoardProps) {
           stops={stops}
           brokenAt={missing < 0 ? undefined : missing}
           isRunning={test.settled}
-          className={isTesting ? toneOf(test) : 'text-accent'}
+          className={isTesting ? toneOf(test) : 'text-accent-line'}
         />
         {/* Stays there, so that the line moves along with the pointer. */}
         <Trace
@@ -191,17 +211,6 @@ export function Board({ editor, wanted }: BoardProps) {
           className={compared ? 'text-ink' : 'text-accent-ink'}
         />
       </div>
-      {unlikely.length > 0 && (
-        <Button
-          size="small"
-          className="mt-3 -ml-2"
-          aria-expanded={showUnlikely}
-          onClick={() => setShowUnlikely(!showUnlikely)}
-        >
-          {showUnlikely ? <EyeOff size={16} /> : <Eye size={16} />}
-          {showUnlikely ? 'Hide' : 'Show'} {plural(unlikely.length, 'unlikely perk')}
-        </Button>
-      )}
     </>
   )
 }
@@ -210,22 +219,90 @@ export function Board({ editor, wanted }: BoardProps) {
 const toneOf = ({ settled, match }: RollEditor['test']) =>
   settled && match ? (match.roll.verdict === 'good' ? 'text-good' : 'text-trash') : 'text-ink'
 
-/** Whether the columns take more than one row. */
-function useIsWrapped(board: RefObject<HTMLElement | null>) {
-  const [isWrapped, setIsWrapped] = useState(false)
+/**
+ * Keeps the height of the perks up to date. Returns whether the columns take so many rows that
+ * players need a way through them.
+ */
+function useFit(board: RefObject<HTMLElement | null>, counts: string) {
+  const [hasStrip, setHasStrip] = useState(false)
   useLayoutEffect(() => {
-    const grid = board.current
-    if (!grid) return undefined
-    const observer = new ResizeObserver(() => {
-      const tops = [...grid.querySelectorAll('[data-column]')].map(
-        (column) => column.getBoundingClientRect().top,
-      )
-      setIsWrapped(tops.length > 1 && Math.abs(tops.at(-1)! - tops[0]!) > 2)
-    })
-    observer.observe(grid)
+    const area = board.current?.closest('[data-fit]')
+    const below = area?.querySelector('[data-fit-below]')
+    if (!area || !below) return undefined
+    const update = () => setHasStrip(fit(area, below, counts.split(' ').map(Number)))
+    // Neither of them depends on the height of a row.
+    const observer = new ResizeObserver(update)
+    observer.observe(area)
+    observer.observe(below)
+    update()
     return () => observer.disconnect()
-  }, [board])
-  return isWrapped
+  }, [board, counts])
+  return hasStrip
+}
+
+/** The height of a perk in pixels. Any lower, and names in two lines would touch each other. */
+const [LOWEST, HIGHEST] = [31, 52]
+/** What it is where not even the lowest is enough, so the board has to scroll anyway. */
+const SCROLLING = 38
+/** Fingers never get less than this. */
+const TOUCH = 44
+/** Of the panel around the board. */
+const BORDERS = 2
+
+/**
+ * Shares out the height that is there among the perks, so that none of a roll hides below the edge
+ * of the window. Small screens scroll the whole page instead. Returns whether the columns take
+ * several rows that are not all in view.
+ */
+function fit(area: Element, below: Element, counts: number[]) {
+  const board = area.querySelector<HTMLElement>('[data-board]')!
+  /** For each row of columns how many perks the longest has, and how high they are now. */
+  const lines = new Map<number, [count: number, height: number]>()
+  for (const [index, column] of board.querySelectorAll('[data-column]').entries()) {
+    const top = Math.round(column.getBoundingClientRect().top)
+    const perks = [...column.querySelectorAll<HTMLElement>('.perk-row')]
+    const height = perks.reduce((sum, { offsetHeight }) => sum + offsetHeight, 0)
+    const [most = 0, highest = 0] = lines.get(top) ?? []
+    lines.set(top, [Math.max(most, counts[index]!), Math.max(highest, height)])
+  }
+  if (isSmallScreen()) {
+    board.style.removeProperty('--row')
+    delete board.dataset.rows
+    return lines.size > 1
+  }
+  const [count, height] = [...lines.values()].reduce(([a, b], [c, d]) => [a + c, b + d])
+  const room =
+    area.clientHeight -
+    below.getBoundingClientRect().height -
+    parseFloat(getComputedStyle(area).rowGap) -
+    BORDERS
+  const scroller = board.closest('[data-scroller]')!
+  // If everything fits, nobody needs the strip.
+  const strip = scroller.querySelector('[data-strip]')?.getBoundingClientRect().height ?? 0
+  const rest = scroller.scrollHeight - height - strip
+  const [lowest, scrolling] = matchMedia('(pointer: coarse)').matches
+    ? [TOUCH, TOUCH]
+    : [LOWEST, SCROLLING]
+  const share = Math.floor((room - rest) / count)
+  const row = share < lowest ? scrolling : Math.min(share, HIGHEST)
+  board.style.setProperty('--row', `${row}px`)
+  board.dataset.rows = row < 40 ? 'small' : row < 48 ? 'medium' : 'large'
+  return lines.size > 1 && share < lowest
+}
+
+/** Scrolls to the perks that the line goes through, wherever the board is too high for one view. */
+function showStops(board: Element) {
+  const list = board.closest('[data-scroller]')!
+  const stops = [...board.querySelectorAll('[data-stop]')].map((stop) =>
+    stop.getBoundingClientRect(),
+  )
+  if (stops.length === 0 || isSmallScreen()) return
+  const { top, bottom } = list.getBoundingClientRect()
+  const strip = list.querySelector('[data-strip]')?.getBoundingClientRect().height ?? 0
+  const above = Math.min(...stops.map((stop) => stop.top)) - top - strip - 8
+  const below = Math.max(...stops.map((stop) => stop.bottom)) - bottom + 24
+  // The first ones matter more if not all of them fit.
+  if (above < 0 || below > 0) list.scrollBy({ top: above < 0 ? above : Math.min(above, below) })
 }
 
 const ARROWS: Record<string, [x: number, y: number]> = {

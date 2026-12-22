@@ -13,7 +13,7 @@ const PATH = 'M8 14h10q6 0 6 6v12q0 6 6 6h20q6 0 6-6V14q0-6 6-6h20q6 0 6 6v6q0 6
 export const Loading = () => (
   <div role="status" aria-label="Loading" className="grid h-dvh place-items-center">
     <span aria-hidden className="relative h-12 w-28 animate-appear [animation-delay:400ms]">
-      <svg viewBox="0 0 112 48" className={`${threadClass} text-accent`}>
+      <svg viewBox="0 0 112 48" className={`${threadClass} text-accent-line`}>
         <path d={PATH} className="fill-none stroke-line" strokeWidth={2} />
         <path
           d={PATH}

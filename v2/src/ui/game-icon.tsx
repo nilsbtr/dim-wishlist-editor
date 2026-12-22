@@ -10,8 +10,8 @@ const SIZES = {
   tiny: 'size-7',
   small: 'size-8',
   medium: 'size-9',
-  /** On the board it depends on the column. */
-  large: 'size-(--perk,2.5rem) @max-[9.5rem]/column:size-9',
+  /** On the board it depends on the row and the column. */
+  large: 'size-(--perk,2.5rem) @max-[9.5rem]/column:size-[min(var(--perk,2.25rem),2.25rem)]',
 }
 
 /** The first choice of its column, or one of the others that are fine too. */
@@ -62,9 +62,8 @@ export function PerkIcon(props: PerkIconProps) {
           draggable={false}
           className={cx(
             'size-[92%]',
-            // The symbols are white. They turn dark wherever their background is bright.
-            !picture && 'brightness-0',
-            !picture && lit !== 'first' && 'dark:brightness-100',
+            // The symbols are white, which only works on dark surfaces.
+            !picture && 'brightness-0 dark:brightness-100',
           )}
         />
       ) : (
@@ -74,11 +73,17 @@ export function PerkIcon(props: PerkIconProps) {
   )
 }
 
-/** Position in the order of preference, on the edge of a perk. */
-export const Rank = ({ children }: { children: number }) => (
+/** Position in the order of preference. */
+export const Rank = ({ children, className }: { children: number; className?: string }) => (
   <span
     aria-hidden
-    className="absolute -top-1 -left-1 z-1 grid h-4.5 min-w-4.5 place-items-center rounded-full border-[1.5px] border-accent bg-ground px-0.5 text-[0.6875rem] leading-none font-bold text-accent-ink"
+    className={cx(
+      'grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full px-1 text-[0.6875rem] leading-none font-bold tabular-nums',
+      children === 1
+        ? 'bg-accent text-on-accent'
+        : 'bg-card text-accent-ink inset-ring inset-ring-accent/55',
+      className,
+    )}
   >
     {children}
   </span>

@@ -28,13 +28,13 @@ function StatsBar({ editor }: { editor: RollEditor }) {
   return (
     <>
       {trial && <TrialTag {...trial} />}
-      <div className="flex items-center gap-5 max-lg:flex-col max-lg:items-stretch max-lg:gap-4 lg:max-xl:gap-3.5">
+      <div className="flex items-center gap-5 max-md:flex-col max-md:items-stretch max-md:gap-4 lg:max-xl:gap-3.5">
         <Stats
           stats={stats}
           changed={trial?.changes.map(({ name }) => name)}
-          className="min-w-0 grow grid-cols-2 gap-x-6 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))] lg:gap-x-3 xl:gap-x-4.5"
+          className="min-w-0 grow grid-cols-2 gap-x-6 sm:grid-cols-4 md:grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))] md:gap-x-3 xl:gap-x-4.5"
         />
-        <div className="flex flex-col gap-1.5 lg:w-35 lg:border-l lg:pl-3 xl:w-45 xl:pl-5">
+        <div className="flex flex-col gap-1.5 md:w-35 md:border-l md:pl-3 max-lg:md:w-45 max-lg:md:pl-5 xl:w-45 xl:pl-5">
           <Button
             look="outline"
             size="small"
@@ -45,7 +45,7 @@ function StatsBar({ editor }: { editor: RollEditor }) {
             <Dices size={16} aria-hidden /> Test a drop
             <Kbd className="-mr-1 ml-0.5 max-xl:hidden">T</Kbd>
           </Button>
-          <p className="truncate text-center text-note text-quiet max-lg:hidden">
+          <p className="truncate text-center text-note text-quiet max-md:hidden lg:short:hidden">
             {rolls.length > 0 ? 'See what DIM marks' : 'Pick a perk to test'}
           </p>
         </div>
@@ -55,26 +55,34 @@ function StatsBar({ editor }: { editor: RollEditor }) {
 }
 
 /**
- * What the perk under the pointer would change. Lies on the edge above the stats, right where the
- * numbers move, and takes no room of its own.
+ * What a click on the perk under the pointer would do. Lies on the edge above the stats, right where
+ * the numbers move, and takes no room of its own.
  */
-const TrialTag = ({ option, instead, changes }: Trial) => (
-  <p className="pointer-events-none absolute -top-3.5 left-3 z-5 flex h-7 max-w-[calc(100%-1.5rem)] animate-appear items-center gap-3 rounded-full border bg-float px-3 text-note whitespace-nowrap shadow-float max-lg:hidden xl:left-4">
-    <span className="truncate text-quiet">
-      With <b className="font-semibold text-accent-ink">{option.name}</b>
-      {instead && ` instead of ${instead.name}`}
+const TrialTag = ({ option, first, replaces, rank, changes }: Trial) => (
+  <p className="pointer-events-none absolute -top-3.5 left-3 z-5 flex h-7 max-w-[calc(100%-1.5rem)] animate-appear items-center gap-3 rounded-full border bg-float px-3 text-note whitespace-nowrap text-quiet shadow-float max-md:hidden xl:left-4">
+    <span className="truncate">
+      <b className="font-semibold text-ink">{option.name}</b>
+      {replaces ? ' as the only choice' : rank > 1 && ` as choice ${rank}`}
     </span>
-    {changes.length === 0 ? (
-      <span className="border-l pl-3 text-quiet">no change to the stats</span>
-    ) : (
-      changes.map(({ name, by }) => (
+    <span className="flex gap-2.5 border-l pl-3">
+      <span>
+        {first && first !== option
+          ? `${changes.length > 0 ? 'vs' : 'same stats as'} ${first.name}`
+          : changes.length === 0 && 'no change to the stats'}
+      </span>
+      {changes.map(({ name, by }) => (
         <span
           key={name}
           className={cx('font-semibold tabular-nums', by > 0 ? 'text-good' : 'text-trash')}
         >
           {name} {signed(by)}
         </span>
-      ))
+      ))}
+    </span>
+    {rank > 1 && (
+      <span className="border-l pl-3 pointer-coarse:hidden max-xl:hidden">
+        Shift+click takes only this one
+      </span>
     )}
   </p>
 )
@@ -94,7 +102,10 @@ function DropTest({ editor }: { editor: RollEditor }) {
   const asked = (match ?? closest?.entry)?.perks
   const outcomes = outcomesOf(columns, test)
   return (
-    <div ref={panel} className="scroll-mb-4 animate-rise [animation-duration:220ms]">
+    <div
+      ref={panel}
+      className="scroll-mb-4 max-lg:md:scroll-mb-28 animate-rise [animation-duration:220ms]"
+    >
       <div className="flex items-center gap-4.5 max-sm:items-start max-sm:gap-3.5">
         <DroppedWeapon
           key={run.id}
@@ -131,7 +142,7 @@ function DropTest({ editor }: { editor: RollEditor }) {
           'mt-3 grid grid-cols-2 gap-x-3 gap-y-2 max-lg:gap-x-2 lg:max-xl:mt-2 lg:max-xl:gap-x-2',
           grid.className,
           // Lower than the board, so one row is worth narrow columns.
-          'lg:max-xl:grid-cols-(--widths)',
+          'lg:max-xl:grid-cols-(--all)',
         )}
         style={grid.style}
       >

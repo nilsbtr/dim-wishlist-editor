@@ -33,11 +33,11 @@ export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProp
   /** Everything else about it. Phones have it below, at full width. */
   const details = (
     <>
-      <Badge tone={rarity} className="lg:max-xl:hidden">
+      <Badge tone={rarity} className="tight:hidden">
         {rarity}
       </Badge>
-      <Badge className="lg:max-xl:hidden">{releaseName(release)}</Badge>
-      {event && <Badge>{event}</Badge>}
+      <Badge className="tight:hidden">{releaseName(release)}</Badge>
+      {event && !source?.includes(event) && <Badge className="lg:max-xl:hidden">{event}</Badge>}
       {frame && (
         <Info
           about={frame.name}
@@ -46,7 +46,7 @@ export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProp
         >
           <Badge>
             {frame.name}
-            <Help className="lg:max-xl:hidden" />
+            <Help className="tight:hidden" />
           </Badge>
         </Info>
       )}
@@ -58,7 +58,7 @@ export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProp
         >
           <Badge>
             Stuns {champions.join(', ')}
-            <Help className="lg:max-xl:hidden" />
+            <Help className="tight:hidden" />
           </Badge>
         </Info>
       )}
@@ -66,16 +66,16 @@ export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProp
   )
   const kind = [type, distinction].filter(Boolean).join(' ')
   return (
-    <header className="panel flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-3 px-3 py-2.5 max-sm:gap-x-2.5 lg:max-xl:py-2">
+    <header className="panel flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-3 px-3 py-2.5 max-sm:gap-x-2.5 tight:py-1.5">
       <WeaponIcon
         icon={weapon.icon}
         watermark={armory.catalog.watermarks[weapon.watermark ?? -1]}
         rarity={rarity}
-        className="size-15 rounded-lg [view-transition-name:weapon] max-sm:size-12.5"
+        className="size-15 rounded-lg [view-transition-name:weapon] max-sm:size-12.5 tight:size-12.5"
       />
       <div className="min-w-0 flex-1 max-sm:basis-0 sm:max-lg:basis-100">
         <div className="flex min-w-0 items-baseline gap-x-3">
-          <h1 className="flex max-w-full shrink-0 items-center gap-2 font-serif text-title font-bold tracking-tight sm:text-name">
+          <h1 className="flex max-w-full shrink-0 items-center gap-2 font-serif text-title font-bold tracking-tight sm:text-name tight:text-title tight:leading-6">
             <span className="line-clamp-2 sm:line-clamp-1">{name}</span>
             <span className="flex shrink-0 items-center gap-1 max-sm:hidden">
               <TagIcons tags={weapon.tags} size={18} canOpen />
@@ -87,7 +87,7 @@ export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProp
           </h1>
           <p className="truncate text-small text-quiet max-sm:hidden">
             {kind}
-            <span className="hidden lg:max-xl:inline">. {releaseName(release)}</span>
+            <span className="hidden tight:inline">. {releaseName(release)}</span>
             {source && (
               <span title={source} className="lg:max-xl:hidden">
                 . {source}
@@ -95,7 +95,7 @@ export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProp
             )}
           </p>
         </div>
-        <div className="mt-1 flex flex-wrap gap-1.5">
+        <div className="mt-1 flex flex-wrap gap-1.5 tight:mt-0.5">
           {element && <ElementBadge element={element} />}
           <AmmoBadge ammo={ammo} />
           <span className="contents max-sm:hidden">{details}</span>

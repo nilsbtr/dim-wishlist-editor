@@ -21,7 +21,7 @@ import { LinkPanel } from '../publish/link-panel.tsx'
 import { accountQuery } from '../publish/publish.ts'
 import { DimSteps } from './dim-steps.tsx'
 import { downloadText } from './download.ts'
-import { RollNotices } from './roll-notices.tsx'
+import { ExportCheck } from './export-check.tsx'
 
 interface ExportDialogProps {
   open: boolean
@@ -113,9 +113,13 @@ function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
           This list has no rolls yet. Pick a perk on any weapon to add the first one.
         </Notice>
       ) : (
-        !isBackup && (
-          <RollNotices armory={armory} listId={list.id} sheets={sheets} onOpen={onClose} />
-        )
+        <ExportCheck
+          armory={armory}
+          listId={list.id}
+          sheets={sheets}
+          lines={isBackup ? undefined : dim.lines}
+          onOpen={onClose}
+        />
       )}
 
       {format === 'link' ? (
@@ -143,11 +147,6 @@ function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
           </div>
           {settings}
           <DialogActions>
-            <p className="mr-auto self-center text-note text-quiet max-sm:w-full">
-              {plural(content.rolls.length, 'roll')} on {plural(sheets.size, 'weapon')}
-              {!isBackup && <br />}
-              {!isBackup && plural(dim.lines, 'line')}
-            </p>
             <CopyButton key={`copy-${version}`} text={text} disabled={isEmpty} />
             <DoneButton
               key={version}
@@ -265,7 +264,7 @@ interface FormatCardProps {
 const FormatCard = ({ value, title, children }: FormatCardProps) => (
   <Toggle
     value={value}
-    className="flex flex-col rounded-lg border bg-ink/3 px-3.5 py-3 text-left max-sm:items-center transition-colors hover:border-ink/30 data-pressed:border-transparent data-pressed:picked max-sm:px-2 max-sm:text-center"
+    className="flex flex-col rounded-lg border bg-ink/3 px-3.5 py-3 text-left max-sm:items-center transition-colors hover:border-ink/30 data-pressed:border-ink/65 data-pressed:bg-ink/9 max-sm:px-2 max-sm:text-center"
   >
     <span className="block text-small font-semibold">{title}</span>
     <span className="mt-0.5 block text-note text-quiet max-sm:sr-only">{children}</span>

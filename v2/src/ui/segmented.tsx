@@ -7,7 +7,7 @@ import { cx } from './classes.ts'
 interface Segment<T extends string> {
   value: T
   label: ReactNode
-  /** How it looks while it is on. Amber, unless its meaning has a color of its own. */
+  /** How it looks while it is on, if its meaning has a color of its own. */
   pressed?: string
 }
 
@@ -29,20 +29,18 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
       onValueChange={([next]) => next && onChange(next)}
       className={cx('flex rounded-md border bg-ink/4 p-0.75', className)}
     >
-      {options.map(
-        ({ pressed = 'data-pressed:bg-accent/16 data-pressed:text-accent-ink', ...option }) => (
-          <Toggle
-            key={option.value}
-            value={option.value}
-            className={cx(
-              'flex h-8 min-w-0 flex-1 items-center justify-center gap-2 rounded-[0.3rem] px-2 text-small font-medium whitespace-nowrap text-quiet transition-colors hover:text-ink pointer-coarse:h-9.5',
-              pressed,
-            )}
-          >
-            {option.label}
-          </Toggle>
-        ),
-      )}
+      {options.map(({ pressed = 'data-pressed:bg-ink/12 data-pressed:text-ink', ...option }) => (
+        <Toggle
+          key={option.value}
+          value={option.value}
+          className={cx(
+            'flex h-8 min-w-0 flex-1 items-center justify-center gap-2 rounded-[0.3rem] px-2 text-small font-medium whitespace-nowrap text-quiet transition-colors hover:text-ink pointer-coarse:h-9.5',
+            pressed,
+          )}
+        >
+          {option.label}
+        </Toggle>
+      ))}
     </ToggleGroup>
   )
 }

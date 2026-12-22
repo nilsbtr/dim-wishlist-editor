@@ -97,7 +97,7 @@ export function Versions(props: VersionsProps) {
                     <button
                       type="button"
                       onClick={() => onOpen(version.hash)}
-                      className="block max-w-full truncate text-left text-small font-medium text-ink outline-none group-hover:text-accent-ink after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-ink"
+                      className="block max-w-full truncate text-left text-small font-medium text-ink outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-ink"
                     >
                       {version.name}
                     </button>

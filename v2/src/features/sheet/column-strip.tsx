@@ -46,8 +46,9 @@ export function ColumnStrip({ board, columns }: ColumnStripProps) {
 
   return (
     <nav
+      data-strip
       aria-label="Perk columns"
-      className="sticky top-12.25 z-10 -mx-3 mb-3 border-b bg-ground/94 px-3 backdrop-blur-sm sm:-mx-4 sm:px-4 lg:-top-3 lg:-mt-3 lg:bg-[color-mix(in_oklab,var(--card)_94%,transparent)] xl:-top-4 xl:-mt-4"
+      className="sticky top-12.25 z-10 -mx-3 mb-3 border-b bg-ground/94 px-3 backdrop-blur-sm sm:-mx-4 sm:px-4 lg:-top-3 lg:-mt-3 lg:bg-[color-mix(in_oklab,var(--card)_94%,transparent)] xl:-top-4 xl:-mt-4 tight:-top-2 tight:-mt-2"
     >
       <ul className="flex overflow-x-auto [scrollbar-width:none]">
         {columns.map(({ socket, label, picked }) => (
@@ -66,7 +67,7 @@ export function ColumnStrip({ board, columns }: ColumnStripProps) {
               className={cx(
                 'relative flex h-11 w-full items-center justify-center gap-1.5 px-2 text-note font-medium whitespace-nowrap -outline-offset-2 transition-colors',
                 'after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors',
-                current === socket ? 'text-ink after:bg-accent' : 'text-quiet hover:text-ink',
+                current === socket ? 'text-ink after:bg-ink' : 'text-quiet hover:text-ink',
               )}
             >
               {label.replace(' Trait', '')}

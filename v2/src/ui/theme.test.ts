@@ -62,10 +62,11 @@ it.each([
   ['ink', SURFACES, 7],
   ['quiet', SURFACES, 4.5],
   ['accent-ink', SURFACES, 4.5],
+  ['accent-line', SURFACES, 2.3],
   ['warn', SURFACES, 4.5],
   ['good', SURFACES, 4.5],
   ['trash', SURFACES, 4.5],
-  ['on-accent', ['accent'], 7],
+  ['on-accent', ['accent', 'trash-fill'], 7],
   // Bright buttons for deleting carry the page color as text.
   ['ground', ['trash'], 4.5],
 ])('%s is easy to read', (text, surfaces, minimum) => {

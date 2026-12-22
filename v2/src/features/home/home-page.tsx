@@ -46,7 +46,7 @@ export function HomePage() {
         <div className="grid items-center gap-x-14 gap-y-12 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_1.2fr]">
           <div className="animate-rise max-lg:text-center">
             <h1 className="font-serif text-hero font-bold tracking-tight">
-              DIM Wishlist <span className="text-accent-ink">Editor</span>
+              DIM Wishlist <span className="text-accent-line">Editor</span>
             </h1>
             <p className="mt-5 max-w-md text-lead text-pretty text-quiet max-lg:mx-auto">
               Pick the perks you are after. Destiny Item Manager then marks every drop that has

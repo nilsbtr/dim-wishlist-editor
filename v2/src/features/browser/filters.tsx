@@ -52,7 +52,7 @@ const pillClass = (tone?: string) =>
     'flex h-8.5 items-center gap-1.5 rounded-md border bg-ink/4 px-2.25 pointer-coarse:h-11 pointer-coarse:px-3 text-note font-medium text-ink/85 transition-colors hover:border-ink/30 hover:bg-ink/8 hover:text-ink',
     tone
       ? 'data-pressed:border-tone data-pressed:tinted data-pressed:text-tone'
-      : 'data-pressed:border-accent-ink data-pressed:bg-accent/14 data-pressed:text-accent-ink',
+      : 'data-pressed:border-ink/65 data-pressed:bg-ink/12 data-pressed:text-ink',
   )
 
 export function Filters(props: FiltersProps) {
@@ -107,11 +107,10 @@ export function Filters(props: FiltersProps) {
   return (
     <div className="flex flex-col gap-4.5">
       <div className="flex h-9 items-center gap-2.5">
-        {/* Amber means that something is on. */}
         <span
           className={cx(
             'grid size-8 place-items-center rounded-md transition-colors',
-            count > 0 ? 'bg-accent/12 text-accent-ink' : 'bg-ink/6 text-quiet',
+            count > 0 ? 'bg-ink/12 text-ink' : 'bg-ink/6 text-quiet',
           )}
         >
           <ListFilter size={16} aria-hidden />

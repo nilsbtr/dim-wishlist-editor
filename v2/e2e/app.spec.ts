@@ -125,7 +125,7 @@ test('dragging a perk changes which one DIM prefers', async ({ page }) => {
   await from.dragTo(to, { steps: 8 })
   await expect(choices(page).first()).toHaveAccessibleName(/^Arrowhead Brake/)
   await hideRolls(page)
-  await expect(perk(page, 'Barrel', 'Smallbore')).toHaveText(/^2/)
+  await expect(perk(page, 'Barrel', 'Smallbore')).toHaveText(/2$/)
 
   const lines = (await exportList(page)).match(/^dimwishlist:.+$/gm)!
   const [arrowhead, smallbore, fullBore] = ['839105230', '1482024992', '202670084']
@@ -694,7 +694,7 @@ test('the rolls of a wishlist can be filtered', async ({ page }) => {
   await page.getByRole('button', { name: 'Trash', exact: true }).click()
   await hideRolls(page)
   await page.getByRole('button', { name: 'Export' }).click()
-  await expect(page.getByRole('dialog')).toContainText('1 roll will never show up in DIM')
+  await expect(page.getByRole('dialog')).toContainText('1 roll never shows up in DIM')
   await page.getByRole('link', { name: 'Show 1 weapon' }).click()
 
   const table = page.getByRole('table', { name: 'Weapons' })
@@ -746,6 +746,14 @@ test('holding a perk explains it without picking it', async ({ page }, { project
   await expect(sheet).toHaveCount(0)
   await expect(osmosis).toHaveAttribute('aria-pressed', 'true')
   await osmosis.tap()
+  await expect(osmosis).toHaveAttribute('aria-pressed', 'false')
+
+  // Without a keyboard this is the way to have only one perk of a column.
+  await osmosis.tap()
+  const other = perk(page, 'Trait 1', 'Keep Away')
+  await other.dispatchEvent('pointerdown', { pointerType: 'touch', bubbles: true })
+  await sheet.getByRole('button', { name: 'Only this one' }).click()
+  await expect(other).toHaveAttribute('aria-pressed', 'true')
   await expect(osmosis).toHaveAttribute('aria-pressed', 'false')
 })
 

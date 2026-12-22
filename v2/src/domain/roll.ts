@@ -40,6 +40,12 @@ export function togglePerk(perks: Perks, socket: number, option: PerkOption): Pe
   return next.length > 0 ? { ...others, [socket]: next } : others
 }
 
+/** Takes this perk instead of everything else that is chosen in its column. */
+export const onlyPerk = (perks: Perks, socket: number, option: PerkOption): Perks => ({
+  ...perks,
+  [socket]: [...option.hashes],
+})
+
 /**
  * The chosen perks of a column, most wanted first. The order matters for drops that offer several
  * of them: DIM then marks the one that comes first.

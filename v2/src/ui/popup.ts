@@ -17,4 +17,4 @@ export const reachClass =
 /** A link inside a sentence. */
 export const textLinkClass =
   `${reachClass} ` +
-  'font-medium text-ink underline decoration-accent-ink/60 underline-offset-3 hover:decoration-accent-ink'
+  'font-medium text-ink underline decoration-ink/40 underline-offset-3 hover:decoration-ink'

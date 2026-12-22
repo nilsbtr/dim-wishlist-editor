@@ -11,6 +11,7 @@ import {
   isChosen,
   movePerk,
   placeGroups,
+  onlyPerk,
   togglePerk,
 } from './roll.ts'
 import { armory, perk } from './test-armory.ts'
@@ -29,6 +30,18 @@ describe('togglePerk', () => {
     expect(countLines(two)).toBe(2)
     expect(togglePerk(two, barrel.socket, other.option)).toEqual(one)
     expect(togglePerk(one, barrel.socket, barrel.option)).toEqual({})
+  })
+
+  it('can take one perk instead of all others in its column', () => {
+    const trait = perk(FATEBRINGER.new, 'Trait 1', 'Osmosis')
+    const start = togglePerk({}, trait.socket, trait.option)
+    const both = [barrel, other].reduce(
+      (perks, { socket, option }) => togglePerk(perks, socket, option),
+      start,
+    )
+    expect(onlyPerk(both, barrel.socket, other.option)).toEqual(
+      togglePerk(start, barrel.socket, other.option),
+    )
   })
 
   it('treats two versions of the same perk as one choice', () => {

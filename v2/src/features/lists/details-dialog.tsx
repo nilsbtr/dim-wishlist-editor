@@ -1,8 +1,9 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { Dialog, DialogActions } from '../../ui/dialog.tsx'
+import { FieldError } from '../../ui/field-error.tsx'
 import { fieldClass } from '../../ui/popup.ts'
 
 interface Details {
@@ -50,27 +51,36 @@ function DetailsForm({ details, onCancel, onSave }: DetailsFormProps) {
   const id = useId()
   const [name, setName] = useState(details?.name ?? '')
   const [description, setDescription] = useState(details?.description ?? '')
+  const field = useRef<HTMLInputElement>(null)
+  const [isTried, setIsTried] = useState(false)
+  const isMissing = isTried && !name.trim()
   return (
     <form
+      noValidate
       className="mt-4"
       onSubmit={(event) => {
         event.preventDefault()
-        onSave({ name: name.trim(), description: description.trim() })
+        setIsTried(true)
+        if (name.trim()) onSave({ name: name.trim(), description: description.trim() })
+        else field.current?.focus()
       }}
     >
       <label htmlFor={`${id}-name`} className="text-small font-medium">
         Name
       </label>
       <input
+        ref={field}
         id={`${id}-name`}
         value={name}
         required
-        pattern=".*\S.*"
+        aria-invalid={isMissing}
+        aria-describedby={isMissing ? `${id}-error` : undefined}
         maxLength={120}
         placeholder="PvE favourites"
         onChange={({ target }) => setName(target.value)}
         className={cx(fieldClass, 'mt-1.5 h-10')}
       />
+      {isMissing && <FieldError id={`${id}-error`}>Give your wishlist a name.</FieldError>}
       <label htmlFor={`${id}-text`} className="mt-4 block text-small font-medium">
         Description <span className="font-normal text-quiet">(optional)</span>
       </label>

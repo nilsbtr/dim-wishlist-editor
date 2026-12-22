@@ -1,11 +1,21 @@
 import { Eye, EyeOff } from 'lucide-react'
-import { type KeyboardEvent, useState } from 'react'
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { plural, sharedStatus, STATUS_LABELS } from '../../domain/labels.ts'
 import { chosenOptions, isChosen } from '../../domain/roll.ts'
 import { Button } from '../../ui/button.tsx'
+import { cx } from '../../ui/classes.ts'
 import { litAt } from '../../ui/game-icon.tsx'
-import { ColumnHead, PerkFace, perkRowClass } from '../../ui/perk-row.tsx'
+import { ColumnHead, columnClass, PerkFace, perkRowClass } from '../../ui/perk-row.tsx'
+import { Trace } from '../../ui/trace.tsx'
+import { ColumnStrip } from './column-strip.tsx'
 import { PerkTrigger } from './perk-details.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
@@ -17,58 +27,118 @@ interface BoardProps {
 
 /** Every perk the weapon can have, one column per socket. */
 export function Board({ editor, wanted }: BoardProps) {
-  const { columns, perks, pick, setHovered } = editor
+  const { active, columns, perks, marks, test, pick, setHovered } = editor
   const [showUnlikely, setShowUnlikely] = useState(false)
   /** Icons only pop in answer to a click, not when another roll opens. */
   const [popped, setPopped] = useState<string>()
+  /** The perk of each column that the Tab key leads to. The arrow keys go on from there. */
+  const [entrances, setEntrances] = useState<Record<number, string>>({})
+  const board = useRef<HTMLDivElement>(null)
+  const isWrapped = useIsWrapped(board)
 
-  const visible = columns.map((column) => ({
-    ...column,
-    options: column.options.filter(
+  const shown = columns.map((column) => {
+    const { socket } = column
+    const drop = marks.get(socket)
+    const options = column.options.filter(
       (option) =>
-        showUnlikely || option.status !== 'unlikely' || isChosen(perks, column.socket, option),
-    ),
-  }))
+        showUnlikely ||
+        option.status !== 'unlikely' ||
+        option.name === drop?.perk ||
+        isChosen(perks, socket, option),
+    )
+    const picked = chosenOptions(column, perks)
+    const entrance = options.find(({ name }) => name === entrances[socket]) ?? picked[0]
+    return { ...column, options, picked, drop, entrance: entrance ?? options[0] }
+  })
   const unlikely = columns.flatMap(({ options }) => options).filter((o) => o.status === 'unlikely')
 
+  // The line follows the first choices, and the copy while one is tested.
+  const isTesting = test.run !== undefined
+  const stops = shown.map(({ options, picked, drop }) => {
+    const index = options.findIndex(({ name }) =>
+      isTesting ? name === drop?.perk : name === picked[0]?.name,
+    )
+    return index < 0 ? undefined : index
+  })
+  const missing = shown.findIndex(({ drop }) => drop?.mark === 'misses')
+
   return (
-    <div data-board>
+    <>
+      {isWrapped && (
+        <ColumnStrip
+          board={board}
+          columns={shown.map(({ socket, label, picked }) => ({
+            socket,
+            label,
+            picked: picked.length,
+          }))}
+        />
+      )}
+      <p className="mb-3 hidden text-note text-quiet pointer-coarse:block">
+        Tap to pick a perk, hold it to read what it does.
+      </p>
       <div
-        className="grid grid-cols-1 items-start gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]"
-        // On wide screens a few columns should not drift apart.
-        style={{ maxWidth: `${visible.length * 20}rem` }}
+        ref={board}
+        data-board
+        className={cx(
+          'relative grid grid-cols-1 items-start gap-x-3 gap-y-6 lg:max-xl:gap-x-2',
+          columns.length < 6
+            ? 'sm:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]'
+            : 'sm:grid-cols-[repeat(var(--half),minmax(0,1fr))]',
+          // One row for all of them, as soon as names fit.
+          columns.length === 6 && '@min-[58rem]:grid-cols-6',
+          columns.length > 6 && '@min-[67rem]:grid-cols-[repeat(var(--all),minmax(0,1fr))]',
+        )}
+        style={
+          {
+            // On wide screens a few columns should not drift apart.
+            maxWidth: `${columns.length * 20}rem`,
+            '--all': columns.length,
+            '--half': Math.ceil(columns.length / 2),
+          } as CSSProperties
+        }
       >
-        {visible.map((column) => {
-          const picked = chosenOptions(column, perks)
+        {shown.map((column) => {
+          const { socket, label, options, picked, drop, entrance } = column
           const status = sharedStatus(column)
           return (
-            <div key={column.socket} data-column className="min-w-0">
-              <ColumnHead label={column.label} picked={picked.length} status={status} />
+            <div
+              key={socket}
+              data-column={socket}
+              tabIndex={-1}
+              className={cx(columnClass, 'scroll-mt-28 outline-none lg:scroll-mt-14')}
+            >
+              <ColumnHead label={label} picked={picked.length} status={status} />
               <div
                 role="group"
-                aria-label={column.label}
-                className="grid grid-cols-1 gap-0.5 tray p-1.5 max-sm:grid-cols-2"
+                aria-label={label}
+                className="grid grid-cols-1 gap-0.5 tray p-1.5 max-sm:grid-cols-2 lg:max-xl:p-1"
               >
-                {column.options.map((option) => {
+                {options.map((option) => {
                   const lit = litAt(picked.indexOf(option))
-                  const id = `${column.socket}-${option.name}`
+                  const id = `${socket}-${option.name}`
+                  const isDropped = option.name === drop?.perk
                   return (
                     <PerkTrigger
                       key={option.name}
-                      socket={column.socket}
+                      socket={socket}
                       option={option}
                       data-lit={lit}
+                      data-mark={isDropped ? drop.mark : undefined}
                       aria-pressed={lit !== undefined}
+                      tabIndex={option === entrance ? 0 : -1}
                       onClick={() => {
                         setPopped(lit ? undefined : id)
-                        pick(column.socket, option)
+                        pick(socket, option)
                       }}
                       onKeyDown={moveFocus}
-                      onPointerEnter={() => setHovered({ socket: column.socket, option })}
+                      onPointerEnter={({ pointerType }) => {
+                        if (pointerType === 'mouse') setHovered({ socket, option })
+                      }}
                       onPointerLeave={() => setHovered(undefined)}
                       onFocus={({ currentTarget }) => {
-                        if (currentTarget.matches(':focus-visible'))
-                          setHovered({ socket: column.socket, option })
+                        setEntrances((current) => ({ ...current, [socket]: option.name }))
+                        if (currentTarget.matches(':focus-visible')) setHovered({ socket, option })
                       }}
                       onBlur={() => setHovered(undefined)}
                       className={perkRowClass(lit !== undefined)}
@@ -80,6 +150,8 @@ export function Board({ editor, wanted }: BoardProps) {
                         popped={popped === id}
                         status={!status && STATUS_LABELS[option.status]?.[0]}
                         found={option.hashes.some((hash) => wanted.includes(hash))}
+                        drop={isDropped ? drop : undefined}
+                        faded={isTesting && !isDropped && !lit}
                       />
                     </PerkTrigger>
                   )
@@ -88,6 +160,13 @@ export function Board({ editor, wanted }: BoardProps) {
             </div>
           )
         })}
+        <Trace
+          // Another roll or copy draws its own line instead of moving the last one.
+          key={isTesting ? `copy${test.run!.id}` : (active?.id ?? 'new')}
+          stops={stops}
+          brokenAt={missing < 0 ? undefined : missing}
+          className={isTesting ? toneOf(test) : 'text-accent'}
+        />
       </div>
       {unlikely.length > 0 && (
         <Button
@@ -100,8 +179,30 @@ export function Board({ editor, wanted }: BoardProps) {
           {showUnlikely ? 'Hide' : 'Show'} {plural(unlikely.length, 'unlikely perk')}
         </Button>
       )}
-    </div>
+    </>
   )
+}
+
+/** The line has the color of the verdict as soon as there is one. */
+const toneOf = ({ settled, match }: RollEditor['test']) =>
+  settled && match ? (match.roll.verdict === 'good' ? 'text-good' : 'text-trash') : 'text-ink'
+
+/** Whether the columns take more than one row. */
+function useIsWrapped(board: RefObject<HTMLElement | null>) {
+  const [isWrapped, setIsWrapped] = useState(false)
+  useLayoutEffect(() => {
+    const grid = board.current
+    if (!grid) return undefined
+    const observer = new ResizeObserver(() => {
+      const tops = [...grid.querySelectorAll('[data-column]')].map(
+        (column) => column.getBoundingClientRect().top,
+      )
+      setIsWrapped(tops.length > 1 && Math.abs(tops.at(-1)! - tops[0]!) > 2)
+    })
+    observer.observe(grid)
+    return () => observer.disconnect()
+  }, [board])
+  return isWrapped
 }
 
 const ARROWS: Record<string, [x: number, y: number]> = {

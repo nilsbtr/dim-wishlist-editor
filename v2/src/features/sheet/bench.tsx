@@ -2,14 +2,18 @@ import { Dices, RotateCw, X } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react'
 
 import { type Entry, notesOf } from '../../domain/dim/serialize.ts'
-import { compare } from '../../domain/drop.ts'
+import { plural } from '../../domain/labels.ts'
+import { compare, missesOf } from '../../domain/drop.ts'
+import { joinNames } from '../../domain/roll.ts'
 import type { Roll } from '../../storage/db.ts'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { Hint } from '../../ui/hint.tsx'
 import { textLinkClass } from '../../ui/popup.ts'
+import { scrollTo } from '../../ui/scroll.ts'
 import { Kbd } from '../../ui/surfaces.tsx'
 import { DroppedWeapon } from '../drop/dropped-weapon.tsx'
+import { wantedFirst } from '../drop/marks.ts'
 import { noteOn, Reel } from '../drop/reel.tsx'
 import { Stats } from './stats.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
@@ -21,21 +25,21 @@ export const Bench = ({ editor }: { editor: RollEditor }) =>
 function StatsBar({ editor }: { editor: RollEditor }) {
   const { stats, tried, rolls, test } = editor
   return (
-    <div className="flex items-center gap-5 max-lg:flex-col max-lg:items-stretch max-lg:gap-4">
+    <div className="flex items-center gap-5 max-lg:flex-col max-lg:items-stretch max-lg:gap-4 lg:max-xl:gap-3.5">
       <Stats
         stats={stats}
-        className="min-w-0 grow grid-cols-2 gap-x-6 sm:grid-cols-4 lg:gap-x-4.5 @4xl:grid-cols-6"
+        className="min-w-0 grow grid-cols-2 gap-x-6 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))] lg:gap-x-3 xl:gap-x-4.5"
       />
-      <div className="flex flex-col gap-1.5 lg:w-45 lg:border-l lg:pl-5">
+      <div className="flex flex-col gap-1.5 lg:w-35 lg:border-l lg:pl-3 xl:w-45 xl:pl-5">
         <Button
           look="outline"
           size="small"
           disabled={rolls.length === 0}
           onClick={() => test.start()}
-          className="justify-center"
+          className="justify-center max-lg:h-11"
         >
           <Dices size={16} aria-hidden /> Test a drop
-          <Kbd className="-mr-1 ml-0.5 max-lg:hidden">T</Kbd>
+          <Kbd className="-mr-1 ml-0.5 max-xl:hidden">T</Kbd>
         </Button>
         <p
           className={cx(
@@ -52,11 +56,11 @@ function StatsBar({ editor }: { editor: RollEditor }) {
 
 function DropTest({ editor }: { editor: RollEditor }) {
   const { armory, weapon, columns, test } = editor
-  const { run, settled, match, closest, start, close, settle } = test
+  const { run, settled, match, closest, start, close, stop } = test
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // The result needs more room than the question.
-    panel.current?.scrollIntoView({ block: settled ? 'end' : 'nearest', behavior: 'smooth' })
+    scrollTo(panel.current, settled ? 'end' : 'nearest')
   }, [settled])
   if (!run) return null
 
@@ -65,7 +69,7 @@ function DropTest({ editor }: { editor: RollEditor }) {
   const fits = asked && compare(asked, run.drop)
   return (
     <div ref={panel} className="scroll-mb-4 animate-rise [animation-duration:220ms]">
-      <div className="flex items-center gap-4.5">
+      <div className="flex items-center gap-4.5 max-sm:items-start max-sm:gap-3.5">
         <DroppedWeapon
           key={run.id}
           icon={weapon.icon}
@@ -81,7 +85,7 @@ function DropTest({ editor }: { editor: RollEditor }) {
             <p className="pt-2.5 text-small text-quiet">A new copy drops …</p>
           )}
         </div>
-        <div className="flex shrink-0 gap-1 self-start">
+        <div className="flex shrink-0 gap-1 self-start max-sm:gap-0">
           <Button look="outline" size="small" onClick={() => start()}>
             <RotateCw size={15} aria-hidden /> <span className="max-sm:sr-only">Drop again</span>
             <Kbd className="-mr-1 ml-0.5 max-lg:hidden">T</Kbd>
@@ -96,7 +100,7 @@ function DropTest({ editor }: { editor: RollEditor }) {
       {/* The same columns as on the board above. */}
       <div
         key={run.id}
-        className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2 @3xl:grid-cols-[repeat(var(--fitting),minmax(0,1fr))] @6xl:grid-cols-[repeat(var(--all),minmax(0,1fr))] @6xl:gap-x-3"
+        className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2 lg:max-xl:mt-2 lg:max-xl:grid-cols-[repeat(var(--all),minmax(0,1fr))] @3xl:grid-cols-[repeat(var(--fitting),minmax(0,1fr))] @6xl:grid-cols-[repeat(var(--all),minmax(0,1fr))] @6xl:gap-x-3"
         style={
           {
             maxWidth: `${columns.length * 20}rem`,
@@ -114,10 +118,11 @@ function DropTest({ editor }: { editor: RollEditor }) {
               column={column}
               dropped={wantedFirst(run.drop.get(column.socket) ?? [], asked?.[column.socket])}
               index={index}
+              stopped={index < run.stopped}
               lit={isFitting ? 'first' : undefined}
               verdict={match?.roll.verdict}
               note={!settled || !fits ? undefined : noteOn(isFitting)}
-              onStop={index === columns.length - 1 ? settle : undefined}
+              onStop={() => stop(index)}
             />
           )
         })}
@@ -126,15 +131,9 @@ function DropTest({ editor }: { editor: RollEditor }) {
   )
 }
 
-/** Of the perks that every copy has, the one the roll is about. */
-const wantedFirst = <T extends { hashes: number[] }>(dropped: T[], wanted: number[] = []) =>
-  dropped.toSorted((a, b) => rankIn(wanted, a) - rankIn(wanted, b))
-const rankIn = (wanted: number[], { hashes }: { hashes: number[] }) =>
-  hashes.some((hash) => wanted.includes(hash)) ? 0 : 1
-
 /** What DIM makes of the copy, in words. */
 function Verdict({ editor }: { editor: RollEditor }) {
-  const { rolls, active, select, options, test } = editor
+  const { armory, columns, rolls, active, select, options, test } = editor
   const { run, match, closest, start } = test
   const numberOf = (roll: Roll) => rolls.indexOf(roll) + 1
   const link = (roll: Roll | undefined) =>
@@ -146,7 +145,26 @@ function Verdict({ editor }: { editor: RollEditor }) {
       </button>
     )
 
+  /** The perks a roll would have needed, "Firefly or Frenzy in Trait 2". */
+  const needs = ({ perks }: Entry) => {
+    const [first, ...more] = missesOf(perks, run!.drop)
+    if (!first) return ''
+    const [socket, hashes] = first
+    const names = [...new Set(hashes.map((hash) => armory.plug(hash)?.name ?? 'an unknown perk'))]
+    const wanted = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} others`] : names
+    const place = columns.find((column) => column.socket === socket)?.label
+    return [
+      joinNames(wanted),
+      place && ` in ${place}`,
+      more.length > 0 && ` and ${plural(more.length, 'more column')}`,
+    ]
+      .filter(Boolean)
+      .join('')
+  }
+
   if (match) {
+    /** It would have decided, had it matched. */
+    const earlier = closest?.entry.roll !== match.roll && closest?.entry
     const later = rolls.find(
       (roll) =>
         numberOf(roll) > numberOf(match.roll) &&
@@ -158,8 +176,11 @@ function Verdict({ editor }: { editor: RollEditor }) {
         title={`${match.roll.verdict === 'good' ? 'Thumbs-up' : 'Thumbs-down'} from ${sourceOf(match, numberOf(match.roll))}`}
         actions={link(match.roll)}
       >
-        {notes ? `DIM shows \u201C${notes}\u201D` : 'DIM shows it without notes.'}
-        {later && ` Roll ${numberOf(later)} fits too, but comes later.`}
+        {earlier &&
+          `${startCase(sourceOf(earlier, numberOf(earlier.roll)))} comes first, but needs ${needs(earlier)}. `}
+        {!earlier && later && `Roll ${numberOf(later)} fits too, but comes later. `}
+        {notes && `DIM shows \u201C${notes}\u201D`}
+        {!notes && !earlier && 'DIM shows it without notes.'}
       </Lines>
     )
   }
@@ -184,7 +205,7 @@ function Verdict({ editor }: { editor: RollEditor }) {
     >
       {closest &&
         (closest.fits > 0
-          ? `Closest is ${sourceOf(closest.entry, numberOf(closest.entry.roll))}, with ${closest.fits} of ${closest.of} columns.`
+          ? `Closest is ${sourceOf(closest.entry, numberOf(closest.entry.roll))}, with ${closest.fits} of ${closest.of} columns. It needs ${needs(closest.entry)}.`
           : 'No roll asks for any of its perks.')}
     </Lines>
   )
@@ -193,6 +214,8 @@ function Verdict({ editor }: { editor: RollEditor }) {
 const sourceOf = ({ skipped }: Entry, number: number) =>
   (number > 0 ? `roll ${number}` : 'a roll of its duplicate') +
   (skipped.length > 0 ? ', as a partial match' : '')
+
+const startCase = (text: string) => text[0]!.toUpperCase() + text.slice(1)
 
 interface LinesProps {
   title: string
@@ -203,9 +226,9 @@ interface LinesProps {
 const Lines = ({ title, children, actions }: LinesProps) => (
   <div className="animate-rise [animation-duration:200ms]">
     <p className="font-semibold">{title}</p>
-    <p className="flex flex-wrap gap-x-3 text-note text-quiet">
-      <span className="line-clamp-2 min-w-0">{children}</span>
-      {actions}
+    <p className="text-note text-quiet">
+      <span className="mr-2">{children}</span>{' '}
+      <span className="inline-flex flex-wrap gap-x-3">{actions}</span>
     </p>
   </div>
 )

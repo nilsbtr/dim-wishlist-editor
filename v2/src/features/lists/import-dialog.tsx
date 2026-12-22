@@ -1,5 +1,5 @@
 import { FileUp, LoaderCircle } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import type { ImportedList } from '../../domain/backup.ts'
@@ -9,8 +9,10 @@ import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { Dialog, DialogActions } from '../../ui/dialog.tsx'
 import { Notice } from '../../ui/notice.tsx'
+import { FieldError } from '../../ui/field-error.tsx'
 import { fieldClass } from '../../ui/popup.ts'
-import { loadLink, readInWorker, toRawUrl } from './read-file.ts'
+import { loadLink, nameOfLink, readInWorker, toRawUrl } from './read-file.ts'
+import { WeaponStrip } from './weapon-strip.tsx'
 
 interface ImportDialogProps {
   armory: Armory
@@ -43,8 +45,10 @@ const NOT_A_LIST = 'There are no rolls in it that this editor can read.'
 function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | 'onImported'>) {
   const [step, setStep] = useState<Step>({ name: 'choose' })
   const [url, setUrl] = useState('')
+  const [badLink, setBadLink] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
 
-  const read = async (source: string, load: () => Promise<string>) => {
+  const read = async (source: string, load: () => Promise<string>, failed: string) => {
     setStep({ name: 'reading', source })
     try {
       const list = await readInWorker(armory, await load())
@@ -56,10 +60,11 @@ function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | '
       )
     } catch (error) {
       console.error('Import failed', error)
-      setStep({ name: 'choose', problem: 'The file could not be loaded. Is the link public?' })
+      setStep({ name: 'choose', problem: failed })
     }
   }
-  const readFile = (file: File | undefined) => file && void read(file.name, () => file.text())
+  const readFile = (file: File | undefined) =>
+    file && void read(file.name, () => file.text(), 'This file could not be read.')
 
   if (step.name === 'reading')
     return (
@@ -72,7 +77,14 @@ function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | '
       </div>
     )
   if (step.name === 'review')
-    return <Review {...step} onBack={() => setStep({ name: 'choose' })} onImported={onImported} />
+    return (
+      <Review
+        {...step}
+        armory={armory}
+        onBack={() => setStep({ name: 'choose' })}
+        onImported={onImported}
+      />
+    )
 
   return (
     <>
@@ -83,11 +95,20 @@ function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | '
         </Notice>
       )}
       <form
+        noValidate
         className="mt-5"
         onSubmit={(event) => {
           event.preventDefault()
           const link = toRawUrl(url.trim())
-          void read(decodeURIComponent(link.split('/').at(-1)!), () => loadLink(link))
+          const isLink = /^https?:/.test(link) && URL.canParse(link)
+          setBadLink(!isLink)
+          if (isLink)
+            void read(
+              nameOfLink(link),
+              () => loadLink(link),
+              'The link could not be loaded. Is it public?',
+            )
+          else field.current?.focus()
         }}
       >
         <label htmlFor="import-url" className="text-small font-medium">
@@ -95,18 +116,30 @@ function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | '
         </label>
         <div className="mt-1.5 flex gap-2.5">
           <input
+            ref={field}
             id="import-url"
             type="url"
+            inputMode="url"
             required
+            aria-invalid={badLink}
+            aria-describedby={badLink ? 'import-url-error' : undefined}
             value={url}
             placeholder="https://github.com/…/wishlist.txt"
-            onChange={({ target }) => setUrl(target.value)}
+            onChange={({ target }) => {
+              setUrl(target.value)
+              setBadLink(false)
+              // What was wrong with the last one says nothing about this one.
+              setStep({ name: 'choose' })
+            }}
             className={cx(fieldClass, 'h-10 min-w-0')}
           />
           <Button type="submit" look="outline">
             Load
           </Button>
         </div>
+        {badLink && (
+          <FieldError id="import-url-error">Paste a whole link, starting with https://.</FieldError>
+        )}
       </form>
     </>
   )
@@ -140,6 +173,7 @@ function DropZone({ onFile }: { onFile: (file: File | undefined) => void }) {
 }
 
 interface ReviewProps {
+  armory: Armory
   list: ImportedList
   title: string
   onBack: () => void
@@ -147,27 +181,38 @@ interface ReviewProps {
 }
 
 /** Shows what was found before anything is saved. */
-function Review({ list, title, onBack, onImported }: ReviewProps) {
+function Review({ armory, list, title, onBack, onImported }: ReviewProps) {
   const [name, setName] = useState(title)
-  const [saving, setSaving] = useState(false)
+  const [state, setState] = useState<'saving' | 'failed'>()
   const { rolls, skipped, unmatched, description, options } = list
   const byWeapon = Map.groupBy(rolls, ({ weapon }) => weapon)
 
   const save = async () => {
-    setSaving(true)
+    setState('saving')
     const sheets = new Map(
       [...byWeapon].map(([weapon, entries]) => [weapon, entries.map((roll) => createRoll(roll))]),
     )
-    const { id } = await createList(name.trim() || title, { description, options }, sheets)
-    onImported(id)
+    try {
+      const { id } = await createList(name.trim() || title, { description, options }, sheets)
+      onImported(id)
+    } catch (error) {
+      console.error('Could not save', error)
+      setState('failed')
+    }
   }
 
   return (
-    <>
-      <p className="mt-4 text-lead font-semibold">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save()
+      }}
+    >
+      <p className="mt-4 mb-3 text-lead font-semibold">
         {plural(rolls.length, 'roll')} on {plural(byWeapon.size, 'weapon')}
       </p>
-      <ul className="mt-2 space-y-1.5 text-small text-quiet">
+      <WeaponStrip armory={armory} weapons={[...byWeapon.keys()]} total={byWeapon.size} />
+      <ul className="mt-3.5 space-y-1.5 text-small text-quiet empty:hidden">
         {skipped.weapon > 0 && (
           <Left count={skipped.weapon}>for items that are not weapons or no longer exist</Left>
         )}
@@ -190,15 +235,20 @@ function Review({ list, title, onBack, onImported }: ReviewProps) {
         onChange={({ target }) => setName(target.value)}
         className={cx(fieldClass, 'mt-1.5 h-10')}
       />
+      {state === 'failed' && (
+        <Notice look="error" className="mt-4">
+          Your browser could not save the wishlist. Its storage may be full.
+        </Notice>
+      )}
       <DialogActions>
         <Button look="outline" onClick={onBack}>
           Choose another
         </Button>
-        <Button look="primary" disabled={saving} onClick={() => void save()}>
+        <Button type="submit" look="primary" disabled={state === 'saving'}>
           Add wishlist
         </Button>
       </DialogActions>
-    </>
+    </form>
   )
 }
 

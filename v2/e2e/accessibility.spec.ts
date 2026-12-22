@@ -52,9 +52,13 @@ for (const theme of ['dark', 'light'])
     await traits.nth(1).click()
     await expectAccessible(page)
 
-    const dock = page.getByRole('button', { name: /Show rolls, notes and stats$/ })
+    const dock = page.getByRole('button', { name: /Rolls and stats$/ })
     const isSmall = await dock.isVisible()
-    if (isSmall) await dock.click()
+    if (isSmall) {
+      await dock.click()
+      await expectAccessible(page)
+      await page.getByRole('button', { name: 'Stats and test' }).click()
+    }
     await page.getByRole('button', { name: 'Test a drop' }).click()
     await expect(page.getByRole('button', { name: 'Drop again' })).toBeVisible()
     await expect(
@@ -70,6 +74,10 @@ for (const theme of ['dark', 'light'])
     await page.getByRole('button', { name: 'Link for DIM' }).click()
     await expectAccessible(page)
     await page.keyboard.press('Escape')
+
+    await page.goto(`${new URL(page.url()).pathname.replace(/\/weapons.*/, '')}?mine=true`)
+    await expect(page.getByText('First roll')).toBeAttached()
+    await expectAccessible(page)
 
     await page.goto('/lists')
     await expect(page.getByRole('link', { name: 'Raid drops' })).toBeVisible()

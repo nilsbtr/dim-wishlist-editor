@@ -1,21 +1,36 @@
 import { Drawer } from '@base-ui/react/drawer'
-import { ChevronUp } from 'lucide-react'
+import { ChevronUp, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 
-import { mainPicks, picksOf } from '../../domain/roll.ts'
-import { VerdictThumb } from '../../ui/badge.tsx'
+import { picksOf, titleOfPicks } from '../../domain/roll.ts'
+import { Count, VerdictThumb } from '../../ui/badge.tsx'
+import { BottomSheet } from '../../ui/bottom-sheet.tsx'
 import { buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
-import { backdropClass, floatClass } from '../../ui/dialog.tsx'
+import { Segmented } from '../../ui/segmented.tsx'
 import { Bench } from './bench.tsx'
-import { PickSummary, RollHead, RollList } from './roll-panel.tsx'
+import { RollHead, RollList } from './roll-panel.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
 /** The open roll at the bottom of a small screen. It pulls up to show all of them. */
 export function Dock({ editor }: { editor: RollEditor }) {
-  const { active, rolls, columns, perks } = editor
+  const { active, rolls, columns, perks, problems, test } = editor
   const [open, setOpen] = useState(false)
-  const picks = mainPicks(picksOf(columns, perks)).slice(0, 3)
+  const [tab, setTab] = useState<'rolls' | 'stats'>('rolls')
+  const index = active ? rolls.indexOf(active) : -1
+  const problem = problems[index]
+  const state =
+    problem?.coveredBy !== undefined
+      ? `Roll ${problem.coveredBy + 1} comes first and covers it`
+      : problem
+        ? 'Has a perk this weapon lacks'
+        : undefined
+  const result = !test.settled
+    ? undefined
+    : !test.match
+      ? 'Test drop: unmarked'
+      : `Test drop: thumbs-${test.match.roll.verdict === 'good' ? 'up' : 'down'}`
+
   return (
     <Drawer.Root open={open} onOpenChange={setOpen}>
       <Drawer.Trigger
@@ -25,58 +40,68 @@ export function Dock({ editor }: { editor: RollEditor }) {
         {active && <VerdictThumb verdict={active.verdict} size={20} />}
         <span className="min-w-0 grow">
           <span className="block font-semibold whitespace-nowrap">
-            {active ? `Roll ${rolls.indexOf(active) + 1}` : 'New roll'}
+            {active ? `Roll ${index + 1}` : 'New roll'}
             {rolls.length > 1 && active && (
               <span className="font-normal text-quiet"> of {rolls.length}</span>
             )}
           </span>
-          <span className="block truncate text-note text-quiet">
-            {active ? active.usage || 'Notes and stats' : 'Pick its first perk'}
-            <span className="sr-only">. Show rolls, notes and stats</span>
-          </span>
-        </span>
-        <span aria-hidden className="flex shrink-0 gap-2.5">
-          {picks.map((pick) => (
-            <PickSummary key={pick.column.socket} {...pick} lit />
-          ))}
-        </span>
-        <ChevronUp size={20} className="shrink-0 text-quiet" />
-      </Drawer.Trigger>
-      <Drawer.Portal>
-        <Drawer.Backdrop className={backdropClass} />
-        <Drawer.Viewport className="fixed inset-0 z-50 flex items-end justify-center">
-          <Drawer.Popup
-            aria-label="Rolls"
+          <span
             className={cx(
-              floatClass,
-              'flex max-h-[88dvh] w-full max-w-xl translate-y-(--drawer-swipe-movement-y) flex-col rounded-t-2xl border-x-0 border-b-0 transition-transform duration-300 ease-out data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:duration-0',
+              'flex items-center gap-1.5 text-note',
+              state ? 'text-accent-ink' : 'text-quiet',
             )}
           >
-            <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-ink/25" />
-            <Drawer.Content className="min-h-0 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-              <RollHead
-                editor={{
-                  ...editor,
-                  // Picking its perks happens behind the drawer.
-                  startNew: () => {
-                    editor.startNew()
-                    setOpen(false)
-                  },
-                }}
-                className="-mx-4 bg-float px-4 py-3"
-              >
-                <Drawer.Close className={buttonClass({ look: 'primary', size: 'small' })}>
-                  Done
-                </Drawer.Close>
-              </RollHead>
-              <RollList editor={editor} />
-              <div className="mt-5 border-t pt-4">
-                <Bench editor={editor} />
-              </div>
-            </Drawer.Content>
-          </Drawer.Popup>
-        </Drawer.Viewport>
-      </Drawer.Portal>
+            {state && <TriangleAlert size={14} aria-hidden className="shrink-0" />}
+            <span className="truncate">
+              {state ??
+                result ??
+                (active ? titleOfPicks(picksOf(columns, perks)) : 'Tap a perk to start it')}
+            </span>
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5 text-small font-semibold">
+          Rolls and stats
+          <ChevronUp size={18} aria-hidden className="text-quiet" />
+        </span>
+      </Drawer.Trigger>
+      <BottomSheet label="Rolls">
+        <div className="sticky top-0 z-4 -mx-4 flex items-center gap-2.5 bg-float px-4 py-3">
+          <Segmented
+            label="Show"
+            value={tab}
+            onChange={setTab}
+            className="min-w-0 grow"
+            options={[
+              {
+                value: 'rolls',
+                label: <>Rolls {rolls.length > 0 && <Count>{rolls.length}</Count>}</>,
+              },
+              { value: 'stats', label: 'Stats and test' },
+            ]}
+          />
+          <Drawer.Close className={buttonClass({ look: 'primary' }, 'h-11')}>Done</Drawer.Close>
+        </div>
+        {tab === 'rolls' ? (
+          <>
+            <RollHead
+              editor={{
+                ...editor,
+                // Picking its perks happens behind the drawer.
+                startNew: () => {
+                  editor.startNew()
+                  setOpen(false)
+                },
+              }}
+              className="pb-3"
+            />
+            <RollList editor={editor} />
+          </>
+        ) : (
+          <div className="pt-2">
+            <Bench editor={editor} />
+          </div>
+        )}
+      </BottomSheet>
     </Drawer.Root>
   )
 }

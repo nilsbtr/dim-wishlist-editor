@@ -5,14 +5,13 @@ import {
   ExternalLink,
   type LucideIcon,
   MousePointerClick,
-  ThumbsUp,
   Upload,
   Zap,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { useOverview } from '../../storage/overview.ts'
-import { AmmoBadge, Badge, ElementBadge } from '../../ui/badge.tsx'
+import { AmmoBadge, Badge, ElementBadge, VerdictSeal } from '../../ui/badge.tsx'
 import { buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { litAt, PerkIcon, WeaponIcon } from '../../ui/game-icon.tsx'
@@ -27,22 +26,23 @@ import { EXAMPLE as WEAPON, EXAMPLE_COLUMNS } from './example-data.ts'
 const PERKS = EXAMPLE_COLUMNS[1]!.options.slice(0, 3)
 
 const SITES = [
-  ['Destiny Item Manager', 'https://destinyitemmanager.com', 'amber'],
-  ['light.gg', 'https://www.light.gg', 'cyan'],
-  ['destiny.report', 'https://destiny.report', 'rose'],
+  ['Destiny Item Manager', 'https://destinyitemmanager.com'],
+  ['light.gg', 'https://www.light.gg'],
+  ['destiny.report', 'https://destiny.report'],
 ] as const
 
 export function HomePage() {
   // Gets the weapon data ready for the next page.
   useQuery(armoryQuery)
-  const [last] = useOverview() ?? []
+  const lists = useOverview()
+  const last = lists?.[0]
 
   return (
     <main className="relative isolate">
       <Backdrop />
       <PageButtons className="absolute top-4 right-4 z-10 sm:right-5" />
       <div className="mx-auto max-w-6xl px-6 pt-20 pb-16 max-sm:px-4 max-sm:pt-18">
-        <div className="grid items-center gap-x-14 gap-y-12 lg:grid-cols-[1fr_1.2fr]">
+        <div className="grid items-center gap-x-14 gap-y-12 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_1.2fr]">
           <div className="animate-rise max-lg:text-center">
             <h1 className="font-serif text-hero font-bold tracking-tight">
               DIM Wishlist <span className="text-accent-ink">Editor</span>
@@ -68,8 +68,21 @@ export function HomePage() {
               {last && (
                 <span className="animate-rise">
                   Last edited:{' '}
-                  <Link to="/lists/$listId" params={{ listId: last.id }} className={textLinkClass}>
+                  <Link
+                    to="/lists/$listId"
+                    params={{ listId: last.id }}
+                    search={last.weapons > 0 ? { mine: true } : {}}
+                    className={textLinkClass}
+                  >
                     {last.name}
+                  </Link>
+                </span>
+              )}
+              {lists && !last && (
+                <span className="animate-rise">
+                  New here?{' '}
+                  <Link to="/lists" hash="new" className={textLinkClass}>
+                    Create your first wishlist
                   </Link>
                 </span>
               )}
@@ -128,9 +141,7 @@ export function HomePage() {
               <div className="flex items-end gap-4">
                 <span className="relative">
                   <WeaponIcon {...WEAPON} className="size-19 rounded-lg" />
-                  <span className="absolute -right-2.5 -bottom-2.5 grid size-9 place-items-center rounded-full border-3 border-well bg-good text-ground">
-                    <ThumbsUp size={16} aria-hidden />
-                  </span>
+                  <VerdictSeal verdict="good" />
                 </span>
                 <Badge tone="PvE" className="mb-1 ml-1">
                   PvE
@@ -154,7 +165,7 @@ export function HomePage() {
 
         <div className="mt-12 flex flex-wrap items-center gap-2.5 border-t border-line/60 pt-6">
           <p className="mr-2 text-small text-quiet">Useful with it</p>
-          {SITES.map(([name, url, tone]) => (
+          {SITES.map(([name, url]) => (
             <a
               key={name}
               href={url}
@@ -162,7 +173,6 @@ export function HomePage() {
               rel="noreferrer"
               className={buttonClass({ look: 'outline', size: 'small' })}
             >
-              <span data-tone={tone} aria-hidden className="size-3 rounded-sm bg-tone" />
               {name}
               <ExternalLink size={13} aria-hidden className="text-quiet" />
             </a>

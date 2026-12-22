@@ -25,7 +25,7 @@ export function RecentBar({ armory, listId, recent, sheets, selected }: RecentBa
   return (
     <nav
       aria-label="Recently edited weapons"
-      className="flex shrink-0 border-line/60 max-lg:items-center max-lg:gap-1.5 max-lg:overflow-x-auto max-lg:border-b max-lg:px-3 max-lg:py-2 max-lg:[scrollbar-width:none] lg:w-19 lg:flex-col lg:border-r lg:py-3 2xl:w-52 2xl:px-2 min-[110rem]:w-64 min-[110rem]:px-3"
+      className="flex shrink-0 border-line/60 max-lg:items-center max-lg:gap-1.5 max-lg:overflow-x-auto max-lg:border-b max-lg:px-3 max-lg:py-2 max-lg:[scrollbar-width:none] lg:w-15 lg:flex-col lg:border-r lg:py-3 xl:w-19 2xl:w-52 2xl:px-2 min-[110rem]:w-64 min-[110rem]:px-3"
     >
       <p className="px-2 pt-1 pb-2 text-note font-medium text-quiet max-2xl:hidden">
         Recently edited
@@ -49,7 +49,7 @@ export function RecentBar({ armory, listId, recent, sheets, selected }: RecentBa
                   search={(search) => search}
                   aria-current={isOpen ? 'page' : undefined}
                   className={cx(
-                    'group relative flex items-center gap-3 rounded-lg -outline-offset-2 transition-colors lg:px-4 lg:py-1.5 2xl:px-2 2xl:py-2',
+                    'group relative flex items-center gap-3 rounded-lg -outline-offset-2 transition-colors lg:px-2 lg:py-1.5 xl:px-4 2xl:px-2 2xl:py-2',
                     isOpen ? 'lg:bg-accent/11' : 'lg:hover:bg-ink/6',
                   )}
                 >

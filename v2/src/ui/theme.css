@@ -65,28 +65,24 @@
   --tone: light-dark(oklch(0.52 0.19 2), oklch(0.77 0.13 358));
 }
 
+/* What a roll is. */
+[data-tone='good'] {
+  --tone: var(--good);
+}
+[data-tone='trash'] {
+  --tone: var(--trash);
+}
+
 [data-tone='plain'] {
   --tone: var(--quiet);
 }
 
-/* Only to tell cards and figures apart. */
+/* Whether something is up to date. */
 [data-tone='amber'] {
   --tone: light-dark(oklch(0.52 0.125 58), oklch(0.7886 0.1647 70.08));
 }
-[data-tone='blue'] {
-  --tone: light-dark(oklch(0.5 0.14 252), oklch(0.75 0.13 248));
-}
 [data-tone='emerald'] {
   --tone: light-dark(oklch(0.49 0.11 160), oklch(0.78 0.14 162));
-}
-[data-tone='violet'] {
-  --tone: light-dark(oklch(0.5 0.18 300), oklch(0.75 0.14 300));
-}
-[data-tone='rose'] {
-  --tone: light-dark(oklch(0.52 0.19 10), oklch(0.75 0.15 10));
-}
-[data-tone='cyan'] {
-  --tone: light-dark(oklch(0.49 0.09 212), oklch(0.81 0.11 208));
 }
 
 @custom-variant dark (&:where(:root:not([data-theme='light']) *));
@@ -146,6 +142,21 @@
   --animate-stamp: stamp 260ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards;
   --animate-burst: burst 700ms ease-out both;
   --animate-wait: wait 1.6s ease-in-out 400ms infinite backwards;
+  --animate-draw: draw 240ms cubic-bezier(0.3, 0.6, 0.3, 1) backwards;
+  --animate-tag: tag 200ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  /* A line grows from its start to its end. */
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes tag {
+    from {
+      opacity: 0;
+      scale: 0.7;
+      translate: 0 4px;
+    }
+  }
   @keyframes rise {
     from {
       opacity: 0;
@@ -219,6 +230,8 @@
 @layer base {
   :root {
     color-scheme: dark;
+    /* Only words that are longer than a narrow column break inside. */
+    hyphenate-limit-chars: 12 5 4;
     scrollbar-color: color-mix(in oklab, var(--ink) 24%, transparent) transparent;
   }
   :root[data-theme='light'] {
@@ -368,6 +381,41 @@
   }
   .perk-row[data-lit='other'] {
     background: color-mix(in oklab, var(--accent) 8%, transparent);
+  }
+
+  /* What a test copy has. Four corners, because a whole frame already means picked. */
+  [data-mark] {
+    --mark: var(--ink);
+  }
+  [data-mark='good'] {
+    --mark: var(--good);
+  }
+  [data-mark='trash'] {
+    --mark: var(--trash);
+  }
+  .perk-row[data-mark]:not([data-lit]) {
+    background: color-mix(in oklab, var(--mark) 9%, transparent);
+  }
+  .perk-row[data-mark]::after {
+    --corner: linear-gradient(black, black) no-repeat;
+    content: '';
+    position: absolute;
+    inset: -2px;
+    pointer-events: none;
+    border: 2px solid var(--mark);
+    border-radius: 0.5rem;
+    mask:
+      var(--corner) 0 0 / 0.75rem 0.75rem,
+      var(--corner) 100% 0 / 0.75rem 0.75rem,
+      var(--corner) 0 100% / 0.75rem 0.75rem,
+      var(--corner) 100% 100% / 0.75rem 0.75rem;
+    animation: lock 220ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  }
+  @keyframes lock {
+    from {
+      opacity: 0;
+      inset: -8px;
+    }
   }
 }
 

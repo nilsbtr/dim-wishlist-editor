@@ -29,6 +29,16 @@ export const toRawUrl = (url: string) =>
       'https://gist.githubusercontent.com/$1/raw',
     )
 
+/** The last part of a link, readable where possible. */
+export function nameOfLink(link: string) {
+  const name = new URL(link).pathname.split('/').at(-1) || new URL(link).host
+  try {
+    return decodeURIComponent(name)
+  } catch {
+    return name
+  }
+}
+
 /** Loads the text behind a link. */
 export async function loadLink(url: string) {
   // Lists published with this editor have a backup next to them, which holds more than DIM needs.

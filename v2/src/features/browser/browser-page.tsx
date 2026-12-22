@@ -4,11 +4,15 @@ import { useDeferredValue, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import { plural } from '../../domain/labels.ts'
+import { findProblems } from '../../domain/roll.ts'
+import { filterRolls } from '../../domain/roll-filter.ts'
 import type { WeaponSearch } from '../../domain/search.ts'
 import type { ListSession } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { fieldClass, textLinkClass } from '../../ui/popup.ts'
+import { Segmented } from '../../ui/segmented.tsx'
+import { SkipLinks } from '../../ui/skip-links.tsx'
 import { EmptyState } from '../../ui/surfaces.tsx'
 import { EditorBar } from '../shell/editor-bar.tsx'
 import { SearchBox } from '../shell/search-box.tsx'
@@ -18,6 +22,7 @@ import { type BrowserSearch, filtersOf, toSearch } from './search-params.ts'
 import { WeaponTable } from './weapon-table.tsx'
 import { useShortcut } from '../../ui/use-shortcut.ts'
 
+const WEAPONS = 'weapons'
 const EXAMPLES = ['Outlaw + Kill Clip', 'Void hand cannon', 'Fatebringer']
 
 interface BrowserPageProps {
@@ -58,14 +63,18 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
   const isSearching = wanted !== query
   const filters = filtersOf(params)
   const { sort, reversed = false, mine = false } = params
+  const kinds = mine ? (params.roll ?? []) : []
   const resultsOf = (text: string) => {
     const found = search.find(text, { filters })
-    const own = found.filter(({ weapon }) => sheets.has(weapon.hash))
+    const own = found.filter(({ weapon: { hash } }) => {
+      const rolls = sheets.get(hash)
+      return rolls && filterRolls(armory, hash, rolls, kinds).length > 0
+    })
     const inView = mine ? own : found
     return { found, own, hits: sort ? sortHits(inView, sort, reversed, sheets) : inView }
   }
   const { found, own, hits } = resultsOf(wanted)
-  const view = JSON.stringify([list.id, wanted, filters, mine, sort, reversed])
+  const view = JSON.stringify([list.id, wanted, filters, mine, kinds, sort, reversed])
   const isNew = sheets.size === 0 && !mine && query === '' && Object.keys(filters).length === 0
   const open = (weapon: number) =>
     void navigate({
@@ -78,18 +87,29 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
     armory,
     filters,
     onChange: (next: typeof filters) => update(toSearch(next)),
+    kinds: mine ? kinds : undefined,
+    problems: [...sheets].filter(([hash, rolls]) => findProblems(armory, hash, rolls).some(Boolean))
+      .length,
+    onKindsChange: (next: typeof kinds) => update({ roll: next.length > 0 ? next : undefined }),
+    onReset: () => update({ ...toSearch({}), roll: undefined }),
   }
+  const showAll = () => update({ mine: undefined, roll: undefined })
   const scope = (
-    <Scope
-      all={found.length}
-      own={own.length}
-      mine={mine}
-      onChange={(value) => update({ mine: value || undefined })}
+    <Segmented
+      label="Show"
+      value={mine ? 'own' : 'all'}
+      options={[
+        { value: 'all', label: <ScopeLabel name="All" count={found.length} /> },
+        { value: 'own', label: <ScopeLabel name="In this list" count={own.length} /> },
+      ]}
+      onChange={(value) => (value === 'own' ? update({ mine: true }) : showAll())}
+      className="shrink-0 max-lg:min-w-0 max-lg:grow sm:max-lg:max-w-80"
     />
   )
 
   return (
     <div className="flex h-dvh flex-col">
+      <SkipLinks targets={[[WEAPONS, 'the weapons']]} />
       <EditorBar armory={armory} session={session}>
         <SearchBox
           hasText={query !== ''}
@@ -134,8 +154,10 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
         </aside>
         <main
           ref={results}
+          id={WEAPONS}
+          tabIndex={-1}
           aria-busy={isSearching}
-          className="flex min-w-0 grow flex-col gap-3 p-4 max-sm:p-3"
+          className="flex min-w-0 grow flex-col gap-3 p-4 outline-none max-sm:p-3"
         >
           <div className="flex items-center gap-2.5 lg:hidden">
             <FilterDrawer {...filterProps} found={hits.length} />
@@ -169,6 +191,7 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
               sheets={sheets}
               sorting={{ key: sort, reversed }}
               isOwn={mine}
+              kinds={kinds}
               isNewestFirst={wanted.trim() === ''}
               onSort={(next) =>
                 update({ sort: next.key, reversed: next.reversed ? true : undefined })
@@ -178,10 +201,10 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
             <NoHits
               isEmpty={mine && sheets.size === 0}
               elsewhere={mine ? found.length : 0}
-              onShowAll={() => update({ mine: undefined })}
+              onShowAll={showAll}
               onReset={() => {
                 setQuery('')
-                update(toSearch({}))
+                filterProps.onReset()
               }}
             />
           )}
@@ -191,34 +214,12 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
   )
 }
 
-interface ScopeProps {
-  /** Matches in the whole game and in this wishlist. */
-  all: number
-  own: number
-  mine: boolean
-  onChange: (mine: boolean) => void
-}
-
-/** Switches between all weapons and those of the wishlist. The numbers follow the search. */
-const Scope = ({ all, own, mine, onChange }: ScopeProps) => (
-  <div
-    role="group"
-    aria-label="Show"
-    className="flex shrink-0 rounded-md border bg-ink/4 p-0.75 max-lg:min-w-0 max-lg:grow sm:max-lg:max-w-80"
-  >
-    {[false, true].map((value) => (
-      <button
-        key={String(value)}
-        type="button"
-        aria-pressed={mine === value}
-        onClick={() => onChange(value)}
-        className="flex h-8 flex-1 items-center justify-center gap-2 rounded-[0.3rem] px-2 text-small font-medium whitespace-nowrap text-quiet transition-colors hover:text-ink aria-pressed:bg-accent/16 aria-pressed:text-accent-ink"
-      >
-        {value ? 'In this list' : 'All'}
-        <span className="text-note tabular-nums">{(value ? own : all).toLocaleString('en')}</span>
-      </button>
-    ))}
-  </div>
+/** The numbers follow the search and the filters. */
+const ScopeLabel = ({ name, count }: { name: string; count: number }) => (
+  <>
+    {name}
+    <span className="text-note tabular-nums">{count.toLocaleString('en')}</span>
+  </>
 )
 
 interface NoHitsProps {

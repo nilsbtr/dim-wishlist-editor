@@ -25,36 +25,45 @@ interface WorkspaceProps {
   current: () => Roll[]
 }
 
+/** Where the skip links lead to. */
+export const PERKS = 'perks'
+export const ROLLS = 'rolls'
+
 /** The perks of one weapon and its rolls beside them, or in a drawer on small screens. */
 export function Workspace({ wanted, ...props }: WorkspaceProps) {
   const editor = useRollEditor(props)
   useRollKeys(editor)
   return (
     <>
-      <div className="flex min-h-0 grow gap-4 max-sm:gap-3">
+      <div className="flex min-h-0 grow gap-4 max-xl:gap-3">
         <div className="@container flex min-w-0 grow flex-col gap-3">
           <section
+            id={PERKS}
+            tabIndex={-1}
             aria-label="Perks"
             data-verdict={editor.active?.verdict}
-            className="panel flex min-h-0 flex-col max-sm:border-0 max-sm:bg-transparent max-sm:bg-none max-sm:shadow-none"
+            className="flex min-h-0 flex-col outline-none lg:panel"
           >
-            <div className="min-h-0 fade-below p-4 max-sm:p-0 lg:overflow-y-auto">
+            <div className="min-h-0 lg:fade-below lg:overflow-y-auto lg:p-3 xl:p-4">
               <Board editor={editor} wanted={wanted} />
             </div>
           </section>
           <section
             aria-label="Stats and test"
-            className="panel shrink-0 px-4.5 py-3.5 max-lg:hidden"
+            className="panel shrink-0 px-3.5 py-3 max-lg:hidden xl:px-4.5 xl:not-short:py-3.5"
           >
             <Bench editor={editor} />
           </section>
         </div>
         <section
+          id={ROLLS}
+          tabIndex={-1}
           aria-label="Your rolls"
-          className="panel flex w-88 shrink-0 flex-col self-start max-lg:hidden lg:max-h-full 2xl:w-100"
+          className="panel flex shrink-0 flex-col self-start outline-none max-lg:hidden lg:max-h-full lg:w-76 xl:w-88 2xl:w-100"
         >
-          <RollHead editor={editor} className="px-4 py-3" />
-          <div className="min-h-0 fade-below overflow-y-auto px-4 pb-4">
+          <RollHead editor={editor} className="px-3 py-3 xl:px-4" />
+          {/* The room at the top is for the tag on the edge of the first card. */}
+          <div className="-mt-2 min-h-0 fade-below overflow-y-auto px-3 pt-2 pb-4 xl:px-4">
             <RollList editor={editor} />
           </div>
         </section>

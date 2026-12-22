@@ -46,9 +46,11 @@ export function Versions(props: VersionsProps) {
   const [results, setResults] = useState<Record<number, string>>({})
   const covered = sharesWithDuplicates ? armory.duplicatesOf(weapon) : []
   const targets = versions.filter((version) => !covered.includes(version))
+  /** Where the rolls are not copied to yet. */
+  const open = targets.filter(({ hash }) => results[hash] === undefined)
 
   const copyTo = (chosen: CatalogWeapon[]) => {
-    const messages: Record<number, string> = {}
+    const messages = { ...results }
     const changes = chosen.flatMap(({ hash }): [number, Roll[]][] => {
       const result = copyRolls(armory, rolls, hash, sheets.get(hash) ?? [])
       const lacks = result.missing.length > 0 && `Does not have ${result.missing.join(', ')}.`
@@ -86,31 +88,40 @@ export function Versions(props: VersionsProps) {
                     rarity={version.rarity}
                     className="size-10"
                   />
-                  <div className="min-w-0 grow">
+                  <div className="min-w-0 grow text-note text-quiet">
                     <button
                       type="button"
                       onClick={() => onOpen(version.hash)}
-                      className="block max-w-full truncate text-left text-small font-medium hover:text-accent-ink"
+                      className="block max-w-full truncate text-left text-small font-medium text-ink hover:text-accent-ink"
                     >
                       {version.name}
                     </button>
-                    <p className="text-note text-quiet">
+                    <p>
                       {covered.includes(version)
                         ? `${describeDuplicate(armory, weapon, version)}. Your rolls count for it too.`
-                        : (results[version.hash] ?? describeVersion(armory, version, sheets))}
+                        : describeVersion(armory, version, sheets)}
+                    </p>
+                    <p role="status" className="font-medium text-ink empty:hidden">
+                      {results[version.hash]}
                     </p>
                   </div>
-                  {rolls.length > 0 && targets.includes(version) && !results[version.hash] && (
-                    <Button look="outline" size="small" onClick={() => copyTo([version])}>
+                  {rolls.length > 0 && open.includes(version) && (
+                    <Button
+                      look="outline"
+                      size="small"
+                      aria-label={`Copy to ${version.name}, ${releaseName(version.release)}`}
+                      onClick={() => copyTo([version])}
+                    >
                       Copy
                     </Button>
                   )}
                 </li>
               ))}
             </ul>
-            {rolls.length > 0 && targets.length > 1 && (
-              <Button look="primary" className="mt-2" onClick={() => copyTo(targets)}>
-                Copy {plural(rolls.length, 'roll')} to all {targets.length}
+            {rolls.length > 0 && open.length > 1 && (
+              <Button look="primary" className="mt-2" onClick={() => copyTo(open)}>
+                Copy {plural(rolls.length, 'roll')} to{' '}
+                {open.length === targets.length ? 'all' : 'the other'} {open.length}
               </Button>
             )}
           </Popover.Popup>

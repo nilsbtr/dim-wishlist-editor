@@ -1,12 +1,18 @@
+import { Drawer } from '@base-ui/react/drawer'
 import { Tooltip } from '@base-ui/react/tooltip'
+import { Minus, Plus } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
 import type { PerkOption } from '../../domain/armory.ts'
 import { STATUS_LABELS } from '../../domain/labels.ts'
+import { isChosen } from '../../domain/roll.ts'
 import type { StatChange } from '../../domain/stats.ts'
+import { BottomSheet } from '../../ui/bottom-sheet.tsx'
+import { Button, buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
+import { PerkIcon } from '../../ui/game-icon.tsx'
 import { popupClass } from '../../ui/popup.ts'
-import { shortStat } from './stats.tsx'
+import { useHold } from '../../ui/use-hold.ts'
 import type { RollEditor } from './use-roll-editor.ts'
 
 interface Payload {
@@ -15,23 +21,64 @@ interface Payload {
 }
 
 const details = Tooltip.createHandle<Payload>()
+const sheet = Drawer.createHandle<Payload>()
 
 interface PerkTriggerProps
   extends Payload, Omit<ComponentProps<typeof Tooltip.Trigger>, 'handle' | 'payload'> {}
 
-/** A button that explains its perk after a moment. */
-export const PerkTrigger = ({ socket, option, ...props }: PerkTriggerProps) => (
-  <Tooltip.Trigger
-    handle={details}
-    payload={{ socket, option }}
-    delay={450}
-    closeOnClick={false}
-    {...props}
-  />
+/** A button that explains its perk, to a mouse after a moment and to a finger that stays on it. */
+export function PerkTrigger({ socket, option, ...props }: PerkTriggerProps) {
+  const hold = useHold(() => sheet.openWithPayload({ socket, option }))
+  return (
+    <Tooltip.Trigger
+      handle={details}
+      payload={{ socket, option }}
+      delay={450}
+      closeOnClick={false}
+      {...hold}
+      {...props}
+    />
+  )
+}
+
+/** The popup and the sheet that all triggers share. */
+export const PerkDetails = ({ editor }: { editor: RollEditor }) => (
+  <>
+    <PerkPopup editor={editor} />
+    <Drawer.Root handle={sheet}>
+      {({ payload }) => (
+        <BottomSheet label="About this perk" className="pt-4">
+          {payload && <PerkSheet editor={editor} {...payload} />}
+        </BottomSheet>
+      )}
+    </Drawer.Root>
+  </>
 )
 
-/** The one popup that all triggers share. */
-export function PerkDetails({ editor }: { editor: RollEditor }) {
+/** What a finger gets instead of the popup, with room to act on it. */
+function PerkSheet({ editor, socket, option }: Payload & { editor: RollEditor }) {
+  const isPicked = isChosen(editor.perks, socket, option)
+  return (
+    <div className="flex items-start gap-3.5">
+      <PerkIcon plug={option.plug} lit={isPicked ? 'first' : undefined} className="mt-0.5" />
+      <div className="min-w-0 grow text-small">
+        <Explanation option={option} effects={editor.effectsOf(socket, option)} />
+        <div className="mt-5 flex justify-end gap-2.5">
+          <Drawer.Close className={buttonClass({ look: 'outline' }, 'h-11')}>Close</Drawer.Close>
+          <Drawer.Close
+            render={<Button look="primary" className="h-11" />}
+            onClick={() => editor.pick(socket, option)}
+          >
+            {isPicked ? <Minus size={17} aria-hidden /> : <Plus size={17} aria-hidden />}
+            {isPicked ? 'Remove from roll' : 'Add to roll'}
+          </Drawer.Close>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PerkPopup({ editor }: { editor: RollEditor }) {
   return (
     // It may cover the rolls, so it leaves with the pointer instead of staying open under it.
     <Tooltip.Root handle={details} disableHoverablePopup>
@@ -75,7 +122,7 @@ function Explanation({ option, effects }: { option: PerkOption; effects: StatCha
                 by > 0 ? 'bg-good/12 text-good' : 'bg-trash/12 text-trash',
               )}
             >
-              {shortStat(name)} {by > 0 ? `+${by}` : `\u2212${-by}`}
+              {name} {by > 0 ? `+${by}` : `\u2212${-by}`}
             </li>
           ))}
         </ul>

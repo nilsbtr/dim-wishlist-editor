@@ -1,19 +1,21 @@
 import { Link } from '@tanstack/react-router'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronsUpDown, TriangleAlert } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useRef } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import { plural, shortReleaseName } from '../../domain/labels.ts'
-import { picksOf, titleOfPicks } from '../../domain/roll.ts'
+import { findProblems, picksOf } from '../../domain/roll.ts'
+import { filterRolls, type RollKind } from '../../domain/roll-filter.ts'
 import type { WeaponHit } from '../../domain/search.ts'
 import type { Roll } from '../../storage/db.ts'
 import type { Sheets } from '../../storage/session.ts'
 import { AmmoBadge, Count, ElementBadge, TagIcons, VerdictThumb } from '../../ui/badge.tsx'
 import { cx } from '../../ui/classes.ts'
 import { ElementIcon, WeaponIcon } from '../../ui/game-icon.tsx'
-import { FirstRoll } from './first-roll.tsx'
+import { Hint } from '../../ui/hint.tsx'
+import { FirstRoll, RollNames } from './first-roll.tsx'
 import type { SortKey } from './order.ts'
 
 const ROW = 64
@@ -30,6 +32,8 @@ interface Column {
 interface Row extends WeaponHit {
   armory: Armory
   rolls: Roll[]
+  /** The first of them that fits the filters. */
+  shown: Roll | undefined
 }
 
 const [WIDE, WIDER, WIDEST] = ['@max-2xl:hidden', '@max-4xl:hidden', '@max-6xl:hidden']
@@ -50,8 +54,24 @@ const ROLLS: Column = {
   label: 'Rolls',
   sort: 'rolls',
   className: 'justify-end',
-  cell: ({ rolls }) =>
-    rolls.length > 0 && <Count title={plural(rolls.length, 'roll')}>{rolls.length}</Count>,
+  cell: ({ armory, weapon, rolls }) => {
+    if (rolls.length === 0) return null
+    const ignored = findProblems(armory, weapon.hash, rolls).filter(Boolean).length
+    const warning = ignored > 0 && `${plural(ignored, 'roll')} never shown in DIM`
+    return (
+      <span className="flex items-center gap-1.5">
+        {warning && (
+          <Hint text={warning} side="top">
+            <span className="relative text-accent-ink">
+              <TriangleAlert size={15} aria-hidden />
+              <span className="sr-only">{warning}</span>
+            </span>
+          </Hint>
+        )}
+        <Count title={plural(rolls.length, 'roll')}>{rolls.length}</Count>
+      </span>
+    )
+  },
 }
 
 /** What a weapon is. Columns leave in the order of their importance when the table gets narrow. */
@@ -84,18 +104,20 @@ const ALL_GRID =
   '@4xl:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_9.5rem_10.5rem_4rem] ' +
   '@6xl:grid-cols-[minmax(0,1fr)_6rem_7rem_7rem_4.5rem_10.5rem_11rem_4rem]'
 
-/** What the wishlist wants from a weapon. */
-const OWN_COLUMNS: Column[] = [
+/** What the wishlist wants from a weapon. `label` names the roll that stands for it. */
+const ownColumns = (label: string): Column[] => [
   { ...ELEMENT, className: WIDER },
   { ...AMMO, className: '@max-5xl:hidden' },
   {
-    label: 'First roll',
+    label,
     className: WIDE,
-    cell: ({ armory, weapon, rolls: [first], perks }) =>
-      first && <FirstRoll columns={armory.columns(weapon.hash)} roll={first} wanted={perks} />,
+    cell: ({ armory, weapon, shown, perks }) =>
+      shown && <FirstRoll columns={armory.columns(weapon.hash)} roll={shown} wanted={perks} />,
   },
   ROLLS,
 ]
+const OWN_COLUMNS = ownColumns('First roll')
+const FILTERED_COLUMNS = ownColumns('First roll that fits')
 const OWN_GRID =
   'grid-cols-[minmax(0,1fr)_4rem] ' +
   '@2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_4rem] ' +
@@ -119,6 +141,8 @@ interface WeaponTableProps {
   onSort: (sorting: Sorting) => void
   /** Only weapons of the wishlist, with what it wants from them. */
   isOwn: boolean
+  /** The rolls the player is looking for. */
+  kinds: RollKind[]
   /** Without a search the newest weapons come first. */
   isNewestFirst: boolean
   /** Names the current search and filters. */
@@ -128,8 +152,9 @@ interface WeaponTableProps {
 /** Every weapon that matches. Only the rows on screen are rendered. */
 export function WeaponTable(props: WeaponTableProps) {
   'use no memo' // The virtualizer changes in place, which the React Compiler cannot see.
-  const { armory, listId, hits, sheets, sorting, onSort, isOwn, isNewestFirst, view } = props
-  const columns = isOwn ? OWN_COLUMNS : ALL_COLUMNS
+  const { armory, listId, hits, sheets, sorting, onSort, isOwn, kinds, isNewestFirst, view } = props
+  const ownView = kinds.length > 0 ? FILTERED_COLUMNS : OWN_COLUMNS
+  const columns = isOwn ? ownView : ALL_COLUMNS
   const grid = cx('grid items-center gap-x-4 px-4', isOwn ? OWN_GRID : ALL_GRID)
   const shownSorting =
     sorting.key || !isNewestFirst ? sorting : { key: 'release' as const, reversed: false }
@@ -194,6 +219,7 @@ export function WeaponTable(props: WeaponTableProps) {
           const { weapon, perks } = hits[index]!
           const { hash, name, type, rarity, element } = weapon
           const rolls = sheets.get(hash) ?? []
+          const [shown] = isOwn ? filterRolls(armory, hash, rolls, kinds) : []
           return (
             <div
               key={hash}
@@ -232,14 +258,11 @@ export function WeaponTable(props: WeaponTableProps) {
                       <TagIcons tags={weapon.tags} size={14} />
                     </span>
                   </span>
-                  <Subtitle
-                    armory={armory}
-                    weapon={weapon}
-                    perks={perks}
-                    roll={isOwn ? rolls[0] : undefined}
-                  >
+                  <Subtitle armory={armory} weapon={weapon} perks={perks} roll={shown}>
                     {element && <ElementIcon element={element} className="size-3.5 @2xl:hidden" />}
-                    {type}
+                    <span className={cx('shrink-0', armory.distinction(hash) && '@max-2xl:hidden')}>
+                      {type}
+                    </span>
                   </Subtitle>
                 </span>
               </div>
@@ -253,7 +276,7 @@ export function WeaponTable(props: WeaponTableProps) {
                     className,
                   )}
                 >
-                  {cell({ armory, weapon, perks, rolls })}
+                  {cell({ armory, weapon, perks, rolls, shown })}
                 </div>
               ))}
             </div>
@@ -279,33 +302,35 @@ interface SubtitleProps {
   children: ReactNode
 }
 
-/** The type, and the perks that matched the search or the one that tells look-alikes apart. */
+/** The type, what tells look-alikes apart, and the perks that matched the search. */
 function Subtitle({ armory, weapon, perks, roll, children }: SubtitleProps) {
+  const distinction = armory.distinction(weapon.hash)
   const matched = [...new Set(perks.map((perk) => armory.plug(perk)!.name))].join(', ')
-  const detail = matched || armory.distinction(weapon.hash)
+  const picked = roll && Object.values(roll.perks).flat()
+  /** The roll beside it points them out already. */
+  const isShown = perks.some((perk) => picked?.includes(perk))
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-note">
-      <span className={cx('flex shrink-0 items-center gap-1.5', roll && '@max-2xl:hidden')}>
+      <span className={cx('flex min-w-0 items-center gap-1.5', roll && '@max-2xl:hidden')}>
         {children}
+        {distinction && <span className="truncate">{distinction}</span>}
+        {matched && !isShown && (
+          <span
+            className={cx(
+              'truncate font-medium text-accent-ink',
+              // Every result has these perks, only one has the other.
+              distinction && '@max-2xl:hidden',
+            )}
+          >
+            {matched}
+          </span>
+        )}
       </span>
-      {detail && (
-        <span
-          className={cx(
-            'truncate',
-            matched && 'font-medium text-accent-ink',
-            roll && !matched && '@max-2xl:hidden',
-            // The column with the roll points them out already.
-            roll && matched && '@2xl:hidden',
-          )}
-        >
-          {detail}
-        </span>
-      )}
-      {roll && !matched && (
+      {roll && (
         <span className="flex min-w-0 items-center gap-1.5 @2xl:hidden">
           <VerdictThumb verdict={roll.verdict} size={14} />
           <span className="truncate">
-            {titleOfPicks(picksOf(armory.columns(weapon.hash), roll.perks))}
+            <RollNames picks={picksOf(armory.columns(weapon.hash), roll.perks)} wanted={perks} />
           </span>
         </span>
       )}

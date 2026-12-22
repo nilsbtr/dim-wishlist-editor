@@ -53,22 +53,35 @@ export function compare(perks: Perks, drop: Drop): Map<number, boolean> {
 
 const countFits = (columns: Map<number, boolean>) => [...columns.values()].filter(Boolean).length
 
+export interface Candidate<T> {
+  entry: T
+  /** How many of the columns it asks for the copy has. */
+  fits: number
+  of: number
+}
+
 export interface Judgement<T> {
   /** What DIM shows for the copy: the first that fits. */
   match: T | undefined
-  /** Otherwise the one that comes closest. */
-  closest: { entry: T; fits: number; of: number } | undefined
+  /** The closest of those that DIM tried before without success, or of all if none fits. */
+  closest: Candidate<T> | undefined
 }
 
 /** What DIM makes of a copy. The entries have to be in the order in which DIM reads them. */
 export function judge<T extends { perks: Perks }>(entries: T[], drop: Drop): Judgement<T> {
-  const compared = entries.map((entry) => {
+  const compared = entries.map((entry): Candidate<T> => {
     const columns = compare(entry.perks, drop)
     return { entry, fits: countFits(columns), of: columns.size }
   })
-  const match = compared.find(({ fits, of }) => fits === of)?.entry
-  const [closest] = match
-    ? []
-    : compared.toSorted((a, b) => b.fits / b.of - a.fits / a.of || b.fits - a.fits)
-  return { match, closest }
+  const found = compared.findIndex(({ fits, of }) => fits === of)
+  const [closest] = (found < 0 ? compared : compared.slice(0, found)).toSorted(
+    (a, b) => b.fits / b.of - a.fits / a.of || b.fits - a.fits,
+  )
+  return { match: compared[found]?.entry, closest }
+}
+
+/** The columns of a roll that a copy does not fulfil, with the perks it would need there. */
+export const missesOf = (perks: Perks, drop: Drop) => {
+  const fits = compare(perks, drop)
+  return chosenColumns(perks).filter(([socket]) => !fits.get(socket))
 }

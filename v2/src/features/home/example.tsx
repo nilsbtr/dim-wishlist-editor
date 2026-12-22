@@ -14,8 +14,10 @@ import { AmmoBadge, ElementBadge } from '../../ui/badge.tsx'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { litAt, WeaponIcon } from '../../ui/game-icon.tsx'
-import { ColumnHead, PerkFace, perkRowClass } from '../../ui/perk-row.tsx'
+import { columnClass, ColumnHead, PerkFace, perkRowClass } from '../../ui/perk-row.tsx'
+import { Trace } from '../../ui/trace.tsx'
 import { DroppedWeapon } from '../drop/dropped-weapon.tsx'
+import { marksOf } from '../drop/marks.ts'
 import { noteOn, Reel } from '../drop/reel.tsx'
 import { useDropTest } from '../drop/use-drop-test.ts'
 import { EXAMPLE, EXAMPLE_COLUMNS, EXAMPLE_ROLL } from './example-data.ts'
@@ -27,7 +29,8 @@ const onlyWide = (index: number) => index === 0 && 'max-sm:hidden'
 export function Example({ className }: { className?: string }) {
   const [perks, setPerks] = useState(EXAMPLE_ROLL)
   const [popped, setPopped] = useState<string>()
-  const { run, settled, match, start, settle } = useDropTest(EXAMPLE_COLUMNS, [{ perks }])
+  const test = useDropTest(EXAMPLE_COLUMNS, [{ perks }])
+  const { run, settled, match, start, stop } = test
 
   /** Nothing drops by itself any more once somebody plays with it. */
   const touched = useRef(false)
@@ -40,6 +43,15 @@ export function Example({ className }: { className?: string }) {
   }, [start])
 
   const fits = run && compare(perks, run.drop)
+  const marks = marksOf(EXAMPLE_COLUMNS, test, () => ({ name: 'Your roll', verdict: 'good' }))
+  const stops = EXAMPLE_COLUMNS.map(({ socket, options }) => {
+    const drop = marks.get(socket)
+    const index = options.findIndex((option) =>
+      run ? option.name === drop?.perk : perks[socket]?.[0] === option.hashes[0],
+    )
+    return index < 0 ? undefined : index
+  })
+  const missing = EXAMPLE_COLUMNS.findIndex(({ socket }) => marks.get(socket)?.mark === 'misses')
   return (
     <section aria-label="Try it" className={cx('panel p-4 max-sm:p-3', className)}>
       <div className="flex items-center gap-3.5 px-1">
@@ -51,14 +63,17 @@ export function Example({ className }: { className?: string }) {
             <AmmoBadge ammo="Primary" />
           </div>
         </div>
-        <p className="self-start pt-1 text-note text-quiet max-sm:hidden">Pick any perks</p>
+        <p className="self-start pt-1 text-note whitespace-nowrap text-quiet">
+          <span className="pointer-coarse:hidden">Pick any perks</span>
+          <span className="hidden pointer-coarse:inline">Tap any perk</span>
+        </p>
       </div>
 
-      <div className="mt-3.5 grid grid-cols-3 gap-3 max-sm:grid-cols-2 max-sm:gap-2">
+      <div className="relative mt-3.5 grid grid-cols-3 gap-3 max-sm:grid-cols-2 max-sm:gap-2">
         {EXAMPLE_COLUMNS.map((column, index) => {
           const picked = chosenOptions(column, perks)
           return (
-            <div key={column.socket} className={cx('min-w-0', onlyWide(index))}>
+            <div key={column.socket} data-column className={cx(columnClass, onlyWide(index))}>
               <ColumnHead label={column.label} picked={picked.length} />
               <div
                 role="group"
@@ -67,12 +82,15 @@ export function Example({ className }: { className?: string }) {
               >
                 {column.options.map((option) => {
                   const isPicked = isChosen(perks, column.socket, option)
+                  const mark = marks.get(column.socket)
+                  const drop = mark?.perk === option.name ? mark : undefined
                   return (
                     <button
                       key={option.name}
                       type="button"
                       aria-pressed={isPicked}
                       data-lit={litAt(picked.indexOf(option))}
+                      data-mark={drop?.mark}
                       onClick={() => {
                         touched.current = true
                         setPopped(isPicked ? undefined : option.name)
@@ -85,6 +103,8 @@ export function Example({ className }: { className?: string }) {
                         option={option}
                         picked={picked}
                         popped={popped === option.name}
+                        drop={drop}
+                        faded={run !== undefined && !drop && !isPicked}
                       />
                     </button>
                   )
@@ -93,6 +113,12 @@ export function Example({ className }: { className?: string }) {
             </div>
           )
         })}
+        <Trace
+          key={run?.id}
+          stops={stops}
+          brokenAt={missing < 0 ? undefined : missing}
+          className={run ? (settled && match ? 'text-good' : 'text-ink') : 'text-accent'}
+        />
       </div>
 
       <p className="mt-3 min-h-10 px-1 text-small text-pretty text-quiet">
@@ -150,15 +176,16 @@ export function Example({ className }: { className?: string }) {
         >
           {EXAMPLE_COLUMNS.map((column, index) =>
             run ? (
-              <div key={column.socket} className={cx(onlyWide(index))}>
+              <div key={column.socket} className={cx('min-w-0', onlyWide(index))}>
                 <Reel
                   column={column}
                   dropped={run.drop.get(column.socket)!}
                   index={index}
+                  stopped={index < run.stopped}
                   lit={fits?.get(column.socket) ? 'first' : undefined}
                   verdict="good"
                   note={settled ? noteOn(fits?.get(column.socket)) : undefined}
-                  onStop={index === EXAMPLE_COLUMNS.length - 1 ? settle : undefined}
+                  onStop={() => stop(index)}
                 />
               </div>
             ) : (

@@ -14,7 +14,8 @@ import { QuickOpen } from './quick-open.tsx'
 import { RecentBar } from './recent-bar.tsx'
 import { Versions } from './versions.tsx'
 import { WeaponCard } from './weapon-card.tsx'
-import { Workspace } from './workspace.tsx'
+import { PERKS, ROLLS, Workspace } from './workspace.tsx'
+import { SkipLinks } from '../../ui/skip-links.tsx'
 import { useShortcut } from '../../ui/use-shortcut.ts'
 
 interface WeaponPageProps {
@@ -49,6 +50,13 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
 
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
+      <SkipLinks
+        targets={[
+          [PERKS, 'the perks'],
+          // Small screens keep them in a drawer.
+          [ROLLS, 'the rolls', 'max-lg:hidden'],
+        ]}
+      />
       <EditorBar armory={armory} session={session} weapon={weapon} onStep={open}>
         <SearchBox
           hasText={query !== undefined}
@@ -84,7 +92,7 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
           sheets={sheets}
           selected={hash}
         />
-        <main className="flex min-h-0 min-w-0 grow flex-col gap-3 p-4 max-lg:pb-24 max-sm:px-3">
+        <main className="flex min-h-0 min-w-0 grow flex-col gap-3 p-4 max-lg:pb-24 max-sm:p-3 max-sm:pb-24 lg:max-xl:p-3">
           <WeaponCard armory={armory} weapon={weapon}>
             {versions.length > 0 && (
               <Versions

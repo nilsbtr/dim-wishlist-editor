@@ -8,11 +8,12 @@ import type { Armory } from '../../domain/armory.ts'
 import { writeBackup } from '../../domain/backup.ts'
 import { type ExportOptions, serializeWishlist } from '../../domain/dim/serialize.ts'
 import { plural } from '../../domain/labels.ts'
-import type { ListSession } from '../../storage/session.ts'
-import { Button } from '../../ui/button.tsx'
+import { contentOf, type ListSession } from '../../storage/session.ts'
+import { Checkbox } from '../../ui/checkbox.tsx'
 import { cx } from '../../ui/classes.ts'
 import { CopyButton } from '../../ui/copy-button.tsx'
 import { boxClass, Dialog, DialogActions } from '../../ui/dialog.tsx'
+import { DoneButton } from '../../ui/done-button.tsx'
 import { Notice } from '../../ui/notice.tsx'
 import { Select } from '../../ui/select.tsx'
 import { LinkPanel } from '../publish/link-panel.tsx'
@@ -58,17 +59,14 @@ function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
   const canPublish = account?.available ?? (isPending && chosen === 'link')
   const format = chosen === 'link' && !canPublish ? 'dim' : chosen
 
-  const rolls = [...sheets].flatMap(([weapon, entries]) =>
-    entries.map((roll) => ({ ...roll, weapon })),
-  )
-  const content = { ...list, rolls }
+  const content = contentOf({ list, sheets })
   const dim = serializeWishlist(armory, content)
   const isBackup = format === 'backup'
   const text = () => (isBackup ? writeBackup(content) : dim.text)
   const setOptions = (options: Partial<ExportOptions>) =>
     session.setDetails({ options: { ...list.options, ...options } })
 
-  const isEmpty = rolls.length === 0
+  const isEmpty = content.rolls.length === 0
   const settings = !isBackup && (
     <Settings options={list.options} onChange={setOptions} duplicates={dim.duplicates} />
   )
@@ -130,19 +128,19 @@ function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
           {settings}
           <DialogActions>
             <p className="mr-auto self-center text-note text-quiet max-sm:w-full">
-              {plural(rolls.length, 'roll')} on {plural(sheets.size, 'weapon')}
+              {plural(content.rolls.length, 'roll')} on {plural(sheets.size, 'weapon')}
               {!isBackup && <br />}
               {!isBackup && plural(dim.lines, 'line')}
             </p>
             <CopyButton text={text} disabled={isEmpty} />
-            <Button
+            <DoneButton
+              icon={Download}
+              label="Download"
+              done="Downloaded"
               look="primary"
               disabled={isEmpty}
               onClick={() => downloadText(`${list.name}.${isBackup ? 'json' : 'txt'}`, text())}
-            >
-              <Download size={16} />
-              Download
-            </Button>
+            />
           </DialogActions>
         </>
       )}
@@ -161,7 +159,7 @@ interface SettingsProps {
 function Settings({ options, onChange, duplicates }: SettingsProps) {
   const summary = [
     PARTIAL[options.partial]!.short,
-    options.usageInNotes ? 'use in notes' : 'use left out',
+    options.usageInNotes ? 'PvE and PvP in notes' : 'PvE and PvP left out',
     options.duplicates ? plural(duplicates, 'duplicate') : 'duplicates left out',
   ]
   return (
@@ -190,7 +188,7 @@ function Settings({ options, onChange, duplicates }: SettingsProps) {
           />
         </div>
         <Option
-          label="Start notes with the use, such as “PvE”"
+          label="Start notes with “PvE” or “PvP”"
           checked={options.usageInNotes}
           onChange={(usageInNotes) => onChange({ usageInNotes })}
         />
@@ -227,13 +225,11 @@ function Option({ label, checked, onChange, children }: OptionProps) {
           </span>
         )}
       </span>
-      <input
-        type="checkbox"
+      <Checkbox
         aria-label={label}
         aria-describedby={children && id}
         checked={checked}
         onChange={({ target }) => onChange(target.checked)}
-        className="mt-px size-4.5 shrink-0 accent-accent"
       />
     </label>
   )

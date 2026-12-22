@@ -15,6 +15,14 @@ export function toggleTheme() {
   localStorage.setItem(KEY, dataset.theme)
 }
 
+/** The theme that a click leads to. */
+export const ThemeIcon = ({ size = 17 }: { size?: number }) => (
+  <>
+    <Sun size={size} aria-hidden className="hidden dark:block" />
+    <Moon size={size} aria-hidden className="dark:hidden" />
+  </>
+)
+
 export function ThemeSwitch() {
   return (
     <Hint text="Switch between light and dark">
@@ -24,8 +32,7 @@ export function ThemeSwitch() {
         aria-label="Switch between light and dark"
         onClick={toggleTheme}
       >
-        <Sun size={17} className="hidden dark:block" />
-        <Moon size={17} className="dark:hidden" />
+        <ThemeIcon />
       </Button>
     </Hint>
   )

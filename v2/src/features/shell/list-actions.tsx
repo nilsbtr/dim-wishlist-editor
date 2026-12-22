@@ -10,23 +10,29 @@ import { Button } from '../../ui/button.tsx'
 import { Hint } from '../../ui/hint.tsx'
 import { ExportDialog } from '../lists/export-dialog.tsx'
 import { accountQuery, isOutdated } from '../publish/publish.ts'
-import { dismissNotes } from '../../ui/toaster.tsx'
+import { dismissNotes, notify } from '../../ui/toaster.tsx'
 import { useShortcut } from '../../ui/use-shortcut.ts'
 
 interface UndoRedoProps {
+  armory: Armory
   session: ListSession
+  /** The weapon on screen. */
+  weapon?: number | undefined
   /** Called with the weapon that an undone or repeated step belongs to. */
   onStep?: ((weapon: number) => void) | undefined
 }
 
-export function UndoRedo({ session, onStep }: UndoRedoProps) {
+export function UndoRedo({ armory, session, weapon, onStep }: UndoRedoProps) {
   const { canUndo, canRedo } = useSyncExternalStore(session.subscribe, session.getState)
-  const step = (weapon: number | undefined) => {
+  const step = (changed: number | undefined, verb: string) => {
     dismissNotes()
-    if (weapon !== undefined) onStep?.(weapon)
+    if (changed === undefined) return
+    onStep?.(changed)
+    // The change may be far away in the table, or lead to another weapon.
+    if (changed !== weapon) notify(`${verb} a change to ${armory.weapon(changed)?.name}`)
   }
-  const undo = () => step(session.undo())
-  const redo = () => step(session.redo())
+  const undo = () => step(session.undo(), 'Undid')
+  const redo = () => step(session.redo(), 'Redid')
   useShortcut('Mod+Z', undo)
   useShortcut('Mod+Shift+Z', redo)
 
@@ -49,6 +55,8 @@ export function UndoRedo({ session, onStep }: UndoRedoProps) {
 /** How the address ends after signing in at GitHub. */
 const SIGN_IN: Record<string, 'done' | 'failed'> = { link: 'done', 'link-failed': 'failed' }
 
+const OUTDATED = 'Your last changes are not in the link for DIM yet.'
+
 export function ExportButton({ armory, session }: { armory: Armory; session: ListSession }) {
   const [open, setOpen] = useState(false)
   const { list } = useSyncExternalStore(session.subscribe, session.getState)
@@ -63,19 +71,22 @@ export function ExportButton({ armory, session }: { armory: Armory; session: Lis
   }
   return (
     <>
-      <Button
-        look="primary"
-        size="small"
-        aria-label={outdated ? 'Export, the link for DIM is out of date' : undefined}
-        className="relative ml-2 max-sm:ml-1 max-sm:px-2.5"
-        onClick={() => setOpen(true)}
-      >
-        <Download size={16} />
-        <span className="max-sm:sr-only">Export</span>
-        {outdated && (
-          <span className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-ground bg-ink" />
-        )}
-      </Button>
+      <Hint text={outdated ? OUTDATED : 'For DIM, or as a backup'}>
+        <Button
+          look="primary"
+          size="small"
+          className="relative ml-2 max-sm:ml-1 max-sm:px-2.5"
+          onClick={() => setOpen(true)}
+        >
+          <Download size={16} aria-hidden />
+          <span className="max-sm:sr-only">Export</span>
+          {outdated && (
+            <span className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-ground bg-ink">
+              <span className="sr-only">. {OUTDATED}</span>
+            </span>
+          )}
+        </Button>
+      </Hint>
       <ExportDialog
         open={open || signIn !== undefined}
         onOpenChange={(next) => (next ? setOpen(true) : close())}
@@ -84,19 +95,5 @@ export function ExportButton({ armory, session }: { armory: Armory; session: Lis
         signIn={signIn}
       />
     </>
-  )
-}
-
-/** Shown while the browser refuses to save. */
-export function SaveWarning({ session }: { session: ListSession }) {
-  const { saveFailed } = useSyncExternalStore(session.subscribe, session.getState)
-  if (!saveFailed) return null
-  return (
-    <p
-      role="alert"
-      className="border-b border-trash/40 bg-[color-mix(in_oklab,var(--trash)_12%,var(--ground))] px-6 py-2 text-small text-trash"
-    >
-      Your browser could not save the last change. Export a copy to be safe.
-    </p>
   )
 }

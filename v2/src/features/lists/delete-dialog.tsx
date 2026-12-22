@@ -20,7 +20,7 @@ export function DeleteDialog({ open, onOpenChange, list, onDelete }: DeleteDialo
       description={
         <>
           {list.rolls > 0
-            ? `Its ${plural(list.rolls, 'roll')} on ${plural(list.weapons, 'weapon')} will be gone for good. Export a copy first if you may need them again.`
+            ? `Its ${plural(list.rolls, 'roll')} on ${plural(list.weapons, 'weapon')} go with it. Export a copy first if you may need them again.`
             : 'It has no rolls yet.'}
           {list.published && ' Its link for DIM keeps working until you remove it on GitHub.'}
         </>

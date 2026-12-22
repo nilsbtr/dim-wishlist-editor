@@ -8,18 +8,20 @@ import { popupClass } from './popup.ts'
 
 const toasts = Toast.createToastManager()
 
-/** Says what just happened at the bottom of the screen, with a way back. */
-export const notify = (title: string, undo: () => void) => {
+/** Says what just happened at the bottom of the screen, maybe with a way back. */
+export const notify = (title: string, undo?: () => void) => {
   const id = toasts.add({
     title,
-    timeout: 6000,
-    actionProps: {
-      children: 'Undo',
-      onClick: () => {
-        undo()
-        toasts.close(id)
+    timeout: undo ? 6000 : 3500,
+    ...(undo && {
+      actionProps: {
+        children: 'Undo',
+        onClick: () => {
+          undo()
+          toasts.close(id)
+        },
       },
-    },
+    }),
   })
 }
 
@@ -50,7 +52,7 @@ const Messages = () =>
       )}
     >
       <Toast.Title className="mr-3 font-medium" />
-      <Toast.Action className={buttonClass({ size: 'small' }, 'text-accent-ink')} />
+      <Toast.Action className={buttonClass({ look: 'accent', size: 'small' })} />
       <Toast.Close aria-label="Close" className={buttonClass({ look: 'icon', size: 'small' })}>
         <X size={16} />
       </Toast.Close>

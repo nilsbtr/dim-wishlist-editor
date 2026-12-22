@@ -8,8 +8,8 @@ interface Run {
   /** Counts the copies, so that each one plays its animation. */
   id: number
   drop: Drop
-  /** All reels have stopped. Until then nobody knows what it is. */
-  settled: boolean
+  /** How many reels have stopped. Nobody knows more than what they show. */
+  stopped: number
 }
 
 /** Lets a copy of the weapon drop and tells what DIM makes of it. */
@@ -18,7 +18,8 @@ export function useDropTest<T extends { perks: Perks }>(columns: PerkColumn[], e
   const { match, closest } = run ? judge(entries, run.drop) : {}
   return {
     run,
-    settled: run?.settled ?? false,
+    /** All reels have stopped, so it is clear what the copy is. */
+    settled: run !== undefined && run.stopped >= columns.length,
     match,
     closest,
     /** With perks the copy gets those, otherwise any. */
@@ -26,9 +27,11 @@ export function useDropTest<T extends { perks: Perks }>(columns: PerkColumn[], e
       setRun((previous) => ({
         id: (previous?.id ?? 0) + 1,
         drop: randomDrop(columns, perks),
-        settled: false,
+        stopped: 0,
       })),
-    settle: () => setRun((current) => current && { ...current, settled: true }),
+    /** Reels stop from left to right. One that is not on screen counts as soon as the next stops. */
+    stop: (index: number) =>
+      setRun((current) => current && { ...current, stopped: Math.max(current.stopped, index + 1) }),
     close: () => setRun(undefined),
   }
 }

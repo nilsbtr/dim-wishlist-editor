@@ -9,8 +9,10 @@ import type { WeaponHit, WeaponSearch } from '../../domain/search.ts'
 import type { Sheets } from '../../storage/session.ts'
 import { TagIcons } from '../../ui/badge.tsx'
 import { cx } from '../../ui/classes.ts'
+import { buttonClass } from '../../ui/button.tsx'
 import { backdropClass, floatClass } from '../../ui/dialog.tsx'
 import { WeaponIcon } from '../../ui/game-icon.tsx'
+import { Kbd } from '../../ui/surfaces.tsx'
 
 const LIMIT = 40
 
@@ -70,7 +72,7 @@ function Results({ armory, search, sheets, initialQuery, recent, onPick }: Resul
       itemToStringValue={({ weapon }) => weapon.name}
       autoHighlight="always"
     >
-      <div className="relative border-b">
+      <div className="relative flex items-center gap-1 border-b pr-1.5">
         <Search
           size={18}
           aria-hidden
@@ -80,8 +82,15 @@ function Results({ armory, search, sheets, initialQuery, recent, onPick }: Resul
           aria-label="Search weapons or perks"
           placeholder="Weapon, type or perks"
           onFocus={({ currentTarget }) => currentTarget.select()}
-          className="h-12 w-full bg-transparent pr-4 pl-11 outline-none"
+          className="h-12 min-w-0 grow bg-transparent pl-11 outline-none"
         />
+        <Dialog.Close
+          aria-label="Close"
+          className={buttonClass({ look: 'quiet', size: 'small' }, 'px-2.5')}
+        >
+          <span className="lg:hidden">Close</span>
+          <Kbd className="max-lg:hidden">Esc</Kbd>
+        </Dialog.Close>
       </div>
       <Autocomplete.Empty>
         <p className="px-5 py-8 text-center text-small text-quiet empty:hidden">
@@ -115,9 +124,9 @@ function Results({ armory, search, sheets, initialQuery, recent, onPick }: Resul
                 <span className="flex gap-2 text-note text-quiet">
                   <span className="truncate">
                     {[
-                      kindOf(weapon),
+                      perks.length === 0 && kindOf(weapon),
                       shortReleaseName(weapon.release),
-                      perks.length === 0 && armory.distinction(weapon.hash),
+                      armory.distinction(weapon.hash),
                     ]
                       .filter(Boolean)
                       .join(', ')}

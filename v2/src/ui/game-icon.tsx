@@ -6,7 +6,12 @@ import { cx } from './classes.ts'
 
 const HOST = 'https://www.bungie.net'
 
-const SIZES = { tiny: 'size-7', small: 'size-8', medium: 'size-9', large: 'size-10' }
+const SIZES = {
+  tiny: 'size-7',
+  small: 'size-8',
+  medium: 'size-9',
+  large: 'size-10 @max-[9.5rem]/column:size-9',
+}
 
 /** The first choice of its column, or one of the others that are fine too. */
 export type Lit = 'first' | 'other' | undefined
@@ -129,7 +134,9 @@ export const ElementIcon = ({ element, className }: { element: Element; classNam
     draggable={false}
     className={cx(
       'size-4 shrink-0 object-contain',
-      element === 'Kinetic' && 'brightness-0 dark:brightness-100',
+      // The game's symbols are made for dark surfaces.
+      element === 'Kinetic' ? 'brightness-0' : 'brightness-70 saturate-130',
+      'dark:brightness-100 dark:saturate-100',
       className,
     )}
   />

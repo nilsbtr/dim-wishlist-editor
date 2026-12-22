@@ -32,13 +32,25 @@ const crumb = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name })
 
 /** Small screens keep the rolls in a drawer. */
-const dock = (page: Page) => page.getByRole('button', { name: /Show rolls, notes and stats$/ })
+const dock = (page: Page) => page.getByRole('button', { name: /Rolls and stats$/ })
 async function showRolls(page: Page) {
   if (await dock(page).isVisible()) await dock(page).click()
 }
 async function hideRolls(page: Page) {
   if (await page.getByRole('dialog', { name: 'Rolls' }).isVisible())
     await page.keyboard.press('Escape')
+}
+
+/** In the drawer they are behind their own tab, elsewhere they are always there. */
+async function showTab(page: Page, name: string | RegExp) {
+  const tab = page.getByRole('dialog', { name: 'Rolls' }).getByRole('button', { name })
+  if (await tab.isVisible()) await tab.click()
+}
+
+/** Small screens keep the links and the versions of a weapon behind a button. */
+async function showDetails(page: Page) {
+  const details = page.getByRole('button', { name: 'Details' })
+  if (await details.isVisible()) await details.click()
 }
 
 async function pick(page: Page, column: string, ...names: string[]) {
@@ -77,6 +89,7 @@ async function exportList(page: Page, format: 'File for DIM' | 'Backup' = 'File 
   await page.getByRole('button', { name: format }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download' }).click()
+  await expect(page.getByRole('button', { name: 'Downloaded' })).toBeVisible()
   const file = await (await download).path()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -222,9 +235,13 @@ test('rolls can be moved with the mouse and with the keyboard', async ({ page })
 test('rolls can be copied to other versions', async ({ page }) => {
   await openWeapon(page, 'Fatebringer', 'Fatebringer')
   await pick(page, 'Trait 2', 'Firefly')
+  await showDetails(page)
   await page.getByRole('button', { name: '3 other versions' }).click()
-  await page.getByRole('button', { name: 'Copy 1 roll to all 3' }).click()
+  await page.getByRole('button', { name: 'Copy to Fatebringer (Timelost), Heresy' }).click()
+  await expect(page.getByText('Copied 1 roll.')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Copy 1 roll to the other 2' }).click()
   await expect(page.getByText('Copied 1 roll.')).toHaveCount(3)
+  await expect(page.getByRole('button', { name: /^Copy/ })).toHaveCount(0)
 })
 
 test('the export contains good and trash rolls', async ({ page }) => {
@@ -241,6 +258,7 @@ test('the export contains good and trash rolls', async ({ page }) => {
 test('the export includes duplicates of a weapon, unless turned off', async ({ page }) => {
   await openWeapon(page, 'Sarpedon-D', 'Sarpedon-D')
   await perk(page, 'Trait 1', '').first().click()
+  await showDetails(page)
   await page.getByRole('button', { name: /other versions?$/ }).click()
   await expect(page.getByText('Your rolls count for all of them.')).toBeVisible()
   await page.keyboard.press('Escape')
@@ -249,7 +267,7 @@ test('the export includes duplicates of a weapon, unless turned off', async ({ p
   expect(weaponsIn(await exportList(page))).toBe(2)
   await page.getByRole('button', { name: 'Export' }).click()
   await expect(page.getByText('2 lines')).toBeVisible()
-  await expect(page.getByText('only full matches, use in notes, 1 duplicate')).toBeVisible()
+  await expect(page.getByText('only full matches, PvE and PvP in notes, 1 duplicate')).toBeVisible()
   await page.getByText('Options', { exact: true }).click()
   await page.getByRole('checkbox', { name: 'Include duplicate weapons' }).uncheck()
   await expect(page.getByText('1 line', { exact: false }).last()).toBeVisible()
@@ -442,6 +460,7 @@ test('undoing a copy to other versions stays on the open weapon', async ({ page 
   await openWeapon(page, 'Fatebringer', 'Fatebringer')
   await pick(page, 'Trait 2', 'Firefly')
   const { href } = new URL(page.url())
+  await showDetails(page)
   await page.getByRole('button', { name: '3 other versions' }).click()
   await page.getByRole('button', { name: 'Copy 1 roll to all 3' }).click()
   await page.keyboard.press('Escape')
@@ -458,6 +477,7 @@ test('a test drop shows what DIM makes of it', async ({ page }, { project }) => 
   await pick(page, 'Trait 2', 'Firefly')
   await showRolls(page)
   await page.getByRole('button', { name: 'PvE', exact: true }).click()
+  await showTab(page, 'Stats and test')
   await page.getByRole('button', { name: 'Test a drop' }).click()
   // On small screens it is in the drawer and also, hidden, on the page.
   const result = (text: string) => page.getByText(text).filter({ visible: true })
@@ -467,8 +487,22 @@ test('a test drop shows what DIM makes of it', async ({ page }, { project }) => 
   await expect(match).toBeVisible()
   await expect(result('DIM shows “PvE”')).toBeVisible()
 
+  // The board points out what this copy has, and for which roll.
+  await hideRolls(page)
+  for (const [column, name] of [
+    ['Trait 1', 'Osmosis'],
+    ['Trait 2', 'Firefly'],
+  ] as const) {
+    await expect(perk(page, column, name)).toHaveAttribute('data-mark', 'good')
+    await expect(perk(page, column, name)).toContainText('Roll 1')
+  }
+  await expect(page.getByRole('group', { name: 'Barrel' }).locator('[data-mark]')).toHaveCount(1)
+
   // The copy stays the same while the roll changes.
+  await showRolls(page)
+  await showTab(page, /^Rolls/)
   await page.getByRole('button', { name: 'Trash', exact: true }).click()
+  await showTab(page, 'Stats and test')
   await expect(result('Thumbs-down from roll 1')).toBeVisible()
   if (project.name === 'phone') return
   await perk(page, 'Trait 1', 'Osmosis').click()
@@ -540,6 +574,8 @@ test('the bar keeps the active search and puts it in the middle', async ({ page 
     expect(await offCenter(page.getByRole('searchbox'))).toBeLessThan(2)
   await page.getByRole('searchbox').fill('timelost explosive payload + firefly')
   await weaponLink(page, 'Fatebringer (Timelost)').first().click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Fatebringer (Timelost)')
+  await showDetails(page)
   await expect(page.getByRole('link', { name: 'light.gg' })).toHaveAttribute(
     'href',
     /\/db\/items\/\d+\/$/,
@@ -561,4 +597,157 @@ test('unknown addresses say so', async ({ page }) => {
   await createList(page, 'My wishlist')
   await page.goto(`${new URL(page.url()).pathname}/weapons/1`)
   await expect(page.getByRole('heading')).toHaveText('This weapon does not exist')
+})
+
+test('changes that could not be saved are kept and saved later', async ({ page }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  const setBroken = (isBroken: boolean) =>
+    page.evaluate((value) => {
+      const store = IDBObjectStore.prototype as unknown as Record<
+        string,
+        (...args: unknown[]) => unknown
+      >
+      const original = (store['original'] ??= store['put']!)
+      store['put'] = value
+        ? () => {
+            throw new DOMException('Full', 'QuotaExceededError')
+          }
+        : original
+    }, isBroken)
+
+  await setBroken(true)
+  await pick(page, 'Trait 1', 'Osmosis')
+  const warning = page.getByRole('alert')
+  await expect(warning).toContainText('Your changes to “My wishlist” are not saved yet.')
+
+  // It follows the player, and nothing is lost on the way.
+  await crumb(page, 'My wishlist').click()
+  await crumb(page, 'Wishlists').click()
+  await expect(warning).toBeVisible()
+  await page.getByRole('link', { name: 'My wishlist' }).click()
+  await page.getByRole('button', { name: 'In this list' }).click()
+  await weaponLink(page, 'Fatebringer').click()
+  await expect(perk(page, 'Trait 1', 'Osmosis')).toHaveAttribute('aria-pressed', 'true')
+  await pick(page, 'Trait 2', 'Firefly')
+
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(warning).toBeVisible()
+  await setBroken(false)
+  // It also tries again by itself, every five seconds.
+  await expect(warning).toHaveCount(0, { timeout: 9000 })
+  await expect(page.getByText('Everything is saved again')).toBeVisible()
+  await page.reload()
+  for (const [column, name] of [
+    ['Trait 1', 'Osmosis'],
+    ['Trait 2', 'Firefly'],
+  ] as const)
+    await expect(perk(page, column, name)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a wishlist can be duplicated, and a deleted one comes back', async ({ page }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await crumb(page, 'My wishlist').click()
+  await crumb(page, 'Wishlists').click()
+  await page.getByRole('button', { name: 'Actions for My wishlist' }).click()
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  const copy = page.getByRole('article').filter({ hasText: 'My wishlist copy' })
+  await expect(copy).toContainText('1 roll on 1 weapon')
+
+  await page.getByRole('button', { name: 'Actions for My wishlist copy' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete wishlist' }).click()
+  await expect(copy).toHaveCount(0)
+  await page.locator('[data-toast]').getByRole('button', { name: 'Undo' }).click()
+  await expect(copy).toContainText('1 roll on 1 weapon')
+  await page.getByRole('link', { name: 'My wishlist copy' }).click()
+  await expect(page.getByRole('table', { name: 'Weapons' })).toContainText('Osmosis')
+})
+
+test('the rolls of a wishlist can be filtered', async ({ page }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await showRolls(page)
+  await page.getByRole('button', { name: 'Add roll' }).click()
+  // The first roll covers this one, so DIM never shows it.
+  await pick(page, 'Trait 1', 'Osmosis')
+  await pick(page, 'Trait 2', 'Firefly')
+  await showRolls(page)
+  await page.getByRole('button', { name: 'Trash', exact: true }).click()
+  await hideRolls(page)
+  await page.getByRole('button', { name: 'Export' }).click()
+  await expect(page.getByRole('dialog')).toContainText('1 roll will never show up in DIM')
+  await page.getByRole('link', { name: 'Show 1 weapon' }).click()
+
+  const table = page.getByRole('table', { name: 'Weapons' })
+  await expect(page).toHaveURL(/roll=/)
+  await expect(table.getByRole('link')).toHaveCount(1)
+  await expect(table).toContainText('1 roll never shown in DIM')
+  // What stands for the weapon is the roll that fits, not the first one.
+  await expect(table.getByText('Osmosis + Firefly').filter({ visible: true })).toBeVisible()
+
+  const filter = async (name: string) => {
+    if (await page.getByRole('button', { name: 'Filters' }).isVisible())
+      await page.getByRole('button', { name: 'Filters' }).click()
+    await page.getByRole('button', { name, exact: true }).click()
+    if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape')
+  }
+  await filter('Good')
+  await expect(page.getByRole('heading', { name: 'Nothing matches' })).toBeVisible()
+  await page.getByRole('button', { name: 'Clear search and filters' }).click()
+  await expect(table.getByText('Firefly').filter({ visible: true })).toHaveCount(0)
+
+  // A step back is announced, because its weapon may be out of sight.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('Undid a change to Fatebringer')).toBeVisible()
+})
+
+test('holding a perk explains it without picking it', async ({ page }, { project }) => {
+  test.skip(project.name === 'desktop', 'A mouse shows it on its own')
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  const osmosis = perk(page, 'Trait 1', 'Osmosis')
+  // Nothing may cover it, such as the bar at the end of the screen or the change of the page.
+  const center = () =>
+    osmosis.evaluate((button) => {
+      button.scrollIntoView({ block: 'center' })
+      const box = button.getBoundingClientRect()
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      return button.contains(document.elementFromPoint(point.x, point.y)) ? point : undefined
+    })
+  await expect.poll(center).toBeDefined()
+  const touch = await page.context().newCDPSession(page)
+  const touchPoints = [(await center())!]
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
+  const sheet = page.getByRole('dialog', { name: 'About this perk' })
+  await expect(sheet).toContainText('Osmosis')
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  // Letting go neither picks the perk nor closes the sheet.
+  await page.waitForTimeout(500)
+  await expect(sheet).toBeVisible()
+  await sheet.getByRole('button', { name: 'Add to roll' }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(osmosis).toHaveAttribute('aria-pressed', 'true')
+  await osmosis.tap()
+  await expect(osmosis).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('the focus stays with the rolls', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'Phones have no keyboard')
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await page.keyboard.press('Tab')
+  for (const [index, name] of ['Osmosis', 'Keep Away'].entries()) {
+    if (index > 0) await page.getByRole('button', { name: 'Add roll' }).click()
+    await pick(page, 'Trait 1', name)
+  }
+  await page.getByRole('button', { name: /^Roll 1, good/ }).focus()
+  await page.keyboard.press('Enter')
+  const isInside = (index: number) =>
+    rolls(page)
+      .nth(index)
+      .evaluate((card) => card.contains(document.activeElement))
+  await expect.poll(() => isInside(0)).toBe(true)
+  await page.getByRole('button', { name: 'Actions for roll 1' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await expect(rolls(page)).toHaveCount(1)
+  await expect.poll(() => isInside(0)).toBe(true)
 })

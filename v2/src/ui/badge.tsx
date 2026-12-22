@@ -1,5 +1,5 @@
-import { Gem, Sparkles, ThumbsDown, ThumbsUp, Wrench } from 'lucide-react'
-import type { ComponentProps } from 'react'
+import { Check, Gem, Sparkles, ThumbsDown, ThumbsUp, Wrench, X } from 'lucide-react'
+import type { ComponentProps, ReactNode } from 'react'
 
 import type { Ammo, CatalogWeapon, Element, WeaponTag } from '../domain/dataset.ts'
 import { TAG_LABELS } from '../domain/labels.ts'
@@ -43,6 +43,63 @@ export function VerdictThumb({ verdict, size = 16 }: { verdict: Verdict; size?: 
       aria-hidden
       className={cx('shrink-0', verdict === 'good' ? 'text-good' : 'text-trash')}
     />
+  )
+}
+
+/** What a test copy says about a perk or a roll. */
+export type Mark = 'good' | 'trash' | 'fits' | 'misses' | 'dropped'
+
+/**
+ * Lies on the upper edge of something marked, so nothing moves when it appears. In a narrow column
+ * only its symbol is left, because the words would cover the perk above.
+ */
+export const MarkTag = ({
+  mark,
+  className,
+  children,
+}: {
+  mark: Mark
+  className?: string
+  children: ReactNode
+}) => (
+  <span
+    className={cx(
+      'absolute -top-2.5 z-3 flex h-4 animate-tag items-center gap-1 rounded-full px-1.5 text-[0.6875rem] leading-none font-semibold whitespace-nowrap @max-[12rem]/column:w-4 @max-[12rem]/column:justify-center @max-[12rem]/column:px-0',
+      mark === 'misses' ? 'border border-ink/45 bg-card text-ink' : 'bg-(--mark) text-ground',
+      className,
+    )}
+  >
+    {mark === 'misses' ? (
+      <X size={11} strokeWidth={3} aria-hidden className="shrink-0" />
+    ) : (
+      <Check size={11} strokeWidth={3} aria-hidden className="shrink-0" />
+    )}
+    <span className="@max-[12rem]/column:sr-only">{children}</span>
+  </span>
+)
+
+/** The thumb DIM puts on a weapon. */
+export const VerdictSeal = ({
+  verdict,
+  className,
+  children,
+}: {
+  verdict: Verdict
+  className?: string
+  children?: ReactNode
+}) => {
+  const Thumb = verdict === 'trash' ? ThumbsDown : ThumbsUp
+  return (
+    <span
+      className={cx(
+        'absolute -right-2 -bottom-2 grid size-8 place-items-center rounded-full border-3 border-card text-ground',
+        verdict === 'trash' ? 'bg-trash' : 'bg-good',
+        className,
+      )}
+    >
+      {children}
+      <Thumb size={14} strokeWidth={2.5} aria-hidden />
+    </span>
   )
 }
 

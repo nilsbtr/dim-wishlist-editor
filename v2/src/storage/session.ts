@@ -9,8 +9,6 @@ export interface SessionState {
   sheets: Sheets
   canUndo: boolean
   canRedo: boolean
-  /** Set while the browser refuses to save, for example because the disk is full. */
-  saveFailed: boolean
 }
 
 interface Change {
@@ -24,6 +22,7 @@ interface Change {
 }
 
 const MERGE_MS = 1500
+const RETRY_MS = 5000
 const HISTORY = 200
 const RECENT = 12
 
@@ -42,21 +41,47 @@ export const createRoll = (content: Partial<RollContent> = {}): Roll => ({
 let channel: BroadcastChannel | undefined
 const getChannel = () => (channel ??= new BroadcastChannel('dim-wishlist-editor'))
 
+/** Wishlists with changes that the browser refused to save. */
+let unsaved: readonly ListSession[] = []
+const unsavedListeners = new Set<() => void>()
+export const getUnsaved = () => unsaved
+export function subscribeToUnsaved(listener: () => void) {
+  unsavedListeners.add(listener)
+  return () => unsavedListeners.delete(listener)
+}
+
+/** Closing the page would lose the changes, so the browser asks first. */
+const askBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault()
+
+function setUnsaved(session: ListSession, isUnsaved: boolean) {
+  if (unsaved.includes(session) === isUnsaved) return
+  unsaved = isUnsaved ? [...unsaved, session] : unsaved.filter((other) => other !== session)
+  if (unsaved.length > 0) window.addEventListener('beforeunload', askBeforeLeaving)
+  else window.removeEventListener('beforeunload', askBeforeLeaving)
+  for (const listener of unsavedListeners) listener()
+}
+
 /**
  * An open wishlist. Everything is in memory, so edits show at once. Saving happens in the
- * background, one weapon at a time.
+ * background, one weapon at a time. What could not be saved is kept and saved with the next try.
  */
 export class ListSession {
   #state: SessionState
   #past: Change[] = []
   #future: Change[] = []
-  #saving: Promise<void> = Promise.resolve()
+  /** Saving and reading wait for each other. */
+  #work: Promise<void> = Promise.resolve()
+  /** The weapons whose rolls are not saved yet, also those that lost their last roll. */
+  readonly #changed = new Set<number>()
+  #isListChanged = false
+  #isDeleted = false
+  #retry: ReturnType<typeof setTimeout> | undefined
   readonly #listeners = new Set<() => void>()
 
   private constructor(list: Wishlist, sheets: Sheets) {
-    this.#state = { list, sheets, canUndo: false, canRedo: false, saveFailed: false }
+    this.#state = { list, sheets, canUndo: false, canRedo: false }
     getChannel().addEventListener('message', ({ data }) => {
-      if (data === list.id) void this.#reload()
+      if (data === list.id) void this.#queue(() => this.#reload())
     })
   }
 
@@ -138,34 +163,78 @@ export class ListSession {
 
   #store(list: Wishlist, sheets: Sheets, changed: number[]) {
     this.#update({ list, sheets })
-    this.#saving = this.#saving.then(() => this.#save(list, sheets, changed))
+    this.#isListChanged = true
+    for (const weapon of changed) this.#changed.add(weapon)
+    void this.save()
   }
 
-  async #save(list: Wishlist, sheets: Sheets, changed: number[]) {
+  /** Saves everything that is not saved yet. */
+  save() {
+    clearTimeout(this.#retry)
+    return this.#queue(() => this.#save())
+  }
+
+  #queue(job: () => Promise<void>) {
+    this.#work = this.#work
+      .then(job)
+      // One that fails must not hold up the others.
+      .catch((error: unknown) => console.error('Could not read the wishlist', error))
+    return this.#work
+  }
+
+  async #save() {
+    // An earlier turn already took all changes along.
+    if (!this.#isListChanged || this.#isDeleted) return
+    const { list, sheets } = this.#state
+    const changed = [...this.#changed]
     try {
       await db.transaction('rw', db.lists, db.sheets, async () => {
+        // Another tab may have deleted the wishlist. An edit then brings back all of it.
+        const isNew = (await db.lists.where('id').equals(list.id).count()) === 0
         await db.lists.put(list)
-        for (const weapon of changed) {
+        for (const weapon of isNew ? sheets.keys() : changed) {
           const rolls = sheets.get(weapon)
           if (rolls) await db.sheets.put({ list: list.id, weapon, rolls })
           else await db.sheets.delete([list.id, weapon])
         }
       })
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- not a window
-      getChannel().postMessage(list.id)
-      if (this.#state.saveFailed) this.#update({ saveFailed: false })
     } catch (error) {
       console.error('Could not save', error)
-      this.#update({ saveFailed: true })
+      if (this.#isDeleted) return
+      setUnsaved(this, true)
+      this.#retry = setTimeout(() => void this.save(), RETRY_MS)
+      return
     }
+    // The player may have gone on while it was saving.
+    for (const weapon of changed)
+      if (this.#state.sheets.get(weapon) === sheets.get(weapon)) this.#changed.delete(weapon)
+    if (this.#state.list === list) this.#isListChanged = false
+    setUnsaved(this, false)
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- not a window
+    getChannel().postMessage(list.id)
   }
 
+  /** Takes over what another tab saved. Changes of this tab that are not saved yet stay. */
   async #reload() {
     const content = await load(this.#state.list.id)
     if (!content) return
+    const sheets = new Map(content.sheets)
+    for (const weapon of this.#changed) {
+      const rolls = this.#state.sheets.get(weapon)
+      if (rolls) sheets.set(weapon, rolls)
+      else sheets.delete(weapon)
+    }
     this.#past = []
     this.#future = []
-    this.#update(content)
+    const list = this.#isListChanged ? this.#state.list : content.list
+    this.#update({ list: { ...list, ...totals(sheets) }, sheets })
+  }
+
+  /** Nothing of a deleted wishlist may come back by saving it once more. */
+  forget() {
+    this.#isDeleted = true
+    clearTimeout(this.#retry)
+    setUnsaved(this, false)
   }
 
   #update(changes: Partial<SessionState>) {
@@ -178,6 +247,12 @@ export class ListSession {
     for (const listener of this.#listeners) listener()
   }
 }
+
+/** Everything in a wishlist, as the export needs it. */
+export const contentOf = ({ list, sheets }: Pick<SessionState, 'list' | 'sheets'>) => ({
+  ...list,
+  rolls: [...sheets].flatMap(([weapon, rolls]) => rolls.map((roll) => ({ ...roll, weapon }))),
+})
 
 const totals = (sheets: Sheets) => ({
   weapons: sheets.size,
@@ -209,14 +284,27 @@ export async function openSession(id: string) {
   return opened
 }
 
-/** Deletes a wishlist and all of its rolls. There is no way back. */
+/** Deletes a wishlist and all of its rolls. Returns the way back. */
 export async function deleteList(id: string) {
+  const session = await openSession(id)
+  session?.forget()
   sessions.delete(id)
   await db.transaction('rw', db.lists, db.sheets, async () => {
     await db.lists.delete(id)
     await db.sheets.where('list').equals(id).delete()
   })
+  return async () => {
+    if (session) await addList(session.getState())
+  }
 }
+
+const addList = ({ list, sheets }: Pick<SessionState, 'list' | 'sheets'>) =>
+  db.transaction('rw', db.lists, db.sheets, async () => {
+    await db.lists.add(list)
+    await db.sheets.bulkAdd(
+      [...sheets].map(([weapon, rolls]) => ({ list: list.id, weapon, rolls })),
+    )
+  })
 
 export async function createList(
   name: string,
@@ -234,11 +322,15 @@ export async function createList(
     createdAt: now,
     updatedAt: now,
   }
-  await db.transaction('rw', db.lists, db.sheets, async () => {
-    await db.lists.add(list)
-    await db.sheets.bulkAdd(
-      [...sheets].map(([weapon, rolls]) => ({ list: list.id, weapon, rolls })),
-    )
-  })
+  await addList({ list, sheets })
   return list
+}
+
+/** A second wishlist with the same rolls, for example to try something. */
+export async function duplicateList(id: string) {
+  const session = await openSession(id)
+  if (!session) return undefined
+  const { list, sheets } = session.getState()
+  const { name, description, options, recent = [] } = list
+  return createList(`${name} copy`, { description, options, recent }, sheets)
 }

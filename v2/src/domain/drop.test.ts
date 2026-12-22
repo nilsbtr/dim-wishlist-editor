@@ -10,7 +10,7 @@ import {
 import { createDrop } from './dim/vendor/stand-ins.ts'
 import { toWishList } from './dim/vendor/wishlist-file.ts'
 import { getInventoryWishListRoll } from './dim/vendor/wishlists.ts'
-import { compare, type Drop, judge, randomDrop } from './drop.ts'
+import { compare, type Drop, judge, missesOf, randomDrop } from './drop.ts'
 import type { Perks, RollContent } from './roll.ts'
 import { armory } from './test-armory.ts'
 
@@ -103,6 +103,23 @@ describe('judge', () => {
       ]),
     )
     expect(judge([], drop(0, 0, 0))).toEqual({ match: undefined, closest: undefined })
+  })
+
+  it('says which roll came close before the one that decides', () => {
+    const entries = [
+      { id: 1, perks: { ...pick(0, 0), ...pick(1, 0), ...pick(2, 0) } },
+      { id: 2, perks: pick(2, 1) },
+      { id: 3, perks: { ...pick(1, 0), ...pick(2, 2) } },
+    ]
+    const dropped = drop(0, 0, 1)
+    expect(judge(entries, dropped)).toMatchObject({
+      match: { id: 2 },
+      closest: { entry: { id: 1 }, fits: 2, of: 3 },
+    })
+    expect(missesOf(entries[0]!.perks, dropped)).toEqual([
+      [trait!.socket, trait!.options[0]!.hashes],
+    ])
+    expect(judge(entries.slice(1), dropped).closest).toBeUndefined()
   })
 
   it('never matches a perk the weapon does not have', () => {

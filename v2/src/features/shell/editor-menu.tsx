@@ -1,13 +1,12 @@
-import { Menu } from '@base-ui/react/menu'
-import { EllipsisVertical, Keyboard, Moon, Pencil, Sun } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
+import { CopyPlus, Keyboard, Pencil } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 
-import type { ListSession } from '../../storage/session.ts'
-import { buttonClass } from '../../ui/button.tsx'
-import { cx } from '../../ui/classes.ts'
-import { menuItemClass, popupClass } from '../../ui/popup.ts'
+import { duplicateList, type ListSession } from '../../storage/session.ts'
+import { Action, ActionMenu } from '../../ui/action-menu.tsx'
 import { Kbd } from '../../ui/surfaces.tsx'
-import { toggleTheme } from '../../ui/theme-switch.tsx'
+import { ThemeIcon, toggleTheme } from '../../ui/theme-switch.tsx'
+import { notify } from '../../ui/toaster.tsx'
 import { DetailsDialog } from '../lists/details-dialog.tsx'
 import { ShortcutsDialog } from './shortcuts-dialog.tsx'
 import { useShortcut } from '../../ui/use-shortcut.ts'
@@ -18,36 +17,37 @@ export function EditorMenu({ session }: { session: ListSession }) {
   const [editing, setEditing] = useState(false)
   const [helping, setHelping] = useState(false)
   useShortcut('?', () => setHelping(true))
+  const navigate = useNavigate()
+  const duplicate = async () => {
+    const copy = await duplicateList(list.id)
+    if (!copy) return
+    await navigate({ to: '/lists/$listId', params: { listId: copy.id }, search: { mine: true } })
+    notify('This is the copy. The other list stays as it was.')
+  }
 
   return (
     <>
-      <Menu.Root>
-        <Menu.Trigger
-          aria-label="More"
-          className={buttonClass({ look: 'icon', size: 'small' }, 'data-popup-open:bg-ink/7')}
+      <ActionMenu label="More">
+        <Action icon={Pencil} onClick={() => setEditing(true)}>
+          Edit details
+        </Action>
+        <Action
+          icon={CopyPlus}
+          onClick={() =>
+            void duplicate().catch(() => notify('Your browser could not save the copy.'))
+          }
         >
-          <EllipsisVertical size={18} />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner align="end" sideOffset={6} className="z-50">
-            <Menu.Popup className={cx(popupClass, 'min-w-56 py-1')}>
-              <Menu.Item className={menuItemClass} onClick={() => setEditing(true)}>
-                <Pencil size={16} /> Edit details
-              </Menu.Item>
-              <Menu.Item className={menuItemClass} onClick={() => setHelping(true)}>
-                <Keyboard size={16} /> Keyboard shortcuts
-                <Kbd className="ml-auto">?</Kbd>
-              </Menu.Item>
-              <Menu.Item className={menuItemClass} onClick={toggleTheme}>
-                <Sun size={16} className="hidden dark:block" />
-                <Moon size={16} className="dark:hidden" />
-                <span className="hidden dark:inline">Light theme</span>
-                <span className="dark:hidden">Dark theme</span>
-              </Menu.Item>
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
+          Duplicate wishlist
+        </Action>
+        <Action icon={Keyboard} onClick={() => setHelping(true)}>
+          Keyboard shortcuts
+          <Kbd className="ml-auto">?</Kbd>
+        </Action>
+        <Action icon={ThemeIcon} onClick={toggleTheme}>
+          <span className="hidden dark:inline">Light theme</span>
+          <span className="dark:hidden">Dark theme</span>
+        </Action>
+      </ActionMenu>
       <DetailsDialog
         open={editing}
         onOpenChange={setEditing}

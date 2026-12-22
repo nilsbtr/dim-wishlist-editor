@@ -1,24 +1,45 @@
 import type { PerkColumn } from '../../domain/armory.ts'
-import { mainPicks, picksOf, titleOfPicks } from '../../domain/roll.ts'
+import { type ColumnPicks, mainPicks, picksOf, titleOfPicks } from '../../domain/roll.ts'
 import type { Roll } from '../../storage/db.ts'
 import { UsageBadge, VerdictThumb } from '../../ui/badge.tsx'
 import { cx } from '../../ui/classes.ts'
 import { iconLook, PerkIcon } from '../../ui/game-icon.tsx'
 
-interface FirstRollProps {
-  columns: PerkColumn[]
-  roll: Roll
+/** The picks a roll is about. A perk the search asked for stands for its column. */
+const leadOf = (picks: ColumnPicks[], wanted: number[]) =>
+  mainPicks(picks).map(({ column, options }) => {
+    const found = options.find(({ hashes }) => hashes.some((hash) => wanted.includes(hash)))
+    return { column, options, isFound: found !== undefined, shown: found ?? options[0]! }
+  })
+
+interface RollNamesProps {
+  picks: ColumnPicks[]
   /** Perks the search asked for. */
   wanted: number[]
 }
 
-/** The most important roll of a weapon in one row of the table: its traits, then the rest. */
+/** "Explosive Payload + Firefly" */
+export const RollNames = ({ picks, wanted }: RollNamesProps) =>
+  picks.length === 0
+    ? titleOfPicks(picks)
+    : leadOf(picks, wanted).map(({ column, options, isFound, shown }, index) => (
+        <span key={column.socket}>
+          {index > 0 && <span className="font-normal text-quiet"> + </span>}
+          <span className={cx(isFound && 'text-accent-ink')}>{shown.name}</span>
+          <More count={options.length - 1} />
+        </span>
+      ))
+
+interface FirstRollProps {
+  columns: PerkColumn[]
+  roll: Roll
+  wanted: number[]
+}
+
+/** The roll that stands for a weapon in the table: its traits, then the rest. */
 export function FirstRoll({ columns, roll, wanted }: FirstRollProps) {
   const picks = picksOf(columns, roll.perks)
-  const main = mainPicks(picks).map(({ column, options }) => {
-    const found = options.find(({ hashes }) => hashes.some((hash) => wanted.includes(hash)))
-    return { column, options, isFound: found !== undefined, shown: found ?? options[0]! }
-  })
+  const main = leadOf(picks, wanted)
   const others = picks.filter(({ column }) => !main.some((pick) => pick.column === column))
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -33,14 +54,7 @@ export function FirstRoll({ columns, roll, wanted }: FirstRollProps) {
       )}
       <span className="min-w-0 grow">
         <span className="block truncate font-medium text-ink">
-          {main.length === 0 && titleOfPicks(picks)}
-          {main.map(({ column, options, isFound, shown }, index) => (
-            <span key={column.socket}>
-              {index > 0 && <span className="font-normal text-quiet"> + </span>}
-              <span className={cx(isFound && 'text-accent-ink')}>{shown.name}</span>
-              <More count={options.length - 1} />
-            </span>
-          ))}
+          <RollNames picks={picks} wanted={wanted} />
         </span>
         {others.length > 0 && (
           <span className="block truncate text-note">
@@ -61,4 +75,8 @@ export function FirstRoll({ columns, roll, wanted }: FirstRollProps) {
 
 /** How many other perks of the column are fine too. */
 const More = ({ count }: { count: number }) =>
-  count > 0 && <span className="ml-1 text-note font-normal text-quiet tabular-nums">+{count}</span>
+  count > 0 && (
+    <span className="ml-1 text-note font-normal text-quiet tabular-nums @max-2xl:hidden">
+      +{count}
+    </span>
+  )

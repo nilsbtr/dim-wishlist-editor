@@ -6,7 +6,8 @@ import type { ListSession } from '../../storage/session.ts'
 import { cx } from '../../ui/classes.ts'
 import { Breadcrumbs } from './breadcrumbs.tsx'
 import { EditorMenu } from './editor-menu.tsx'
-import { ExportButton, SaveWarning, UndoRedo } from './list-actions.tsx'
+import { ExportButton, UndoRedo } from './list-actions.tsx'
+import { SaveWarning } from './save-warning.tsx'
 
 interface EditorBarProps {
   armory: Armory
@@ -24,7 +25,7 @@ export function EditorBar({ armory, session, weapon, onStep, children }: EditorB
 
   return (
     <div className="sticky top-0 z-30 shrink-0">
-      <SaveWarning session={session} />
+      <SaveWarning />
       <header className="border-b bg-well">
         <div className="mx-auto flex max-w-480 items-center gap-x-4 gap-y-1.5 px-4 max-lg:gap-x-2 py-1.5 max-sm:flex-wrap max-sm:gap-x-0.5 max-sm:px-3">
           <div className="min-w-0 flex-1">
@@ -38,7 +39,7 @@ export function EditorBar({ armory, session, weapon, onStep, children }: EditorB
               weapon ? 'lg:flex-1' : 'sm:flex-1',
             )}
           >
-            <UndoRedo session={session} onStep={onStep} />
+            <UndoRedo armory={armory} session={session} weapon={weapon?.hash} onStep={onStep} />
             <EditorMenu session={session} />
             <ExportButton armory={armory} session={session} />
           </div>

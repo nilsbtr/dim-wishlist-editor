@@ -62,7 +62,7 @@ it.each([
 })
 
 it('keeps the colors of the game easy to read', () => {
-  expect(TONES).toHaveLength(19)
+  expect(TONES).toHaveLength(15)
   for (const [tone, colors] of TONES)
     for (const [theme, name] of THEMES.entries())
       for (const surface of SURFACES)

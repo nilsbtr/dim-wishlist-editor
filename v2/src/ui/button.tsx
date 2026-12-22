@@ -6,10 +6,11 @@ const LOOKS = {
   primary: 'bg-accent font-semibold text-on-accent shadow-soft hover:brightness-110',
   outline: 'border bg-ink/4 font-medium hover:border-ink/30 hover:bg-ink/8',
   quiet: 'font-medium text-quiet hover:bg-ink/7 hover:text-ink',
+  accent: 'font-semibold text-accent-ink hover:bg-ink/7',
   danger: 'bg-trash font-semibold text-ground hover:brightness-110',
   icon: 'aspect-square justify-center px-0! text-quiet hover:bg-ink/7 hover:text-ink',
 }
-const SIZES = { medium: 'h-10 px-4', small: 'h-9 px-3' }
+const SIZES = { medium: 'h-10 px-4', small: 'h-9 px-3', tight: 'px-2' }
 
 interface Look {
   look?: keyof typeof LOOKS

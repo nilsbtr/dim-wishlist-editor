@@ -14,11 +14,11 @@ export function Stats({ stats, className }: StatsProps) {
   const bars = stats.filter(({ numeric }) => !numeric)
   const numbers = stats.filter(({ numeric }) => numeric)
   return (
-    <dl className={cx('grid gap-y-2.5 text-note', className)}>
+    <dl className={cx('grid gap-y-2.5 text-note short:gap-y-1.5', className)}>
       {[...bars, ...numbers].map((stat) => (
-        <div key={stat.hash} className="grid grid-cols-[1fr_auto] content-start gap-x-2">
-          <dt className="truncate text-quiet" title={stat.name}>
-            {shortStat(stat.name)}
+        <div key={stat.hash} className="grid grid-cols-[1fr_auto] content-start gap-x-1.5">
+          <dt className="truncate text-quiet">
+            <Name>{stat.name}</Name>
           </dt>
           <Value {...stat} />
           {!stat.numeric && (
@@ -38,13 +38,38 @@ export function Stats({ stats, className }: StatsProps) {
 /** Names that do not fit beside their value. */
 const SHORT: Record<string, string> = {
   'Airborne Effectiveness': 'Airborne',
-  'Ammo Generation': 'Ammo gen.',
   'Aim Assistance': 'Aim assist',
+  'Ammo Capacity': 'Capacity',
+  'Ammo Generation': 'Ammo gen.',
+  'Blast Radius': 'Blast',
+  'Charge Rate': 'Charge',
+  'Charge Time': 'Charge',
+  'Cooling Efficiency': 'Cooling',
+  'Draw Time': 'Draw',
+  'Guard Endurance': 'Endurance',
+  'Guard Resistance': 'Resistance',
+  'Heat Generated': 'Heat',
   'Recoil Direction': 'Recoil',
+  Magazine: 'Mag',
   'Reload Speed': 'Reload',
   'Rounds Per Minute': 'RPM',
+  'Shield Duration': 'Shield',
+  'Swing Speed': 'Swing',
 }
-export const shortStat = (name: string) => SHORT[name] ?? name
+
+/** The full name follows for screen readers, and for a pointer that rests on it. */
+function Name({ children: name }: { children: string }) {
+  const short = SHORT[name]
+  if (!short) return name
+  return (
+    <Hint text={name} side="top">
+      <span className="cursor-help">
+        <span aria-hidden>{short}</span>
+        <span className="sr-only">{name}</span>
+      </span>
+    </Hint>
+  )
+}
 
 const percent = (value: number) => `${Math.min(Math.max(value, 0), 100)}%`
 

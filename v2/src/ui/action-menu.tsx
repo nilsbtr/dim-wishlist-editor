@@ -1,0 +1,64 @@
+import { Menu } from '@base-ui/react/menu'
+import { EllipsisVertical } from 'lucide-react'
+import type { ComponentType, ReactNode } from 'react'
+
+import { buttonClass } from './button.tsx'
+import { cx } from './classes.ts'
+import { popupClass } from './popup.ts'
+
+interface ActionMenuProps {
+  label: string
+  className?: string
+  /** Where the keyboard goes on if the menu itself goes away with its action. */
+  finalFocus?: () => HTMLElement | null
+  children: ReactNode
+}
+
+/** Everything that is needed less often, behind three dots. */
+export const ActionMenu = ({ label, className, finalFocus, children }: ActionMenuProps) => (
+  <Menu.Root>
+    <Menu.Trigger
+      aria-label={label}
+      className={buttonClass(
+        { look: 'icon', size: 'small' },
+        cx('data-popup-open:bg-ink/7', className),
+      )}
+    >
+      <EllipsisVertical size={18} />
+    </Menu.Trigger>
+    <Menu.Portal>
+      <Menu.Positioner align="end" sideOffset={4} className="z-60">
+        <Menu.Popup
+          className={cx(popupClass, 'min-w-48 py-1')}
+          finalFocus={() => finalFocus?.() ?? true}
+        >
+          {children}
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>
+)
+
+interface ActionProps {
+  icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>
+  onClick: () => void
+  disabled?: boolean
+  /** It takes something away. */
+  danger?: boolean
+  children: ReactNode
+}
+
+export const Action = ({ icon: Icon, danger, children, ...props }: ActionProps) => (
+  <>
+    {danger && <Menu.Separator className="my-1 h-px bg-line" />}
+    <Menu.Item
+      className={cx(
+        'mx-1 flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-small outline-none select-none data-disabled:opacity-40 data-highlighted:bg-ink/8 pointer-coarse:min-h-11',
+        danger && 'text-trash',
+      )}
+      {...props}
+    >
+      <Icon size={16} aria-hidden /> {children}
+    </Menu.Item>
+  </>
+)

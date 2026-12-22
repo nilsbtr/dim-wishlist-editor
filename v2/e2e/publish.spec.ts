@@ -83,7 +83,7 @@ test('a published wishlist keeps its link when it changes', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible()
 
   await pickPerk(page, 1)
-  await page.getByRole('button', { name: 'Export, the link for DIM is out of date' }).click()
+  await page.getByRole('button', { name: /^Export.*not in the link/ }).click()
   await expect(dialog(page).getByText('Your last changes are not published yet.')).toBeVisible()
   await button(page, 'Publish changes').click()
   await expect(dialog(page).getByText('Up to date.')).toBeVisible()
@@ -190,6 +190,6 @@ test('a published link can be imported with everything', async ({ page }) => {
     .getByRole('textbox', { name: 'Or paste a link' })
     .fill(published.replace('gist.githubusercontent', 'gist.github').replace(/\/raw\/.*/, ''))
   await page.getByRole('button', { name: 'Load' }).click()
-  await expect(page.getByText('1 roll on 1 weapon')).toBeVisible()
+  await expect(dialog(page).getByText('1 roll on 1 weapon')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Raid drops')
 })

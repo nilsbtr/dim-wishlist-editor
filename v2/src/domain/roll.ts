@@ -111,6 +111,29 @@ export function findHidden(rolls: Pick<RollContent, 'perks'>[]): number[] {
   )
 }
 
+/** Why DIM never shows a roll: an earlier one covers it, or the weapon lacks some of its perks. */
+export interface RollProblem {
+  coveredBy: number | undefined
+  isUnmatched: boolean
+}
+
+/** Rolls never change in place, so the answer for a sheet stays right. */
+const problems = new WeakMap<object, (RollProblem | undefined)[]>()
+
+/** For each roll of a weapon what keeps it from showing up, if anything does. */
+export function findProblems(armory: Armory, weapon: number, rolls: RollBody[]) {
+  const known = problems.get(rolls)
+  if (known) return known
+  const hidden = findHidden(rolls)
+  const found = rolls.map(({ perks }, index): RollProblem | undefined => {
+    const coveredBy = hidden[index]! >= 0 ? hidden[index] : undefined
+    const isUnmatched = hasUnmatched(armory, { weapon, perks })
+    return coveredBy === undefined && !isUnmatched ? undefined : { coveredBy, isUnmatched }
+  })
+  problems.set(rolls, found)
+  return found
+}
+
 /** "Osmosis, Firefly or Frenzy" */
 export function joinNames(all: string[]) {
   const names = [...new Set(all)]
@@ -172,7 +195,10 @@ export function placeGroups(armory: Armory, weapon: number, groups: number[][]):
 }
 
 /** True if the roll contains perks that this weapon does not have. */
-export const hasUnmatched = (armory: Armory, { weapon, perks }: RollContent) =>
+export const hasUnmatched = (
+  armory: Armory,
+  { weapon, perks }: Pick<RollContent, 'weapon' | 'perks'>,
+) =>
   chosenColumns(perks).some(([socket, hashes]) => {
     const column = armory.columns(weapon).find((entry) => entry.socket === socket)
     return !hashes.every((hash) => column?.options.some((option) => option.hashes.includes(hash)))

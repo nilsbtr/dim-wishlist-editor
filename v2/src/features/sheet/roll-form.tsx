@@ -7,14 +7,11 @@ import type { Roll } from '../../storage/db.ts'
 import { USAGES } from '../../ui/badge.tsx'
 import { cx } from '../../ui/classes.ts'
 import { fieldClass } from '../../ui/popup.ts'
+import { Segmented } from '../../ui/segmented.tsx'
 
 const choice =
-  'flex h-9 grow items-center justify-center gap-2 rounded-md border bg-ink/4 px-3 text-small font-medium ' +
+  'flex h-9 grow items-center justify-center gap-2 rounded-md border bg-ink/4 px-3 text-small font-medium pointer-coarse:h-11 ' +
   'text-quiet transition-colors hover:border-ink/30 hover:text-ink '
-/** Two buttons in one frame, because one of them is always on. */
-const half =
-  'flex h-8 grow items-center justify-center gap-2 rounded-[0.3rem] px-2 text-small font-medium ' +
-  'text-quiet transition-colors hover:text-ink '
 
 interface RollFormProps {
   roll: Roll
@@ -24,19 +21,32 @@ interface RollFormProps {
 /** Whether DIM marks the roll with a thumbs-up or a thumbs-down. */
 export function VerdictSwitch({ roll, onChange }: RollFormProps) {
   return (
-    <ToggleGroup
-      aria-label="Verdict"
-      value={[roll.verdict]}
-      onValueChange={([verdict]) => verdict && onChange({ verdict })}
-      className="flex grow rounded-md border bg-ink/4 p-0.75"
-    >
-      <Toggle value="good" className={`${half} data-pressed:bg-good/10 data-pressed:text-good`}>
-        <ThumbsUp size={16} /> Good
-      </Toggle>
-      <Toggle value="trash" className={`${half} data-pressed:bg-trash/10 data-pressed:text-trash`}>
-        <ThumbsDown size={16} /> Trash
-      </Toggle>
-    </ToggleGroup>
+    <Segmented
+      label="Verdict"
+      value={roll.verdict}
+      onChange={(verdict) => onChange({ verdict })}
+      className="grow"
+      options={[
+        {
+          value: 'good',
+          pressed: 'data-pressed:bg-good/10 data-pressed:text-good',
+          label: (
+            <>
+              <ThumbsUp size={16} aria-hidden /> Good
+            </>
+          ),
+        },
+        {
+          value: 'trash',
+          pressed: 'data-pressed:bg-trash/10 data-pressed:text-trash',
+          label: (
+            <>
+              <ThumbsDown size={16} aria-hidden /> Trash
+            </>
+          ),
+        },
+      ]}
+    />
   )
 }
 
@@ -47,7 +57,7 @@ export function RollForm({ roll, onChange }: RollFormProps) {
     <div className="flex flex-col gap-1.5">
       <div className="grid grid-cols-[1fr_1fr] gap-1.5">
         <ToggleGroup
-          aria-label="Usage"
+          aria-label="Use"
           value={[roll.usage]}
           onValueChange={([usage]) => onChange({ usage: usage ?? '' })}
           className="flex gap-1.5"
@@ -64,12 +74,12 @@ export function RollForm({ roll, onChange }: RollFormProps) {
           ))}
         </ToggleGroup>
         <input
-          aria-label="Other usage"
+          aria-label="Other use"
           placeholder="Other use"
           maxLength={40}
           value={USAGES.includes(roll.usage) ? '' : roll.usage}
           onChange={({ target }) => onChange({ usage: target.value }, `usage:${roll.id}`)}
-          className={cx(fieldClass, 'h-9')}
+          className={cx(fieldClass, 'h-9 pointer-coarse:h-11')}
         />
       </div>
 

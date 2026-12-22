@@ -1,12 +1,13 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { Toggle } from '@base-ui/react/toggle'
 import { ToggleGroup } from '@base-ui/react/toggle-group'
-import { ListFilter, RotateCcw, X } from 'lucide-react'
+import { ListFilter, RotateCcw, ThumbsDown, ThumbsUp, TriangleAlert, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import type { Ammo, CatalogWeapon, Element, WeaponTag } from '../../domain/dataset.ts'
 import { plural, releaseName, TAG_LABELS } from '../../domain/labels.ts'
+import type { RollKind } from '../../domain/roll-filter.ts'
 import { type FilterKey, filterValues, type WeaponFilters } from '../../domain/search.ts'
 import { Count } from '../../ui/badge.tsx'
 import { Button, buttonClass } from '../../ui/button.tsx'
@@ -21,8 +22,8 @@ type Value = string | number
 const valuesOf = (weapons: CatalogWeapon[], key: FilterKey): Value[] =>
   [...new Set(weapons.flatMap((weapon) => filterValues(weapon, key)))].toSorted(compareValues)
 
-const countOf = (filters: WeaponFilters) =>
-  Object.values(filters).reduce((sum, values) => sum + values.length, 0)
+const countOf = ({ filters, kinds }: Pick<FiltersProps, 'filters' | 'kinds'>) =>
+  Object.values(filters).reduce((sum, values) => sum + values.length, kinds?.length ?? 0)
 
 interface FiltersProps {
   armory: Armory
@@ -30,12 +31,27 @@ interface FiltersProps {
   children?: ReactNode
   filters: WeaponFilters
   onChange: (filters: WeaponFilters) => void
+  /** Which rolls to look for. Missing while the whole game is on screen. */
+  kinds: RollKind[] | undefined
+  /** How many weapons of the wishlist have rolls that never show up. */
+  problems: number
+  onKindsChange: (kinds: RollKind[]) => void
+  onReset: () => void
 }
 
-export function Filters({ armory, filters, onChange, children }: FiltersProps) {
+const pillClass = (tone?: string) =>
+  cx(
+    'flex h-8.5 items-center gap-1.5 rounded-md border bg-ink/4 px-2.25 text-note font-medium text-ink/85 transition-colors hover:border-ink/30 hover:bg-ink/8 hover:text-ink',
+    tone
+      ? 'data-pressed:border-tone data-pressed:bg-tone/18 data-pressed:text-tone'
+      : 'data-pressed:border-accent-ink data-pressed:bg-accent/14 data-pressed:text-accent-ink',
+  )
+
+export function Filters(props: FiltersProps) {
+  const { armory, filters, onChange, kinds, problems, onKindsChange, onReset, children } = props
   const { weapons } = armory.catalog
   const ofType = weapons.filter(({ type }) => !filters.type?.length || filters.type.includes(type))
-  const count = countOf(filters)
+  const count = countOf(props)
 
   const pills = (key: FilterKey, label: string, look: (value: Value) => PillLook = () => ({})) => (
     <Section label={label}>
@@ -49,17 +65,7 @@ export function Filters({ armory, filters, onChange, children }: FiltersProps) {
         {valuesOf(weapons, key).map((value) => {
           const { icon, name = value, tone } = look(value)
           return (
-            <Toggle
-              key={value}
-              value={String(value)}
-              data-tone={tone}
-              className={cx(
-                'flex h-8.5 items-center gap-1.5 rounded-md border bg-ink/4 px-2.25 text-note font-medium text-ink/85 transition-colors hover:border-ink/30 hover:bg-ink/8 hover:text-ink',
-                tone
-                  ? 'data-pressed:border-tone data-pressed:bg-tone/18 data-pressed:text-tone'
-                  : 'data-pressed:border-accent-ink data-pressed:bg-accent/14 data-pressed:text-accent-ink',
-              )}
-            >
+            <Toggle key={value} value={String(value)} data-tone={tone} className={pillClass(tone)}>
               {icon}
               {name}
             </Toggle>
@@ -100,13 +106,39 @@ export function Filters({ armory, filters, onChange, children }: FiltersProps) {
         {count > 0 && (
           <>
             <Count solid>{count}</Count>
-            <Button size="small" className="-mr-2 ml-auto px-2" onClick={() => onChange({})}>
+            <Button size="small" className="-mr-2 ml-auto px-2" onClick={onReset}>
               <RotateCcw size={14} /> Reset
             </Button>
           </>
         )}
         {children}
       </div>
+      {kinds && (
+        <Section label="Your rolls">
+          <ToggleGroup
+            multiple
+            aria-label="Your rolls"
+            value={kinds}
+            onValueChange={onKindsChange}
+            className="flex flex-wrap gap-1.5"
+          >
+            {ROLL_PILLS.map(({ kind, icon, tone, name }) => (
+              <Toggle key={kind} value={kind} data-tone={tone} className={pillClass(tone)}>
+                {icon}
+                {name}
+              </Toggle>
+            ))}
+            {/* Stays while it is on, so that it can be turned off when everything is solved. */}
+            {(problems > 0 || kinds.includes('problem')) && (
+              <Toggle value={'problem' satisfies RollKind} className={pillClass()}>
+                <TriangleAlert size={14} aria-hidden className="text-accent-ink" />
+                Never show up
+                <span className="text-quiet tabular-nums">{problems}</span>
+              </Toggle>
+            )}
+          </ToggleGroup>
+        </Section>
+      )}
       {choice('type', 'Weapon type')}
       {pills('element', 'Element', (value) => ({
         icon: <ElementIcon element={value as Element} />,
@@ -130,6 +162,13 @@ export function Filters({ armory, filters, onChange, children }: FiltersProps) {
   )
 }
 
+const ROLL_PILLS: { kind: RollKind; name: string; tone: string; icon?: ReactNode }[] = [
+  { kind: 'good', name: 'Good', tone: 'good', icon: <ThumbsUp size={14} aria-hidden /> },
+  { kind: 'trash', name: 'Trash', tone: 'trash', icon: <ThumbsDown size={14} aria-hidden /> },
+  { kind: 'PvE', name: 'PvE', tone: 'PvE' },
+  { kind: 'PvP', name: 'PvP', tone: 'PvP' },
+]
+
 interface PillLook {
   icon?: ReactNode
   name?: Value
@@ -145,7 +184,7 @@ const Section = ({ label, children }: { label: string; children: ReactNode }) =>
 
 /** The same filters behind a button, where there is no room beside the table. */
 export function FilterDrawer({ found, ...props }: FiltersProps & { found: number }) {
-  const count = countOf(props.filters)
+  const count = countOf(props)
   return (
     <Drawer.Root swipeDirection="left">
       <Drawer.Trigger className={buttonClass({ look: 'outline' }, 'px-3 lg:hidden')}>

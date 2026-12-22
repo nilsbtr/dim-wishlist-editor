@@ -1,4 +1,5 @@
 import { type CollisionDetector, CollisionPriority, CollisionType } from '@dnd-kit/abstract'
+import type { Accessibility } from '@dnd-kit/dom'
 
 /** Position in the list. The library's types only know it for some kinds of items. */
 const indexOf = (item: object | null) =>
@@ -28,3 +29,22 @@ export const passedMiddle: CollisionDetector = ({ droppable, dragOperation }) =>
 
 /** Rolls and the perks inside them are sorted separately, even though one lies in the other. */
 export const sortableKind = (type: string) => ({ type, accept: type, group: type })
+
+const nameOf = (item: { data: object } | null) =>
+  item && 'name' in item.data ? String(item.data.name) : ''
+
+/** What screen readers hear while something is moved with the keyboard. */
+export const announce: NonNullable<ConstructorParameters<typeof Accessibility>[1]> = {
+  screenReaderInstructions: {
+    draggable: 'Press Space to pick it up, move it with the arrow keys and press Space to drop it.',
+  },
+  announcements: {
+    dragstart: ({ operation: { source } }) => `Picked up ${nameOf(source)}.`,
+    dragover: ({ operation: { source } }) =>
+      `${nameOf(source)} is now in place ${indexOf(source) + 1}.`,
+    dragend: ({ operation: { source }, canceled }) =>
+      canceled
+        ? `${nameOf(source)} is back where it was.`
+        : `Dropped ${nameOf(source)} in place ${indexOf(source) + 1}.`,
+  },
+}

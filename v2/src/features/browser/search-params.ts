@@ -1,6 +1,7 @@
 // The small version, because every page loads this file.
 import * as z from 'zod/mini'
 
+import { ROLL_KINDS } from '../../domain/roll-filter.ts'
 import { type FilterKey, type WeaponFilters } from '../../domain/search.ts'
 import { SORT_KEYS } from './order.ts'
 
@@ -14,6 +15,8 @@ export const browserSearch = z.object({
   q: optional(z.string()),
   /** Only weapons that have rolls. */
   mine: flag,
+  /** Only weapons with such rolls. Has no effect without `mine`. */
+  roll: optional(z.array(z.enum(ROLL_KINDS))),
   sort: optional(z.enum(SORT_KEYS)),
   reversed: flag,
   type: texts,

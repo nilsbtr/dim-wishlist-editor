@@ -23,6 +23,9 @@ interface Payload {
 const details = Tooltip.createHandle<Payload>()
 const sheet = Drawer.createHandle<Payload>()
 
+/** Whoever goes on with the keyboard wants to see the board again. */
+export const closePerkDetails = () => details.close()
+
 interface PerkTriggerProps
   extends Payload, Omit<ComponentProps<typeof Tooltip.Trigger>, 'handle' | 'payload'> {}
 
@@ -34,7 +37,6 @@ export function PerkTrigger({ socket, option, ...props }: PerkTriggerProps) {
       handle={details}
       payload={{ socket, option }}
       delay={450}
-      closeOnClick={false}
       {...hold}
       {...props}
     />

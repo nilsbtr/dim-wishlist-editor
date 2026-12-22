@@ -152,10 +152,21 @@ test('the explanation of a perk never blocks the rolls beside it', async ({ page
 }) => {
   test.skip(project.name === 'phone', 'Phones have no pointer that hovers')
   await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  const explanation = page.getByText('Can be enhanced.')
+  await perk(page, 'Trait 2', 'Firefly').hover()
+  await expect(explanation).toBeVisible()
+  // It covers the next column, so it makes room as soon as the perk is picked.
   await perk(page, 'Trait 2', 'Firefly').click()
-  await expect(page.getByText('Can be enhanced.')).toBeVisible()
+  await expect(explanation).toBeHidden()
+  await perk(page, 'Trait 2', 'Frenzy').hover()
+  await expect(explanation).toBeVisible()
   await page.getByRole('button', { name: 'PvE', exact: true }).click({ timeout: 2000 })
-  await expect(page.getByText('Can be enhanced.')).toBeHidden()
+  await expect(explanation).toBeHidden()
+  // The same for a test drop that starts with the keyboard.
+  await perk(page, 'Trait 2', 'Frenzy').hover()
+  await expect(explanation).toBeVisible()
+  await page.keyboard.press('t')
+  await expect(explanation).toBeHidden()
 })
 
 test('undo and redo go through every step', async ({ page }) => {
@@ -242,6 +253,17 @@ test('rolls can be copied to other versions', async ({ page }) => {
   await page.getByRole('button', { name: 'Copy 1 roll to the other 2' }).click()
   await expect(page.getByText('Copied 1 roll.')).toHaveCount(3)
   await expect(page.getByRole('button', { name: /^Copy/ })).toHaveCount(0)
+})
+
+test('only the file that was downloaded says so', async ({ page }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await page.getByRole('button', { name: 'Export' }).click()
+  await page.getByRole('button', { name: 'Backup' }).click()
+  await page.getByRole('button', { name: 'Download' }).click()
+  await expect(page.getByRole('button', { name: 'Downloaded' })).toBeVisible()
+  await page.getByRole('button', { name: 'File for DIM' }).click()
+  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible()
 })
 
 test('the export contains good and trash rolls', async ({ page }) => {
@@ -469,6 +491,68 @@ test('undoing a copy to other versions stays on the open weapon', async ({ page 
   expect(page.url()).toBe(href)
   await expect(perk(page, 'Trait 2', 'Firefly')).toHaveAttribute('aria-pressed', 'true')
   await expect(recent(page)).toHaveCount(1)
+})
+
+test('a weapon that is picked right after typing is the right one', async ({ page }, {
+  project,
+}) => {
+  test.skip(project.name === 'phone', 'Phones have no keyboard')
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  const search = async (text: string, ...keys: string[]) => {
+    await page.keyboard.press('/')
+    await expect(page.getByRole('combobox', { name: 'Search weapons or perks' })).toBeFocused()
+    await page.keyboard.type(text)
+    for (const key of keys) await page.keyboard.press(key)
+  }
+  // Fatebringer is offered as long as nothing is typed.
+  await search('gjallarhorn', 'Enter')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Gjallarhorn')
+  await page.getByRole('group', { name: 'Barrel' }).getByRole('button').first().click()
+  await search('dream breaker', 'ArrowDown', 'Enter')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dream Breaker')
+
+  // The open weapon can be picked for another search too.
+  await search('dream breaker', 'Enter')
+  await expect(page).toHaveURL(/q=dream/)
+  const address = new URL(page.url()).pathname
+  await search('kinetic tremors', 'Escape')
+  await expect(page).toHaveURL(new RegExp(address))
+})
+
+test('a duplicated roll is not a mistake', async ({ page }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await showRolls(page)
+  await page.getByRole('button', { name: 'Actions for roll 1' }).click()
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await expect(rolls(page).nth(1)).toContainText('Same perks as roll 1.')
+  await expect(page.getByRole('button', { name: 'Move it above' })).toHaveCount(0)
+  await pick(page, 'Trait 2', 'Firefly')
+  await showRolls(page)
+  await expect(rolls(page).nth(1)).toContainText('Roll 1 comes first')
+  await page.getByRole('button', { name: 'Move it above' }).click()
+  await expect(rolls(page).filter({ hasText: 'comes first' })).toHaveCount(0)
+})
+
+test('the result of a test drop leads to its roll', async ({ page }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await showRolls(page)
+  await page.getByRole('button', { name: 'Add roll' }).click()
+  await showRolls(page)
+  await showTab(page, 'Stats and test')
+  await page.getByRole('button', { name: 'Test a drop' }).click()
+  const [link, miss] = ['Open roll 1', 'Drop one that fits'].map((name) =>
+    page.getByRole('button', { name }),
+  ) as [Locator, Locator]
+  await expect(link.or(miss)).toBeVisible()
+  if (await miss.isVisible()) await miss.click()
+  await link.click()
+  await expect(rolls(page).getByRole('button', { name: 'PvE', exact: true })).toBeVisible()
+  await expect
+    .poll(() => rolls(page).evaluate((card) => card.contains(document.activeElement)))
+    .toBe(true)
 })
 
 test('a test drop shows what DIM makes of it', async ({ page }, { project }) => {

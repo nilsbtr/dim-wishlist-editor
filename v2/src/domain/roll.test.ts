@@ -7,6 +7,7 @@ import {
   countLines,
   describeRoll,
   findHidden,
+  isSameRoll,
   isChosen,
   movePerk,
   placeGroups,
@@ -82,6 +83,13 @@ describe('findHidden', () => {
   it('hides everything below a roll that takes any copy', () => {
     expect(findHidden([{ perks: {} }, { perks: { 1: [1] } }])).toEqual([-1, 0])
   })
+})
+
+it('knows a copy of a roll in any order of preference', () => {
+  const roll = { perks: { 1: [1, 2], 2: [3] } }
+  expect(isSameRoll(roll, { perks: { 2: [3], 1: [2, 1] } })).toBe(true)
+  expect(isSameRoll(roll, { perks: { 1: [1], 2: [3] } })).toBe(false)
+  expect(isSameRoll({ perks: { 1: [1], 2: [3] } }, roll)).toBe(false)
 })
 
 it('describes a roll in words', () => {

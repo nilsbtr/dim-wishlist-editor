@@ -1,7 +1,7 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Dialog } from '@base-ui/react/dialog'
 import { Search } from 'lucide-react'
-import { useDeferredValue, useState } from 'react'
+import { useState } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import { kindOf, plural, shortReleaseName } from '../../domain/labels.ts'
@@ -53,9 +53,9 @@ type ResultsProps = Omit<QuickOpenProps, 'open' | 'onOpenChange'>
 
 function Results({ armory, search, sheets, initialQuery, recent, onPick }: ResultsProps) {
   const [query, setQuery] = useState(initialQuery)
-  const wanted = useDeferredValue(query)
-  const hits: WeaponHit[] = wanted.trim()
-    ? search.find(wanted).slice(0, LIMIT)
+  // Never deferred: Enter right after the last letter must open what was typed.
+  const hits: WeaponHit[] = query.trim()
+    ? search.find(query).slice(0, LIMIT)
     : recent.flatMap((hash) => armory.weapon(hash) ?? []).map((weapon) => ({ weapon, perks: [] }))
 
   return (

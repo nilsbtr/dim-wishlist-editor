@@ -132,8 +132,10 @@ function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
               {!isBackup && <br />}
               {!isBackup && plural(dim.lines, 'line')}
             </p>
-            <CopyButton text={text} disabled={isEmpty} />
+            <CopyButton key={`copy-${format}`} text={text} disabled={isEmpty} />
             <DoneButton
+              // Another file has not been downloaded yet.
+              key={format}
               icon={Download}
               label="Download"
               done="Downloaded"

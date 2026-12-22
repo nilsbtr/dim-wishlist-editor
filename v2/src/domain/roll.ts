@@ -111,6 +111,10 @@ export function findHidden(rolls: Pick<RollContent, 'perks'>[]): number[] {
   )
 }
 
+/** Whether two rolls ask for exactly the same, in whatever order of preference. */
+export const isSameRoll = (one: Pick<RollContent, 'perks'>, other: Pick<RollContent, 'perks'>) =>
+  findHidden([one, other])[1] === 0 && findHidden([other, one])[1] === 0
+
 /** Why DIM never shows a roll: an earlier one covers it, or the weapon lacks some of its perks. */
 export interface RollProblem {
   coveredBy: number | undefined

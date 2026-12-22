@@ -11,6 +11,7 @@ import {
   type ColumnPicks,
   countLines,
   describeRoll,
+  isSameRoll,
   type Perks,
   picksOf,
   titleOfPicks,
@@ -59,10 +60,14 @@ export const RollHead = ({ editor, className }: RollHeadProps) => (
 )
 
 /** The card of the open roll, or the one that waits for a new roll. */
-const openCard = () => document.querySelector<HTMLElement>('[data-open-roll]')
+const openCard = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-open-roll]')].find((card) =>
+    // The drawer of small screens and the panel of large ones have one each.
+    card.checkVisibility(),
+  ) ?? null
 
 /** The button that was used is often gone afterwards. The keyboard then goes on at the open roll. */
-function keepFocus() {
+export function keepFocus() {
   const { activeElement } = document
   if (!activeElement || activeElement === document.body || activeElement.matches(':disabled'))
     openCard()?.focus({ preventScroll: true })
@@ -269,6 +274,7 @@ function Problems({ editor, roll, index }: ProblemsProps) {
   const { active, update, move, select, rolls } = editor
   const isActive = roll === active
   const hiddenBy = editor.problems[index]?.coveredBy
+  const isCopy = hiddenBy !== undefined && isSameRoll(roll, rolls[hiddenBy]!)
   const { names, perks } = withoutMissing(editor, roll)
   const place = isActive ? undefined : 'mx-3 mb-3'
   return (
@@ -294,18 +300,21 @@ function Problems({ editor, roll, index }: ProblemsProps) {
       )}
       {hiddenBy !== undefined && (
         <Notice
-          look="warning"
+          look={isCopy ? 'info' : 'warning'}
           {...(place && { className: place })}
           actions={
             isActive && (
               <>
-                <button
-                  type="button"
-                  className={noticeActionClass}
-                  onClick={() => move(index, hiddenBy)}
-                >
-                  Move it above
-                </button>
+                {/* Then the other one would be the copy. */}
+                {!isCopy && (
+                  <button
+                    type="button"
+                    className={noticeActionClass}
+                    onClick={() => move(index, hiddenBy)}
+                  >
+                    Move it above
+                  </button>
+                )}
                 <button
                   type="button"
                   className={noticeActionClass}
@@ -317,7 +326,9 @@ function Problems({ editor, roll, index }: ProblemsProps) {
             )
           }
         >
-          {`DIM never shows this roll. Roll ${hiddenBy + 1} comes first and covers the same drops.`}
+          {isCopy
+            ? `Same perks as roll ${hiddenBy + 1}. DIM only shows this one once you change a perk.`
+            : `DIM never shows this roll. Roll ${hiddenBy + 1} comes first and covers the same drops.`}
         </Notice>
       )}
     </>

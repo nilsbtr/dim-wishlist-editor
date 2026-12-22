@@ -1,4 +1,5 @@
 import { useShortcut } from '../../ui/use-shortcut.ts'
+import { closePerkDetails } from './perk-details.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
 /** Number keys switch rolls, N starts a new one, D duplicates, Backspace deletes and T tests. */
@@ -20,6 +21,10 @@ export function useRollKeys(editor: RollEditor) {
   useShortcut('N', startNew)
   useShortcut('D', () => active && duplicate(active))
   useShortcut('Backspace', () => active && remove(active))
-  useShortcut('T', () => rolls.length > 0 && test.start())
+  useShortcut('T', () => {
+    if (rolls.length === 0) return
+    closePerkDetails()
+    test.start()
+  })
   useShortcut('Escape', test.close, { ignoreInputs: true, enabled: test.run !== undefined })
 }

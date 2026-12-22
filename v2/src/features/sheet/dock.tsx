@@ -1,6 +1,7 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { ChevronUp, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { picksOf, titleOfPicks } from '../../domain/roll.ts'
 import { Count, VerdictThumb } from '../../ui/badge.tsx'
@@ -9,7 +10,7 @@ import { buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { Segmented } from '../../ui/segmented.tsx'
 import { Bench } from './bench.tsx'
-import { RollHead, RollList } from './roll-panel.tsx'
+import { keepFocus, RollHead, RollList } from './roll-panel.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
 /** The open roll at the bottom of a small screen. It pulls up to show all of them. */
@@ -98,7 +99,19 @@ export function Dock({ editor }: { editor: RollEditor }) {
           </>
         ) : (
           <div className="pt-2">
-            <Bench editor={editor} />
+            <Bench
+              editor={{
+                ...editor,
+                // The roll is on the other tab.
+                select: (id) => {
+                  flushSync(() => {
+                    editor.select(id)
+                    setTab('rolls')
+                  })
+                  keepFocus()
+                },
+              }}
+            />
           </div>
         )}
       </BottomSheet>

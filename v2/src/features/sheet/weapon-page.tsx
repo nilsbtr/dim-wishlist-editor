@@ -38,7 +38,8 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
   const recent = list.recent ?? []
 
   const open = (next: number, q?: string) => {
-    if (next === hash) return
+    // Opening the same weapon with another search still points out other perks.
+    if (next === hash && q === undefined) return
     void navigate({
       to: '.',
       params: (params) => ({ ...params, weapon: next }),

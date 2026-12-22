@@ -108,7 +108,7 @@ test('a link can be removed, and replaced after it was deleted on GitHub', async
   await page.request.delete(`${FAKE_GITHUB}/test-gist/${idOf(second)}`)
   await dialog(page).getByRole('checkbox', { name: 'Include duplicate weapons' }).uncheck()
   await button(page, 'Publish changes').click()
-  await expect(dialog(page).getByRole('alert')).toContainText('was not found')
+  await expect(dialog(page).getByRole('alert')).toContainText('was deleted on GitHub')
   await button(page, 'Create a new link').click()
   await expect(link(page)).not.toHaveValue(second)
   expect(await publishedAt(page, await link(page).inputValue())).toBeDefined()
@@ -123,7 +123,15 @@ test('signing out and losing access both lead back to signing in', async ({ page
   await expect(dialog(page).getByRole('alert')).toContainText('GitHub signed you out')
   await expect(link(page)).toHaveValue(url)
 
+  // The stand-in for GitHub gives every sign-in a new account, which must not touch the old link.
   await signIn(page)
+  await expect(dialog(page).getByRole('alert')).toContainText('belongs to another GitHub account')
+  await expect(button(page, 'Remove link')).toHaveCount(0)
+  await button(page, 'Create a new link').click()
+  await expect(link(page)).not.toHaveValue(url)
+  await expect(dialog(page).getByRole('alert')).toHaveCount(0)
+  expect(await publishedAt(page, url)).toBeDefined()
+
   await button(page, 'Sign out').click()
   await expect(dialog(page).getByRole('link', { name: 'Sign in with GitHub' })).toBeVisible()
   await page.reload()

@@ -66,7 +66,7 @@ export async function publish({ name, gist, dim, backup }: PublishRequest) {
   const { id, html_url: page, owner } = gistSchema.parse(await response.json())
   // GitHub's own link leads to one version forever. Without the version it follows every update.
   const url = `https://gist.githubusercontent.com/${owner.login}/${id}/raw/${DIM_FILE}`
-  return { gist: id, url, page } satisfies Publication
+  return { gist: id, owner: owner.login, url, page } satisfies Publication
 }
 
 export async function unpublish(gist: string): Promise<Problem | undefined> {

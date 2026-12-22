@@ -15,11 +15,12 @@ import { fieldClass } from '../../ui/popup.ts'
 import { DimSteps } from '../lists/dim-steps.tsx'
 import { accountQuery, isOutdated, publish, PublishError, SIGN_IN_FAILED } from './publish.ts'
 
-const PROBLEMS: Record<Problem | 'sign-in', string> = {
+const PROBLEMS: Record<Problem | 'sign-in' | 'other-account', string> = {
   'sign-in': SIGN_IN_FAILED,
   'signed-out': 'GitHub signed you out. Sign in again to go on.',
-  missing:
-    'The link was not found in this GitHub account. It belongs to another account or was deleted. If you create a new link, replace the old one in DIM.',
+  missing: 'The link was deleted on GitHub. Create a new one and replace the old one in DIM.',
+  'other-account':
+    'This link belongs to another GitHub account. Sign in with that one to change it, or create a new link and replace the old one in DIM.',
   'too-large': 'GitHub only serves files up to 10 MB, and this list is larger. Load it as a file.',
   failed: 'GitHub could not be reached or refused the request. Please try again.',
 }
@@ -56,8 +57,10 @@ export function LinkPanel({ session, dim, backup, signInFailed }: LinkPanelProps
   const { published } = list
   const outdated = isOutdated(list)
   const login = account?.login
-  const problem = problemOf(task.error, signInFailed && !login)
-  const isMissing = problem === 'missing'
+  const isForeign = Boolean(published && login && published.owner !== login)
+  const problem = isForeign ? 'other-account' : problemOf(task.error, signInFailed && !login)
+  /** The link on screen can no longer be changed from here. */
+  const isLost = isForeign || problem === 'missing'
 
   const publishTo = (gist: string | undefined) =>
     task.mutate(async () => {
@@ -135,16 +138,16 @@ export function LinkPanel({ session, dim, backup, signInFailed }: LinkPanelProps
           {!login && (
             <SignIn list={list.id} look={published && !outdated ? 'outline' : 'primary'} />
           )}
-          {login && published && !isMissing && (
+          {login && published && !isLost && (
             <Button onClick={() => setRemoving(true)}>Remove link</Button>
           )}
           {login && (
             <Button
               look="primary"
-              disabled={task.isPending || list.rolls === 0 || (published && !outdated)}
-              onClick={() => publishTo(isMissing ? undefined : published?.gist)}
+              disabled={task.isPending || list.rolls === 0 || (published && !outdated && !isLost)}
+              onClick={() => publishTo(isLost ? undefined : published?.gist)}
             >
-              {task.isPending ? 'Publishing' : labelFor(published && !isMissing, isMissing)}
+              {task.isPending ? 'Publishing' : labelFor(published !== undefined, isLost)}
             </Button>
           )}
         </DialogActions>
@@ -153,9 +156,9 @@ export function LinkPanel({ session, dim, backup, signInFailed }: LinkPanelProps
   )
 }
 
-function labelFor(isPublished: boolean | undefined, isMissing: boolean) {
-  if (isPublished) return 'Publish changes'
-  return isMissing ? 'Create a new link' : 'Create link'
+function labelFor(isPublished: boolean, isLost: boolean) {
+  if (isLost) return 'Create a new link'
+  return isPublished ? 'Publish changes' : 'Create link'
 }
 
 function problemOf(error: Error | null, signInFailed: boolean) {

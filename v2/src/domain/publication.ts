@@ -8,7 +8,7 @@ export const MAX_BYTES = 10_000_000
 export type Problem =
   /** The user has to sign in, for the first time or again. */
   | 'signed-out'
-  /** The Gist was deleted or belongs to another account. */
+  /** The Gist was deleted on GitHub. */
   | 'missing'
   | 'too-large'
   | 'failed'
@@ -16,6 +16,8 @@ export type Problem =
 /** Where a wishlist is published. */
 export interface Publication {
   gist: string
+  /** The GitHub account it belongs to. */
+  owner: string
   /** The link for DIM. It always leads to the newest version. */
   url: string
   /** The Gist's page on GitHub. */

@@ -8,15 +8,16 @@ export function Stats({ stats }: { stats: StatPreview[] }) {
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-note">
       {[...bars, ...numbers].map((stat) => (
-        <div key={stat.hash}>
-          <div className="flex justify-between gap-2">
-            <dt className="truncate text-quiet" title={stat.name}>
-              {SHORT[stat.name] ?? stat.name}
-            </dt>
-            <Value {...stat} />
-          </div>
+        <div key={stat.hash} className="grid grid-cols-[1fr_auto] content-start gap-x-2">
+          <dt className="truncate text-quiet" title={stat.name}>
+            {SHORT[stat.name] ?? stat.name}
+          </dt>
+          <Value {...stat} />
           {!stat.numeric && (
-            <dd aria-hidden className="relative mt-0.5 h-1 overflow-hidden rounded-full bg-ink/10">
+            <dd
+              aria-hidden
+              className="relative col-span-2 mt-0.5 h-1 overflow-hidden rounded-full bg-ink/10"
+            >
               <Bar {...stat} />
             </dd>
           )}

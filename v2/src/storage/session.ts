@@ -1,4 +1,4 @@
-import { DEFAULT_OPTIONS } from '../domain/backup.ts'
+import { DEFAULT_OPTIONS } from '../domain/dim/serialize.ts'
 import type { RollContent } from '../domain/roll.ts'
 import { db, type Published, type Roll, type Wishlist } from './db.ts'
 

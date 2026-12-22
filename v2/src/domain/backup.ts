@@ -2,14 +2,8 @@ import * as z from 'zod'
 
 import type { Armory } from './armory.ts'
 import { type ParsedList, parseWishlist } from './dim/parse.ts'
-import type { ExportList, ExportOptions } from './dim/serialize.ts'
+import { DEFAULT_OPTIONS, type ExportList, type ExportOptions } from './dim/serialize.ts'
 import { chosenColumns, hasUnmatched, placeGroups, type RollContent } from './roll.ts'
-
-export const DEFAULT_OPTIONS: ExportOptions = {
-  usageInNotes: true,
-  partial: 0,
-  duplicates: true,
-}
 
 const hash = z.int().positive()
 const text = z.string().default('')

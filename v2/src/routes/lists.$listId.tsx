@@ -3,7 +3,6 @@ import { FileQuestion } from 'lucide-react'
 
 import { armoryQuery } from '#/features/armory/armory-query.ts'
 import { browserSearch } from '#/features/browser/search-params.ts'
-import { openSession } from '#/storage/session.ts'
 import { buttonClass } from '#/ui/button.tsx'
 import { EmptyState } from '#/ui/surfaces.tsx'
 
@@ -13,7 +12,8 @@ export const Route = createFileRoute('/lists/$listId')({
   validateSearch: browserSearch,
   loader: async ({ params, context }) => {
     const [session, data] = await Promise.all([
-      openSession(params.listId),
+      // Loaded on demand, because the home page needs no database.
+      import('#/storage/session.ts').then(({ openSession }) => openSession(params.listId)),
       context.queryClient.ensureQueryData(armoryQuery),
     ])
     if (!session) throw notFound()

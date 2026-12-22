@@ -12,6 +12,24 @@ const generated = [
   'src/domain/dim/vendor/{types,wishlist-file,wishlists}.ts',
 ]
 
+const securityHeaders = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    // The theme and the first data of a page are inline scripts.
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https://www.bungie.net",
+    // Wishlists can be imported from any link.
+    "connect-src 'self' https:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+}
+
 export default defineConfig(({ mode }) => ({
   server: { port: 3100 },
   preview: { port: 3100 },
@@ -27,7 +45,7 @@ export default defineConfig(({ mode }) => ({
             pages: [{ path: '/' }],
           }),
           react({ compiler: true }),
-          nitro(),
+          nitro({ routeRules: { '/**': { headers: securityHeaders } } }),
         ],
   test: {
     include: ['src/**/*.test.ts', 'pipeline/**/*.test.ts'],

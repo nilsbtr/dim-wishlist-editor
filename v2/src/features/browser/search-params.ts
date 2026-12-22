@@ -1,17 +1,20 @@
-import * as z from 'zod'
+// The small version, because every page loads this file.
+import * as z from 'zod/mini'
 
 import { type FilterKey, type WeaponFilters } from '../../domain/search.ts'
 import { SORT_KEYS } from './order.ts'
 
-const texts = z.array(z.string()).optional().catch(undefined)
-const flag = z.literal(true).optional().catch(undefined)
+/** Values that make no sense are ignored, because anyone can change an address. */
+const optional = <T extends z.core.SomeType>(schema: T) => z.catch(z.optional(schema), undefined)
+const texts = optional(z.array(z.string()))
+const flag = optional(z.literal(true))
 
 /** Everything the weapon browser keeps in the address, so a reload or a link shows the same view. */
 export const browserSearch = z.object({
-  q: z.string().optional().catch(undefined),
+  q: optional(z.string()),
   /** Only weapons that have rolls. */
   mine: flag,
-  sort: z.enum(SORT_KEYS).optional().catch(undefined),
+  sort: optional(z.enum(SORT_KEYS)),
   reversed: flag,
   type: texts,
   element: texts,
@@ -22,7 +25,7 @@ export const browserSearch = z.object({
   tags: texts,
   event: texts,
   frame: texts,
-  release: z.array(z.int()).optional().catch(undefined),
+  release: optional(z.array(z.int())),
 })
 
 export type BrowserSearch = z.infer<typeof browserSearch>

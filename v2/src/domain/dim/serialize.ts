@@ -13,6 +13,12 @@ export interface ExportOptions {
   duplicates: boolean
 }
 
+export const DEFAULT_OPTIONS: ExportOptions = {
+  usageInNotes: true,
+  partial: 0,
+  duplicates: true,
+}
+
 export interface ExportList {
   name: string
   description: string

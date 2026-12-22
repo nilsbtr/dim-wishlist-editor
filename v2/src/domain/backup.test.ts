@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { DEFAULT_OPTIONS, readWishlistFile, writeBackup } from './backup.ts'
+import { readWishlistFile, writeBackup } from './backup.ts'
+import { DEFAULT_OPTIONS } from './dim/serialize.ts'
 import type { RollContent } from './roll.ts'
 import { armory, perk } from './test-armory.ts'
 

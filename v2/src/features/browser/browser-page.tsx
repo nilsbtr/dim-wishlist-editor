@@ -217,9 +217,7 @@ const Scope = ({ all, own, mine, onChange }: ScopeProps) => (
         className="flex h-8 flex-1 items-center justify-center gap-2 rounded-[0.3rem] px-2 text-small font-medium whitespace-nowrap text-quiet transition-colors hover:text-ink aria-pressed:bg-accent/16 aria-pressed:text-accent-ink"
       >
         {value ? 'In this list' : 'All'}
-        <span className="text-note tabular-nums opacity-80">
-          {(value ? own : all).toLocaleString('en')}
-        </span>
+        <span className="text-note tabular-nums">{(value ? own : all).toLocaleString('en')}</span>
       </button>
     ))}
   </div>

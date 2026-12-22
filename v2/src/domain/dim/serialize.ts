@@ -1,5 +1,5 @@
 import type { Armory } from '../armory.ts'
-import { chosenColumns, isPart, type Perks, type RollContent } from '../roll.ts'
+import { adaptPerks, chosenColumns, isPart, type Perks, type RollContent } from '../roll.ts'
 
 export interface ExportOptions {
   /** Puts "PvE: " in front of the notes. */
@@ -9,6 +9,8 @@ export interface ExportOptions {
    * and magazine.
    */
   partial: 0 | 1 | 2
+  /** Adds the rolls of a weapon to its duplicates too. DIM would ignore those drops otherwise. */
+  duplicates: boolean
 }
 
 export interface ExportList {
@@ -59,6 +61,23 @@ function* partialRolls(armory: Armory, roll: RollContent, level: number) {
 }
 
 /**
+ * Adds the rolls of each weapon to its duplicates, after the rolls they have themselves. A roll that
+ * needs a perk the duplicate does not have is left out, because without it far too much would match.
+ */
+function shareWithDuplicates(armory: Armory, own: Map<number, RollContent[]>) {
+  const all = new Map(own)
+  for (const [weapon, rolls] of own)
+    for (const { hash } of armory.duplicatesOf(weapon)) {
+      const shared = rolls.flatMap((roll) => {
+        const { perks, lost } = adaptPerks(armory, roll.perks, hash)
+        return lost.length > 0 ? [] : [{ ...roll, weapon: hash, perks }]
+      })
+      if (shared.length > 0) all.set(hash, [...(all.get(hash) ?? []), ...shared])
+    }
+  return all
+}
+
+/**
  * Writes a wish list for DIM.
  *
  * DIM shows the first line that matches. Each weapon therefore lists all full rolls in the user's
@@ -89,11 +108,13 @@ export function serializeWishlist(armory: Armory, list: ExportList) {
     for (const line of block) out.push(line)
   }
 
-  for (const rolls of Map.groupBy(list.rolls, (roll) => roll.weapon).values()) {
+  const own = Map.groupBy(list.rolls, (roll) => roll.weapon)
+  const all = list.options.duplicates ? shareWithDuplicates(armory, own) : own
+  for (const rolls of all.values()) {
     for (const roll of rolls) write(roll, roll.perks, describe(roll, list.options))
     for (const roll of rolls)
       for (const { perks, prefix } of partialRolls(armory, roll, list.options.partial))
         write(roll, perks, describe(roll, list.options, prefix))
   }
-  return { text: `${out.join('\n')}\n`, lines }
+  return { text: `${out.join('\n')}\n`, lines, duplicates: all.size - own.size }
 }

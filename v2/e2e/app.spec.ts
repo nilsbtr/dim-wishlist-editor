@@ -52,18 +52,20 @@ const choices = (page: Page) => rolls(page).getByRole('button', { name: /choice 
 const recent = (page: Page) =>
   page.getByRole('navigation', { name: 'Recently edited weapons' }).getByRole('link')
 
-/** The recently edited weapons as the browser has stored them. */
-const savedOrder = (page: Page) =>
+/** What the browser has stored. A test that reloads has to wait for it. */
+const stored = (page: Page) =>
   page.evaluate(
     () =>
       new Promise((resolve, reject) => {
         const opening = indexedDB.open('dim-wishlist-editor')
         opening.addEventListener('error', () => reject(opening.error))
         opening.addEventListener('success', () => {
-          const lists = opening.result.transaction('lists').objectStore('lists').getAll()
-          lists.addEventListener('success', () => {
+          const all = opening.result.transaction(['lists', 'sheets'])
+          const lists = all.objectStore('lists').getAll()
+          const sheets = all.objectStore('sheets').getAll()
+          all.addEventListener('complete', () => {
             opening.result.close()
-            resolve(lists.result[0].recent)
+            resolve({ list: lists.result[0], sheets: sheets.result })
           })
         })
       }),
@@ -108,6 +110,9 @@ test('picking perks builds rolls that are still there after a reload', async ({ 
   await page.getByRole('button', { name: 'Trash', exact: true }).click()
   await expect(rolls(page)).toHaveCount(2)
 
+  await expect
+    .poll(() => stored(page))
+    .toMatchObject({ sheets: [{ rolls: [{ verdict: 'good' }, { verdict: 'trash' }] }] })
   await page.reload()
   await showRolls(page)
   await expect(rolls(page)).toHaveCount(2)
@@ -220,6 +225,23 @@ test('the export contains good and trash rolls', async ({ page }) => {
   expect(text).toMatch(/\ndimwishlist:item=-\d+&perks=1774574192\n$/)
 })
 
+test('the export includes duplicates of a weapon, unless turned off', async ({ page }) => {
+  await openWeapon(page, 'Sarpedon-D', 'Sarpedon-D')
+  await perk(page, 'Trait 1', '').first().click()
+  await page.getByRole('button', { name: /other versions?$/ }).click()
+  await expect(page.getByText('Your rolls count for all of them.')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  const weaponsIn = (text: string) => new Set(text.match(/item=\d+/g)).size
+  expect(weaponsIn(await exportList(page))).toBe(2)
+  await page.getByRole('button', { name: 'Export' }).click()
+  await expect(page.getByText('1 roll on 1 weapon and 1 duplicate, 2 lines')).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Include duplicate weapons' }).uncheck()
+  await expect(page.getByText('1 roll on 1 weapon, 1 line')).toBeVisible()
+  await page.keyboard.press('Escape')
+  expect(weaponsIn(await exportList(page))).toBe(1)
+})
+
 test('edited weapons collect themselves in the bar', async ({ page }) => {
   await openWeapon(page, 'Gjallarhorn', 'Gjallarhorn')
   const open = async (name: string) => {
@@ -245,7 +267,9 @@ test('edited weapons collect themselves in the bar', async ({ page }) => {
   await pick(page, 'Trait 1', 'Keep Away')
   await expect(recent(page)).toHaveText([/^Fatebringer/, /^Funnelweb/])
   const opened = Number(/weapons\/(\d+)/.exec(page.url())![1])
-  await expect.poll(() => savedOrder(page)).toEqual([opened, expect.any(Number)])
+  await expect
+    .poll(() => stored(page))
+    .toMatchObject({ list: { recent: [opened, expect.any(Number)] } })
   await page.reload()
   await expect(recent(page)).toHaveText([/^Fatebringer/, /^Funnelweb/])
 })

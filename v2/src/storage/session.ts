@@ -175,7 +175,13 @@ async function load(id: string) {
     db.lists.get(id),
     db.sheets.where('list').equals(id).toArray(),
   ])
-  return list && { list, sheets: new Map(records.map(({ weapon, rolls }) => [weapon, rolls])) }
+  return (
+    list && {
+      // Wishlists from before an option existed get its default.
+      list: { ...list, options: { ...DEFAULT_OPTIONS, ...list.options } },
+      sheets: new Map(records.map(({ weapon, rolls }) => [weapon, rolls])),
+    }
+  )
 }
 
 const sessions = new Map<string, Promise<ListSession | undefined>>()

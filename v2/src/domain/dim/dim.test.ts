@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { chosenColumns, type RollContent } from '../roll.ts'
-import { armory } from '../test-armory.ts'
+import { armory, perk as findPerk } from '../test-armory.ts'
 import { parseWishlist } from './parse.ts'
 import { type ExportOptions, serializeWishlist } from './serialize.ts'
 import { createDrop, type DimItem } from './vendor/stand-ins.ts'
@@ -19,7 +19,7 @@ function dimVerdict(text: string, drop: DimItem) {
   return match && { verdict: match.isUndesirable ? 'trash' : 'good', notes: match.notes }
 }
 
-const plain: ExportOptions = { usageInNotes: false, partial: 0 }
+const plain: ExportOptions = { usageInNotes: false, partial: 0, duplicates: false }
 const exported = (rolls: RollContent[], options = plain) =>
   serializeWishlist(armory, { name: 'Test', description: '', options, rolls })
 
@@ -122,6 +122,73 @@ describe('export', () => {
   })
 })
 
+describe('duplicate weapons', () => {
+  const shared: ExportOptions = { ...plain, duplicates: true }
+  /** The same Nightshade twice, one of them with an origin trait. */
+  const [withOrigin, without] = [true, false].map(
+    (has) =>
+      armory.catalog.weapons.find(
+        ({ name, hash: weapon }) =>
+          name === 'Nightshade' &&
+          armory.distinction(weapon) === `with${has ? '' : 'out'} Accelerated Assault`,
+      )!.hash,
+  ) as [number, number]
+  const trait = (weapon: number, option: number) => {
+    const column = armory.columns(weapon).find(({ label }) => label === 'Trait 1')!
+    return { socket: column.socket, hash: column.options[option]!.hashes[0]! }
+  }
+  const wish = (weapon: number, option: number, more: Partial<RollContent> = {}): RollContent => ({
+    weapon,
+    verdict: 'good',
+    usage: '',
+    notes: '',
+    perks: { [trait(weapon, option).socket]: [trait(weapon, option).hash] },
+    ...more,
+  })
+  const found = (text: string, weapon: number, option: number) =>
+    dimVerdict(text, createDrop(weapon, [[trait(weapon, option).hash]]))
+
+  it('get the rolls too, unless that is turned off', () => {
+    const rolls = [wish(without, 0, { notes: 'Mine' }), wish(without, 1, { verdict: 'trash' })]
+    const { text, duplicates } = exported(rolls, shared)
+    expect(duplicates).toBe(1)
+    for (const weapon of [without, withOrigin]) {
+      expect(found(text, weapon, 0)).toEqual({ verdict: 'good', notes: 'Mine' })
+      expect(found(text, weapon, 1)?.verdict).toBe('trash')
+    }
+    const off = exported(rolls)
+    expect(off.duplicates).toBe(0)
+    expect(found(off.text, without, 0)?.verdict).toBe('good')
+    expect(found(off.text, withOrigin, 0)).toBeUndefined()
+  })
+
+  it('keep their own rolls in front', () => {
+    const rolls = [wish(without, 0), wish(withOrigin, 0, { verdict: 'trash' })]
+    const { text } = exported(rolls, { ...shared, partial: 2 })
+    expect(found(text, without, 0)?.verdict).toBe('good')
+    expect(found(text, withOrigin, 0)?.verdict).toBe('trash')
+  })
+
+  it('do not get a roll that needs a perk they lack', () => {
+    const { socket: origin, option } = findPerk(withOrigin, 'Origin Trait', 'Accelerated Assault')
+    const needsOrigin = wish(withOrigin, 0)
+    needsOrigin.perks[origin] = option.hashes
+    const { text, duplicates } = exported([needsOrigin], shared)
+    expect(duplicates).toBe(0)
+    expect(found(text, without, 0)).toBeUndefined()
+  })
+
+  it('are all colors of a holofoil, but no other version', () => {
+    const heron = armory.catalog.weapons.find(
+      ({ name, tags }) => name === 'The Heron' && tags?.includes('holofoil'),
+    )!
+    expect(armory.duplicatesOf(heron.hash)).toHaveLength(3)
+    expect(exported([wish(heron.hash, 0)], shared).duplicates).toBe(3)
+    expect(armory.versionsOf(FATEBRINGER).length).toBeGreaterThan(0)
+    expect(exported([roll({ 2: [0] })], shared).duplicates).toBe(0)
+  })
+})
+
 /** Small seeded generator, so a failure can be repeated. */
 function createRandom(seed: number) {
   let state = seed
@@ -202,7 +269,7 @@ describe.each(['voltron', 'jat'])('community list %s', (name) => {
       const start = performance.now()
       const list = parseWishlist(armory, original)
       const parsed = performance.now()
-      const { text } = exported(list.rolls, { usageInNotes: true, partial: 0 })
+      const { text } = exported(list.rolls, { ...plain, usageInNotes: true })
       console.log(
         `${name}: ${list.lines} lines became ${list.rolls.length} rolls in ${Math.round(parsed - start)} ms, ` +
           `${list.unmatched} with unmatched perks, skipped ${JSON.stringify(list.skipped)}`,

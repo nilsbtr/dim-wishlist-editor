@@ -5,7 +5,11 @@ import { type ParsedList, parseWishlist } from './dim/parse.ts'
 import type { ExportList, ExportOptions } from './dim/serialize.ts'
 import { chosenColumns, hasUnmatched, placeGroups, type RollContent } from './roll.ts'
 
-export const DEFAULT_OPTIONS: ExportOptions = { usageInNotes: true, partial: 0 }
+export const DEFAULT_OPTIONS: ExportOptions = {
+  usageInNotes: true,
+  partial: 0,
+  duplicates: true,
+}
 
 const hash = z.int().positive()
 const text = z.string().default('')
@@ -19,6 +23,7 @@ const backup = z.object({
     .object({
       usageInNotes: z.boolean(),
       partial: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+      duplicates: z.boolean().default(DEFAULT_OPTIONS.duplicates),
     })
     .default(DEFAULT_OPTIONS),
   rolls: z.array(

@@ -29,20 +29,27 @@ export function copyRolls(armory: Armory, source: Roll[], target: number, existi
 
 interface VersionsProps {
   armory: Armory
+  weapon: number
+  /** All others of the same weapon. */
   versions: CatalogWeapon[]
   rolls: Roll[]
   sheets: Sheets
+  /** The export adds the rolls to duplicates by itself. */
+  sharesWithDuplicates: boolean
   onOpen: (weapon: number) => void
   onCopy: (changes: [weapon: number, rolls: Roll[]][]) => void
 }
 
 /** DIM treats every version of a weapon separately, so rolls have to be copied to each of them. */
-export function Versions({ armory, versions, rolls, sheets, onOpen, onCopy }: VersionsProps) {
+export function Versions(props: VersionsProps) {
+  const { armory, weapon, versions, rolls, sheets, sharesWithDuplicates, onOpen, onCopy } = props
   const [results, setResults] = useState<Record<number, string>>({})
+  const covered = sharesWithDuplicates ? armory.duplicatesOf(weapon) : []
+  const targets = versions.filter((version) => !covered.includes(version))
 
-  const copyTo = (targets: CatalogWeapon[]) => {
+  const copyTo = (chosen: CatalogWeapon[]) => {
     const messages: Record<number, string> = {}
-    const changes = targets.flatMap(({ hash }): [number, Roll[]][] => {
+    const changes = chosen.flatMap(({ hash }): [number, Roll[]][] => {
       const result = copyRolls(armory, rolls, hash, sheets.get(hash) ?? [])
       const lacks = result.missing.length > 0 && `Does not have ${result.missing.join(', ')}.`
       const copied =
@@ -66,7 +73,9 @@ export function Versions({ armory, versions, rolls, sheets, onOpen, onCopy }: Ve
         <Popover.Positioner align="end" sideOffset={6} className="z-40">
           <Popover.Popup className={cx(popupClass, 'w-96 max-w-[calc(100vw-1.5rem)] p-3')}>
             <Popover.Description className="px-1 pb-2 text-small text-quiet">
-              DIM matches each version separately. Copy your rolls to the ones you want to keep too.
+              {targets.length > 0
+                ? 'DIM matches each version separately. Copy your rolls to the ones you want to keep too.'
+                : 'The game has this weapon more than once. Your rolls count for all of them.'}
             </Popover.Description>
             <ul className="-mx-1 max-h-80 overflow-y-auto">
               {versions.map((version) => (
@@ -86,10 +95,12 @@ export function Versions({ armory, versions, rolls, sheets, onOpen, onCopy }: Ve
                       {version.name}
                     </button>
                     <p className="text-note text-quiet">
-                      {results[version.hash] ?? describeVersion(armory, version, sheets)}
+                      {covered.includes(version)
+                        ? `Duplicate${distinctionOf(armory, version)}. Your rolls count for it too.`
+                        : (results[version.hash] ?? describeVersion(armory, version, sheets))}
                     </p>
                   </div>
-                  {rolls.length > 0 && !results[version.hash] && (
+                  {rolls.length > 0 && targets.includes(version) && !results[version.hash] && (
                     <Button look="outline" size="small" onClick={() => copyTo([version])}>
                       Copy
                     </Button>
@@ -97,9 +108,9 @@ export function Versions({ armory, versions, rolls, sheets, onOpen, onCopy }: Ve
                 </li>
               ))}
             </ul>
-            {rolls.length > 0 && versions.length > 1 && (
-              <Button look="primary" className="mt-2" onClick={() => copyTo(versions)}>
-                Copy {plural(rolls.length, 'roll')} to all {versions.length}
+            {rolls.length > 0 && targets.length > 1 && (
+              <Button look="primary" className="mt-2" onClick={() => copyTo(targets)}>
+                Copy {plural(rolls.length, 'roll')} to all {targets.length}
               </Button>
             )}
           </Popover.Popup>
@@ -107,6 +118,11 @@ export function Versions({ armory, versions, rolls, sheets, onOpen, onCopy }: Ve
       </Popover.Portal>
     </Popover.Root>
   )
+}
+
+function distinctionOf(armory: Armory, { hash }: CatalogWeapon) {
+  const distinction = armory.distinction(hash)
+  return distinction ? ` ${distinction}` : ''
 }
 
 function describeVersion(armory: Armory, version: CatalogWeapon, sheets: Sheets) {

@@ -1,7 +1,7 @@
 import { Toggle } from '@base-ui/react/toggle'
 import { ToggleGroup } from '@base-ui/react/toggle-group'
 import { Check, Copy, Download } from 'lucide-react'
-import { useState, useSyncExternalStore } from 'react'
+import { useId, useState, useSyncExternalStore } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import { writeBackup } from '../../domain/backup.ts'
@@ -84,15 +84,19 @@ function ExportForm({ armory, session }: { armory: Armory; session: ListSession 
               className="max-w-72"
             />
           </div>
-          <label className="mt-3 flex items-center justify-between gap-4 text-small font-medium">
-            Start notes with the use, such as “PvE”
-            <input
-              type="checkbox"
-              checked={list.options.usageInNotes}
-              onChange={({ target }) => setOptions({ usageInNotes: target.checked })}
-              className="size-4.5 accent-accent"
-            />
-          </label>
+          <Option
+            label="Start notes with the use, such as “PvE”"
+            checked={list.options.usageInNotes}
+            onChange={(usageInNotes) => setOptions({ usageInNotes })}
+          />
+          <Option
+            label="Include duplicate weapons"
+            checked={list.options.duplicates}
+            onChange={(duplicates) => setOptions({ duplicates })}
+          >
+            Some weapons exist more than once in the same release. DIM tells them apart, so your
+            rolls are added to each of them.
+          </Option>
           <div className="mt-5 rounded-lg border bg-well p-4 text-small">
             <p className="font-medium">Load it in DIM</p>
             <ol className="mt-1.5 list-decimal space-y-1 pl-4.5 text-quiet marker:text-quiet">
@@ -112,6 +116,7 @@ function ExportForm({ armory, session }: { armory: Armory; session: ListSession 
 
       <p className="mt-5 text-small text-quiet">
         {plural(rolls.length, 'roll')} on {plural(sheets.size, 'weapon')}
+        {isDim && dim.duplicates > 0 && ` and ${plural(dim.duplicates, 'duplicate')}`}
         {isDim && `, ${plural(dim.lines, 'line')}`}
       </p>
       <DialogActions>
@@ -137,6 +142,38 @@ function ExportForm({ armory, session }: { armory: Armory; session: ListSession 
         </Button>
       </DialogActions>
     </>
+  )
+}
+
+interface OptionProps {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  /** Explains it, if the label is not enough. */
+  children?: string
+}
+
+function Option({ label, checked, onChange, children }: OptionProps) {
+  const id = useId()
+  return (
+    <label className="mt-3 flex items-start justify-between gap-6 text-small">
+      <span>
+        <span className="font-medium">{label}</span>
+        {children && (
+          <span id={id} className="mt-0.5 block text-note text-pretty text-quiet">
+            {children}
+          </span>
+        )}
+      </span>
+      <input
+        type="checkbox"
+        aria-label={label}
+        aria-describedby={children && id}
+        checked={checked}
+        onChange={({ target }) => onChange(target.checked)}
+        className="mt-px size-4.5 shrink-0 accent-accent"
+      />
+    </label>
   )
 }
 

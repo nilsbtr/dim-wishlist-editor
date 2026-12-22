@@ -88,7 +88,9 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
             {versions.length > 0 && (
               <Versions
                 armory={armory}
+                weapon={hash}
                 versions={versions}
+                sharesWithDuplicates={list.options.duplicates}
                 rolls={rolls}
                 sheets={sheets}
                 onOpen={open}

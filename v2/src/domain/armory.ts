@@ -99,20 +99,25 @@ export class Armory {
   }
 
   /**
-   * Some releases contain two items that share name and looks, but not every perk. This names a perk
-   * that tells this one apart, usually its origin trait.
+   * Some releases contain the same weapon more than once: with another origin trait, or as
+   * a holofoil in several colors. Players see one weapon, DIM sees several.
    */
-  distinction(hash: number): string | undefined {
+  duplicatesOf(hash: number): CatalogWeapon[] {
     const { name, release, tags } = this.weapon(hash) ?? {}
-    const twins = this.versionsOf(hash).filter(
+    return this.versionsOf(hash).filter(
       (other) =>
         other.name === name &&
         other.release === release &&
         other.tags?.includes('holofoil') === tags?.includes('holofoil'),
     )
-    if (twins.length === 0) return undefined
+  }
+
+  /** Names a perk that tells a weapon apart from its duplicates, usually its origin trait. */
+  distinction(hash: number): string | undefined {
+    const duplicates = this.duplicatesOf(hash)
+    if (duplicates.length === 0) return undefined
     const mine = this.#perkNames(hash)
-    const others = twins.map((twin) => this.#perkNames(twin.hash))
+    const others = duplicates.map((duplicate) => this.#perkNames(duplicate.hash))
     const only = [...mine].find((perk) => others.every((names) => !names.has(perk)))
     if (only) return `with ${only}`
     const missing = [...others[0]!].find((perk) => !mine.has(perk))

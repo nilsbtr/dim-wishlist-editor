@@ -3,37 +3,32 @@ import { cx } from './classes.ts'
 
 const HOST = 'https://www.bungie.net'
 
-export type Shade = 'off' | 'good' | 'trash'
+export const artOf = (weapon: number) => `${HOST}/common/destiny2_content/screenshots/${weapon}.jpg`
 
-const DISCS: Record<Shade, string> = {
-  off: 'bg-disc',
-  good: 'bg-good-disc',
-  trash: 'bg-trash-disc',
-}
+const SIZES = { small: 'size-8', medium: 'size-10', large: 'size-12' }
 
-const DISC_SIZES = { small: 'size-6', medium: 'size-7', large: 'size-8' }
-
-interface PerkDiscProps {
+interface PerkLampProps {
   plug: Plug | undefined
-  shade?: Shade
+  lit?: boolean
   /** Catalysts are square, perks are round, as in the game. */
-  square?: boolean
+  shape?: 'round' | 'square'
+  /** Exotic intrinsics are small pictures, all other perks are plain white symbols. */
+  picture?: boolean
   unlikely?: boolean
-  size?: keyof typeof DISC_SIZES
+  size?: keyof typeof SIZES
   className?: string
 }
 
-export function PerkDisc(props: PerkDiscProps) {
-  const { plug, shade = 'off', square, unlikely, size = 'medium', className } = props
+export function PerkLamp(props: PerkLampProps) {
+  const { plug, lit, shape = 'round', picture, unlikely, size = 'large', className } = props
   return (
     <span
+      data-lit={lit || undefined}
       className={cx(
-        'inline-grid shrink-0 place-items-center overflow-hidden text-note text-glyph transition-colors duration-150',
-        DISC_SIZES[size],
-        square ? 'rounded-sm' : 'rounded-full',
-        DISCS[shade],
-        unlikely && 'outline-1 outline-offset-1 outline-quiet outline-dashed',
-        unlikely && shade === 'off' && 'opacity-70',
+        'lamp inline-grid shrink-0 place-items-center text-small',
+        SIZES[size],
+        shape === 'square' ? 'rounded-md' : 'rounded-full',
+        unlikely && 'outline-1 outline-offset-4 outline-quiet outline-dashed',
         className,
       )}
     >
@@ -41,11 +36,16 @@ export function PerkDisc(props: PerkDiscProps) {
         <img
           src={HOST + plug.icon}
           alt=""
-          width={28}
-          height={28}
+          width={96}
+          height={96}
           loading="lazy"
           decoding="async"
-          className="size-[94%]"
+          draggable={false}
+          className={cx(
+            'size-[92%]',
+            // The symbols are white. They turn dark wherever their background is bright.
+            !picture && (lit ? 'dark:brightness-0' : 'brightness-0 dark:brightness-100'),
+          )}
         />
       ) : (
         '?'
@@ -63,7 +63,7 @@ interface WeaponIconProps {
 export function WeaponIcon({ icon, watermark, className }: WeaponIconProps) {
   return (
     <span
-      className={cx('relative inline-block shrink-0 overflow-hidden rounded-sm bg-disc', className)}
+      className={cx('relative inline-block shrink-0 overflow-hidden rounded-md bg-disc', className)}
     >
       {[icon, watermark].map(
         (path) =>
@@ -74,6 +74,7 @@ export function WeaponIcon({ icon, watermark, className }: WeaponIconProps) {
               alt=""
               loading="lazy"
               decoding="async"
+              draggable={false}
               className="absolute inset-0 size-full"
             />
           ),

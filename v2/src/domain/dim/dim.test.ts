@@ -99,6 +99,22 @@ describe('export', () => {
     expect(dimVerdict(text, drop(0, 0, 1))).toBeUndefined()
   })
 
+  it('lets DIM mark the preferred perk if a drop offers several', () => {
+    for (const barrels of [
+      [1, 4],
+      [4, 1],
+    ]) {
+      const { text } = exported([roll({ 0: barrels, 2: [0] })])
+      const both = createDrop(FATEBRINGER, [[hash(0, 1), hash(0, 4)], [hash(2, 0)]])
+      const byItem = Map.groupBy(readWithDim(text).wishListRolls, (line) => line.itemHash)
+      const marked = getInventoryWishListRoll(both, byItem)!.wishListPerks
+      expect(marked).toEqual(new Set([hash(0, barrels[0]!), hash(2, 0)]))
+      // An import must keep the preference too.
+      const { rolls } = parseWishlist(armory, text)
+      expect(rolls[0]!.perks[socket(0)]).toEqual(barrels.map((option) => hash(0, option)))
+    }
+  })
+
   it('matches enhanced copies through the base perk', () => {
     const { text } = exported([roll({ 2: [0] })])
     const enhanced = armory.plug(hash(2, 0))!.enhanced!
@@ -177,32 +193,37 @@ it('DIM agrees with the editor on random lists and drops', () => {
 describe.each(['voltron', 'jat'])('community list %s', (name) => {
   const file = new URL(`../../../.cache/lists/${name}.txt`, import.meta.url)
 
-  it.skipIf(!existsSync(file))('means the same after import and export', () => {
-    const original = readFileSync(file, 'utf8')
-    const start = performance.now()
-    const list = parseWishlist(armory, original)
-    const parsed = performance.now()
-    const { text } = exported(list.rolls, { usageInNotes: true, partial: 0 })
-    console.log(
-      `${name}: ${list.lines} lines became ${list.rolls.length} rolls in ${Math.round(parsed - start)} ms, ` +
-        `${list.unmatched} with unmatched perks, skipped ${JSON.stringify(list.skipped)}`,
-    )
+  // The largest list has 295,000 lines, so a busy computer needs more than the usual 5 seconds.
+  it.skipIf(!existsSync(file))(
+    'means the same after import and export',
+    { timeout: 60_000 },
+    () => {
+      const original = readFileSync(file, 'utf8')
+      const start = performance.now()
+      const list = parseWishlist(armory, original)
+      const parsed = performance.now()
+      const { text } = exported(list.rolls, { usageInNotes: true, partial: 0 })
+      console.log(
+        `${name}: ${list.lines} lines became ${list.rolls.length} rolls in ${Math.round(parsed - start)} ms, ` +
+          `${list.unmatched} with unmatched perks, skipped ${JSON.stringify(list.skipped)}`,
+      )
 
-    // First occurrence wins in DIM, so compare verdict and notes of the first line per combination.
-    const combinations = (source: string) => {
-      const result = new Map<string, string>()
-      for (const line of readWithDim(source).wishListRolls) {
-        const { itemHash, recommendedPerks, isUndesirable, notes } = line
-        if (!armory.weapon(itemHash)) continue
-        const perks = [...new Set([...recommendedPerks].map((perk) => armory.baseOf(perk)))]
-        const key = `${itemHash};${perks.toSorted((a, b) => a - b).join()}`
-        if (!result.has(key))
-          result.set(key, `${isUndesirable ? 'trash' : 'good'} ${notes?.trim() ?? ''}`)
+      // First occurrence wins in DIM, so compare verdict and notes of the first line per combination.
+      const combinations = (source: string) => {
+        const result = new Map<string, string>()
+        for (const line of readWithDim(source).wishListRolls) {
+          const { itemHash, recommendedPerks, isUndesirable, notes } = line
+          if (!armory.weapon(itemHash)) continue
+          const perks = [...new Set([...recommendedPerks].map((perk) => armory.baseOf(perk)))]
+          const key = `${itemHash};${perks.toSorted((a, b) => a - b).join()}`
+          if (!result.has(key))
+            result.set(key, `${isUndesirable ? 'trash' : 'good'} ${notes?.trim() ?? ''}`)
+        }
+        return result
       }
-      return result
-    }
-    const [before, after] = [combinations(original), combinations(text)]
-    expect(after.size).toBe(before.size)
-    expect([...before].filter(([key, meaning]) => after.get(key) !== meaning)).toEqual([])
-  })
+      const [before, after] = [combinations(original), combinations(text)]
+      expect(after.size).toBe(before.size)
+      expect([...before].filter(([key, meaning]) => after.get(key) !== meaning)).toEqual([])
+    },
+  )
 })

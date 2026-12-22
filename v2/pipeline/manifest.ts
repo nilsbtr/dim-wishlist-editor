@@ -40,6 +40,7 @@ export interface Item {
   itemTypeDisplayName?: string
   itemCategoryHashes?: number[]
   iconWatermark?: string
+  screenshot?: string
   equippable: boolean
   redacted?: boolean
   blacklisted?: boolean

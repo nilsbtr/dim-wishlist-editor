@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  type Perks,
   adaptPerks,
+  chosenOptions,
   countLines,
   describeRoll,
   findHidden,
   isChosen,
+  movePerk,
   placeGroups,
   togglePerk,
 } from './roll.ts'
@@ -39,6 +42,34 @@ describe('togglePerk', () => {
     const partly = { [column.socket]: [twin.hashes[0]!] }
     expect(isChosen(partly, column.socket, twin)).toBe(true)
     expect(togglePerk(partly, column.socket, twin)).toEqual({})
+  })
+})
+
+describe('order of preference', () => {
+  const column = armory.columns(FATEBRINGER.new).find(({ label }) => label === 'Barrel')!
+  const names = (perks: Record<number, number[]>) =>
+    chosenOptions(column, perks).map(({ name }) => name)
+  const pick = (...wanted: string[]) =>
+    wanted.reduce<Perks>(
+      (perks, name) =>
+        togglePerk(perks, column.socket, perk(FATEBRINGER.new, 'Barrel', name).option),
+      {},
+    )
+
+  it('starts with the order in which perks were picked', () => {
+    expect(names(pick('Smallbore', 'Arrowhead Brake'))).toEqual(['Smallbore', 'Arrowhead Brake'])
+  })
+
+  it('can be changed without losing anything', () => {
+    const perks = pick('Smallbore', 'Arrowhead Brake', 'Full Bore')
+    expect(names(movePerk(perks, column, 2, 0))).toEqual([
+      'Full Bore',
+      'Smallbore',
+      'Arrowhead Brake',
+    ])
+    const unknown: Perks = { [column.socket]: [1, ...perks[column.socket]!] }
+    expect(movePerk(unknown, column, 0, 1)[column.socket]).toContain(1)
+    expect(movePerk({}, column, 0, 1)).toEqual({})
   })
 })
 

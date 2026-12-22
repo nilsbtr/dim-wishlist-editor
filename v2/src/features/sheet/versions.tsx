@@ -60,10 +60,10 @@ export function Versions({ armory, versions, rolls, sheets, onOpen, onCopy }: Ve
     <Popover.Root onOpenChange={() => setResults({})}>
       <Popover.Trigger className={buttonClass({ look: 'outline', size: 'small' })}>
         {plural(versions.length, 'other version')}
-        <ChevronDown size={16} className="text-quiet" />
+        <ChevronDown size={16} />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner align="start" sideOffset={6} className="z-20">
+        <Popover.Positioner align="start" sideOffset={6} className="z-40">
           <Popover.Popup className={cx(popupClass, 'w-96 max-w-[calc(100vw-1.5rem)] p-3')}>
             <Popover.Description className="px-1 pb-2 text-small text-quiet">
               DIM matches each version separately. Copy your rolls to the ones you want to keep too.

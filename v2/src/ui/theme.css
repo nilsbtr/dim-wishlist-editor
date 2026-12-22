@@ -2,9 +2,121 @@
 @import '@fontsource-variable/archivo/wdth.css';
 
 /*
- * Color always means something in the game, so there is no brand color. Buttons and selection use
- * ink. `theme.test.ts` checks the contrast of every pair used for text.
+ * The weapon lights the page. Every color below is mixed from the element of the weapon on screen:
+ * a hue for the surfaces and one bright light for everything that is picked or can be pressed.
+ * Without a weapon the page is steel and brass, like a cartridge. That is also the kinetic look.
+ *
+ * `theme.test.ts` checks the contrast of all of them in both themes.
  */
+:root,
+[data-element] {
+  --hue: 245;
+  --tint: 0.026;
+  --glow-dark: oklch(0.86 0.09 84);
+  --glow-light: oklch(0.49 0.09 72);
+}
+[data-element='Arc'],
+:root:has([data-atmosphere='Arc']) {
+  --hue: 218;
+  --tint: 0.045;
+  --glow-dark: oklch(0.85 0.115 208);
+  --glow-light: oklch(0.47 0.09 222);
+}
+[data-element='Solar'],
+:root:has([data-atmosphere='Solar']) {
+  --hue: 38;
+  --tint: 0.045;
+  --glow-dark: oklch(0.79 0.155 58);
+  --glow-light: oklch(0.49 0.13 45);
+}
+[data-element='Void'],
+:root:has([data-atmosphere='Void']) {
+  --hue: 304;
+  --tint: 0.058;
+  --glow-dark: oklch(0.79 0.135 308);
+  --glow-light: oklch(0.49 0.17 304);
+}
+[data-element='Stasis'],
+:root:has([data-atmosphere='Stasis']) {
+  --hue: 265;
+  --tint: 0.066;
+  --glow-dark: oklch(0.78 0.11 264);
+  --glow-light: oklch(0.48 0.16 264);
+}
+[data-element='Strand'],
+:root:has([data-atmosphere='Strand']) {
+  --hue: 160;
+  --tint: 0.042;
+  --glow-dark: oklch(0.85 0.17 152);
+  --glow-light: oklch(0.47 0.11 155);
+}
+/* A trash roll drains the element from the page. */
+:root:has([data-atmosphere][data-verdict='trash']) {
+  --hue: 15;
+  --tint: 0.016;
+  --glow-dark: oklch(0.74 0.155 22);
+  --glow-light: oklch(0.51 0.18 25);
+}
+
+:root,
+.night,
+[data-element] {
+  --ground: light-dark(
+    oklch(0.945 calc(var(--tint) * 0.42) var(--hue)),
+    oklch(0.205 var(--tint) var(--hue))
+  );
+  --deep: light-dark(
+    oklch(0.895 calc(var(--tint) * 0.6) var(--hue)),
+    oklch(0.155 calc(var(--tint) * 0.85) var(--hue))
+  );
+  --raised: light-dark(
+    oklch(0.99 calc(var(--tint) * 0.12) var(--hue)),
+    oklch(0.275 calc(var(--tint) * 1.15) var(--hue))
+  );
+  --disc: light-dark(
+    oklch(0.87 calc(var(--tint) * 0.9) var(--hue)),
+    oklch(0.325 calc(var(--tint) * 1.2) var(--hue))
+  );
+  --line: light-dark(
+    oklch(0.78 calc(var(--tint) * 0.8) var(--hue)),
+    oklch(0.44 calc(var(--tint) * 1.25) var(--hue))
+  );
+  --ink: light-dark(
+    oklch(0.225 calc(var(--tint) * 0.8) var(--hue)),
+    oklch(0.97 calc(var(--tint) * 0.2) var(--hue))
+  );
+  --quiet: light-dark(
+    oklch(0.43 calc(var(--tint) * 0.9) var(--hue)),
+    oklch(0.8 calc(var(--tint) * 0.7) var(--hue))
+  );
+  --light: light-dark(var(--glow-light), var(--glow-dark));
+  --on-light: light-dark(oklch(0.99 0 0), oklch(0.2 var(--tint) var(--hue)));
+  --trash: light-dark(oklch(0.5 0.18 25), oklch(0.74 0.155 22));
+  --enhanced: light-dark(oklch(0.49 0.1 85), oklch(0.86 0.15 92));
+}
+
+/* Registered as colors, so the page fades from one element to the next. */
+@property --ground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+@property --deep {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+@property --raised {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+@property --light {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+
 @custom-variant dark {
   :root[data-theme='dark'] & {
     @slot;
@@ -16,58 +128,59 @@
   }
 }
 
-@theme {
+@theme inline {
   --color-*: initial;
-  --color-ground: light-dark(#dfe5e7, #262c31);
-  --color-raised: light-dark(#f4f7f7, #313940);
-  --color-ink: light-dark(#1b2226, #edf1f2);
-  --color-quiet: light-dark(#4c5960, #a9b4ba);
-  --color-line: light-dark(#c3ccd0, #47525a);
+  --color-ground: var(--ground);
+  --color-deep: var(--deep);
+  --color-raised: var(--raised);
+  --color-disc: var(--disc);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-quiet: var(--quiet);
+  --color-light: var(--light);
+  --color-on-light: var(--on-light);
+  --color-trash: var(--trash);
+  --color-enhanced: var(--enhanced);
+  --color-transparent: transparent;
+}
 
-  --color-good: light-dark(#1f6799, #74b1e0);
-  --color-good-disc: #4887ba;
-  --color-trash: light-dark(#a9401f, #ec906f);
-  --color-trash-disc: #cc6243;
-  --color-disc: light-dark(#62717a, #4a555d);
-  --color-glyph: #fff;
-  --color-enhanced: light-dark(#765a00, #f3cf55);
-
-  --color-arc: light-dark(#0e6875, #7fdcea);
-  --color-solar: light-dark(#a04209, #f7a35c);
-  --color-void: light-dark(#7440a8, #c9a5ec);
-  --color-stasis: light-dark(#2f55c0, #a0b4ff);
-  --color-strand: light-dark(#16703a, #6fdc97);
-
+@theme {
   --font-sans: 'Archivo Variable', system-ui, sans-serif;
   --text-*: initial;
-  --text-note: 0.75rem;
-  --text-note--line-height: 1rem;
-  --text-small: 0.8125rem;
-  --text-small--line-height: 1.125rem;
-  --text-base: 0.9375rem;
-  --text-base--line-height: 1.375rem;
-  --text-title: 1.25rem;
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.125rem;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-title: 1.375rem;
   --text-title--line-height: 1.625rem;
-  --text-name: 1.875rem;
-  --text-name--line-height: 2.125rem;
+  --text-name: clamp(2.25rem, 4.6vw, 5rem);
+  --text-name--line-height: 0.95;
 
   --shadow-*: initial;
-  --shadow-float: 0 0 0 1px var(--color-line), 0 12px 32px rgb(10 16 20 / 0.28);
+  --shadow-float: 0 0 0 1px var(--line), 0 24px 60px rgb(0 0 0 / 0.45);
 }
 
 @layer base {
   :root {
     color-scheme: light dark;
+    transition:
+      --ground 450ms ease-out,
+      --deep 450ms ease-out,
+      --raised 450ms ease-out,
+      --light 450ms ease-out;
   }
   :root[data-theme='light'] {
     color-scheme: light;
   }
-  :root[data-theme='dark'] {
+  :root[data-theme='dark'],
+  .night {
     color-scheme: dark;
   }
   body {
-    background: var(--color-ground);
-    color: var(--color-ink);
+    background: var(--ground);
+    color: var(--ink);
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
     font-variant-numeric: tabular-nums;
@@ -75,37 +188,103 @@
   }
   button:not(:disabled),
   [role='menuitem'],
-  summary {
+  select {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid var(--color-ink);
-    outline-offset: 2px;
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
   }
   ::selection {
-    background: var(--color-ink);
-    color: var(--color-ground);
+    background: var(--light);
+    color: var(--on-light);
   }
 }
 
-/* A new piece of thread draws itself, but only in answer to a click. */
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
+/*
+ * Bungie shows every weapon in front of the same neutral backdrop. Blended with the page and
+ * faded at the edges, only the weapon stays, lit in its own element.
+ */
+@layer components {
+  .art {
+    background: radial-gradient(
+      58% 85% at 64% 40%,
+      color-mix(in oklch, var(--light) 40%, transparent),
+      transparent 72%
+    );
+    isolation: isolate;
+  }
+  .art img {
+    mix-blend-mode: hard-light;
+    filter: contrast(1.12) brightness(1.12);
+    mask-image: radial-gradient(56% 50% at 60% 49%, #000 48%, transparent 100%);
+    transition: filter 450ms ease-out;
+  }
+  /* Here a long barrel reaches behind the text, so it fades out on that side. */
+  @container (width > 40rem) and (width < 64rem) {
+    .art img {
+      mask-image:
+        linear-gradient(90deg, rgb(0 0 0 / 0.12) 24%, #000 60%),
+        radial-gradient(56% 50% at 60% 49%, #000 48%, transparent 100%);
+      mask-composite: intersect;
+    }
+  }
+  .art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(70% 100% at 68% 38%, var(--light), transparent 75%);
+    mix-blend-mode: soft-light;
+    opacity: 0.75;
+  }
+  [data-verdict='trash'] .art img {
+    filter: grayscale(0.85) contrast(1.1) brightness(0.8);
+  }
+
+  /* A perk is a small lamp: a dark lens that lights up when it is picked. */
+  .lamp {
+    background: var(--disc);
+    box-shadow:
+      inset 0 0 0 1.5px color-mix(in oklch, var(--ink) 16%, transparent),
+      inset 0 10px 14px -10px rgb(255 255 255 / 0.22),
+      0 2px 6px rgb(0 0 0 / 0.18);
+    transition:
+      background 160ms ease-out,
+      box-shadow 160ms ease-out;
+  }
+  .lamp[data-lit] {
+    background: radial-gradient(
+      circle at 50% 28%,
+      color-mix(in oklch, var(--light) 72%, white),
+      var(--light) 62%
+    );
+    box-shadow:
+      0 0 0 2px var(--lamp-gap, var(--ground)),
+      0 0 0 3.5px var(--light),
+      0 0 26px 2px color-mix(in oklch, var(--light) 48%, transparent);
   }
 }
-@keyframes grow {
+
+@keyframes arrive {
   from {
-    scale: 0 1;
+    opacity: 0;
+    translate: 28px 0;
   }
 }
-@utility animate-draw {
-  stroke-dasharray: 1;
-  animation: draw 180ms ease-out;
+@keyframes ignite {
+  0% {
+    scale: 0.88;
+    filter: brightness(1.7);
+  }
+  55% {
+    scale: 1.07;
+  }
 }
-@utility animate-grow {
-  transform-origin: left;
-  animation: grow 120ms ease-out;
+@utility animate-arrive {
+  animation: arrive 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@utility animate-ignite {
+  animation: ignite 260ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   *,

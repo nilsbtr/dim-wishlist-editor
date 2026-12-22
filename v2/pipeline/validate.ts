@@ -39,6 +39,11 @@ export async function validate(subject: Subject, problems: Problems) {
   for (const hash of CONFLICTING_CHAMPION)
     if (!names.has(hash)) problems.add(`overrides.ts names the unknown weapon ${hash}`)
 
+  // The app builds these addresses itself, so nothing has to be stored per weapon.
+  for (const { hash } of catalog.weapons)
+    if (m.InventoryItem[hash]?.screenshot !== `/common/destiny2_content/screenshots/${hash}.jpg`)
+      problems.add(`${label(hash)} has its artwork at an unusual address`)
+
   let checkedStats = 0
   for (const [hash, weapon] of Object.entries(rolls.weapons)) {
     for (const plug of [weapon.frame, ...(weapon.catalyst ?? [])])

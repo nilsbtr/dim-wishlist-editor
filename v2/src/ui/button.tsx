@@ -3,13 +3,12 @@ import type { ComponentProps } from 'react'
 import { cx } from './classes.ts'
 
 const LOOKS = {
-  primary: 'bg-ink text-ground font-semibold hover:opacity-85 px-3.5',
-  outline: 'border border-line hover:bg-ink/6 px-3',
-  quiet: 'hover:bg-ink/8 px-2.5',
-  icon: 'hover:bg-ink/8 w-9 justify-center text-quiet hover:text-ink',
+  primary: 'bg-light text-on-light font-semibold hover:brightness-110',
+  outline: 'border border-line hover:border-light hover:bg-light/10',
+  quiet: 'text-quiet hover:bg-ink/8 hover:text-ink',
+  icon: 'aspect-square justify-center px-0! text-quiet hover:bg-ink/8 hover:text-ink',
 }
-
-const SIZES = { medium: 'h-9', small: 'h-8' }
+const SIZES = { medium: 'h-10 px-4', small: 'h-9 px-3' }
 
 interface Look {
   look?: keyof typeof LOOKS
@@ -19,7 +18,7 @@ interface Look {
 export const buttonClass = ({ look = 'quiet', size = 'medium' }: Look = {}, className?: string) =>
   cx(
     'inline-flex shrink-0 items-center gap-2 rounded-md text-small whitespace-nowrap select-none',
-    'transition-colors disabled:pointer-events-none disabled:opacity-40 data-popup-open:bg-ink/8',
+    'transition-colors disabled:pointer-events-none disabled:opacity-35',
     LOOKS[look],
     SIZES[size],
     className,

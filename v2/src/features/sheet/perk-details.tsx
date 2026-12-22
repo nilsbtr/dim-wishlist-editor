@@ -26,11 +26,11 @@ export function PerkDetails() {
     <Tooltip.Root handle={details}>
       {({ payload: option }) => (
         <Tooltip.Portal>
-          <Tooltip.Positioner side="right" align="center" sideOffset={2} className="z-20">
-            <Tooltip.Popup className={cx(popupClass, 'max-w-72 px-3.5 py-3 text-small')}>
+          <Tooltip.Positioner side="right" align="center" sideOffset={2} className="z-40">
+            <Tooltip.Popup className={cx(popupClass, 'max-w-80 px-4 py-3 text-small')}>
               {option && (
                 <>
-                  <p className="text-base font-semibold">{option.name}</p>
+                  <p className="text-base font-bold font-stretch-105%">{option.name}</p>
                   {STATUS_LABELS[option.status] && (
                     <p className="text-quiet">{STATUS_LABELS[option.status]![1]}</p>
                   )}

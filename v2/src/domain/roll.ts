@@ -37,6 +37,30 @@ export function togglePerk(perks: Perks, socket: number, option: PerkOption): Pe
   return next.length > 0 ? { ...others, [socket]: next } : others
 }
 
+/**
+ * The chosen perks of a column, most wanted first. The order matters for drops that offer several
+ * of them: DIM then marks the one that comes first.
+ */
+export function chosenOptions(column: PerkColumn, perks: Perks): PerkOption[] {
+  const hashes = perks[column.socket] ?? []
+  const rank = (option: PerkOption) =>
+    Math.min(...option.hashes.filter((hash) => hashes.includes(hash)).map((h) => hashes.indexOf(h)))
+  return column.options
+    .filter((option) => isChosen(perks, column.socket, option))
+    .toSorted((a, b) => rank(a) - rank(b))
+}
+
+/** Changes the order of preference within one column. */
+export function movePerk(perks: Perks, column: PerkColumn, from: number, to: number): Perks {
+  const hashes = perks[column.socket] ?? []
+  const options = chosenOptions(column, perks)
+  const [moved] = options.splice(from, 1)
+  if (!moved) return perks
+  options.splice(to, 0, moved)
+  const known = options.flatMap((option) => option.hashes.filter((hash) => hashes.includes(hash)))
+  return { ...perks, [column.socket]: [...new Set([...known, ...hashes])] }
+}
+
 /** Every combination of alternatives becomes one line in a DIM wish list. */
 export const countLines = (perks: Perks) =>
   chosenColumns(perks).reduce((count, [, hashes]) => count * hashes.length, 1)

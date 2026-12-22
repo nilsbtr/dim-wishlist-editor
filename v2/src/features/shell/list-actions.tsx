@@ -1,4 +1,6 @@
 import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
+import { useQuery } from '@tanstack/react-query'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 import { Download, Redo2, Undo2 } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 
@@ -7,6 +9,7 @@ import type { ListSession } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
 import { Hint } from '../../ui/hint.tsx'
 import { ExportDialog } from '../lists/export-dialog.tsx'
+import { accountQuery, isOutdated } from '../publish/publish.ts'
 
 interface UndoRedoProps {
   session: ListSession
@@ -40,20 +43,44 @@ export function UndoRedo({ session, onStep }: UndoRedoProps) {
   )
 }
 
+/** How the address ends after signing in at GitHub. */
+const SIGN_IN: Record<string, 'done' | 'failed'> = { link: 'done', 'link-failed': 'failed' }
+
 export function ExportButton({ armory, session }: { armory: Armory; session: ListSession }) {
   const [open, setOpen] = useState(false)
+  const { list } = useSyncExternalStore(session.subscribe, session.getState)
+  // The window should not change its size because the answer comes late.
+  useQuery(accountQuery)
+  const navigate = useNavigate()
+  const signIn = SIGN_IN[useLocation().hash]
+  const outdated = isOutdated(list)
+  const close = () => {
+    setOpen(false)
+    if (signIn) void navigate({ to: '.', search: true, hash: '', replace: true })
+  }
   return (
     <>
       <Button
         look="primary"
         size="small"
-        className="ml-2 max-sm:ml-1 max-sm:px-2.5"
+        aria-label={outdated ? 'Export, the link for DIM is out of date' : undefined}
+        title={outdated ? 'The link for DIM is out of date' : undefined}
+        className="relative ml-2 max-sm:ml-1 max-sm:px-2.5"
         onClick={() => setOpen(true)}
       >
         <Download size={16} />
         <span className="max-sm:sr-only">Export</span>
+        {outdated && (
+          <span className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-ground bg-ink" />
+        )}
       </Button>
-      <ExportDialog open={open} onOpenChange={setOpen} armory={armory} session={session} />
+      <ExportDialog
+        open={open || signIn !== undefined}
+        onOpenChange={(next) => (next ? setOpen(true) : close())}
+        armory={armory}
+        session={session}
+        signIn={signIn}
+      />
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { FileText, FolderOpen, LayoutGrid, Plus, Target, Upload } from 'lucide-react'
 import { useState } from 'react'
 
@@ -8,6 +8,7 @@ import { useOverview } from '../../storage/overview.ts'
 import { createList, deleteList, type ListSession, openSession } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
 import { Backdrop, EmptyState, StatCard } from '../../ui/surfaces.tsx'
+import { SIGN_IN_FAILED } from '../publish/publish.ts'
 import { PageButtons } from '../shell/page-buttons.tsx'
 import { DeleteDialog } from './delete-dialog.tsx'
 import { DetailsDialog } from './details-dialog.tsx'
@@ -24,6 +25,8 @@ type Task =
 export function ListsPage({ armory }: { armory: Armory }) {
   const lists = useOverview()
   const navigate = useNavigate()
+  // Signing in at GitHub normally leads back to a wishlist, unless it took too long.
+  const signInFailed = useLocation().hash === 'link-failed'
   /** The window on screen. It stays set while the window fades out. */
   const [task, setTask] = useState<Task>()
   const [isOpen, setIsOpen] = useState(false)
@@ -82,6 +85,14 @@ export function ListsPage({ armory }: { armory: Armory }) {
           <PageButtons className="max-sm:-mr-2 sm:border-l sm:pl-2.5" />
         </div>
 
+        {signInFailed && (
+          <p
+            role="alert"
+            className="mt-6 rounded-lg border border-trash/40 bg-trash/10 px-4 py-3 text-small text-trash"
+          >
+            {SIGN_IN_FAILED}
+          </p>
+        )}
         {lists?.length === 0 && (
           <div className="sheen mt-9 animate-rise border-dashed">
             <EmptyState icon={FolderOpen} title="No wishlists yet" actions={actions}>

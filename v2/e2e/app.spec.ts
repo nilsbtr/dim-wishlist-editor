@@ -71,7 +71,7 @@ const stored = (page: Page) =>
       }),
   )
 
-async function exportList(page: Page, format: 'For DIM' | 'Backup' = 'For DIM') {
+async function exportList(page: Page, format: 'File for DIM' | 'Backup' = 'File for DIM') {
   await page.getByRole('button', { name: 'Export' }).click()
   await page.getByRole('button', { name: format }).click()
   const download = page.waitForEvent('download')

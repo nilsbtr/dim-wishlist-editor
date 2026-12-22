@@ -1,6 +1,7 @@
 import { Toggle } from '@base-ui/react/toggle'
 import { ToggleGroup } from '@base-ui/react/toggle-group'
-import { Check, Copy, Download } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
 import { useId, useState, useSyncExternalStore } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
@@ -9,8 +10,13 @@ import { type ExportOptions, serializeWishlist } from '../../domain/dim/serializ
 import { plural } from '../../domain/labels.ts'
 import type { ListSession } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
+import { cx } from '../../ui/classes.ts'
+import { CopyButton } from '../../ui/copy-button.tsx'
 import { Dialog, DialogActions } from '../../ui/dialog.tsx'
 import { Select } from '../../ui/select.tsx'
+import { LinkPanel } from '../publish/link-panel.tsx'
+import { accountQuery } from '../publish/publish.ts'
+import { DimSteps } from './dim-steps.tsx'
 import { downloadText } from './download.ts'
 
 interface ExportDialogProps {
@@ -18,17 +24,19 @@ interface ExportDialogProps {
   onOpenChange: (open: boolean) => void
   armory: Armory
   session: ListSession
+  /** Set when the user comes back from signing in at GitHub. */
+  signIn?: 'done' | 'failed' | undefined
 }
 
-export function ExportDialog({ open, onOpenChange, armory, session }: ExportDialogProps) {
+export function ExportDialog({ open, onOpenChange, ...props }: ExportDialogProps) {
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Export “${session.getState().list.name}”`}
+      title={`Export “${props.session.getState().list.name}”`}
       wide
     >
-      <ExportForm armory={armory} session={session} />
+      <ExportForm {...props} />
     </Dialog>
   )
 }
@@ -39,18 +47,22 @@ const PARTIAL = [
   { value: '2', label: 'Also with another barrel and magazine' },
 ]
 
-function ExportForm({ armory, session }: { armory: Armory; session: ListSession }) {
+type ExportFormProps = Omit<ExportDialogProps, 'open' | 'onOpenChange'>
+
+function ExportForm({ armory, session, signIn }: ExportFormProps) {
   const { list, sheets } = useSyncExternalStore(session.subscribe, session.getState)
-  const [format, setFormat] = useState<'dim' | 'backup'>('dim')
-  const [copied, setCopied] = useState(false)
+  const [chosen, setFormat] = useState<Format>(signIn || list.published ? 'link' : 'dim')
+  const { data: account, isPending } = useQuery(accountQuery)
+  const canPublish = account?.available ?? (isPending && chosen === 'link')
+  const format = chosen === 'link' && !canPublish ? 'dim' : chosen
 
   const rolls = [...sheets].flatMap(([weapon, entries]) =>
     entries.map((roll) => ({ ...roll, weapon })),
   )
   const content = { ...list, rolls }
   const dim = serializeWishlist(armory, content)
-  const isDim = format === 'dim'
-  const text = isDim ? dim.text : writeBackup(content)
+  const isBackup = format === 'backup'
+  const text = () => (isBackup ? writeBackup(content) : dim.text)
   const setOptions = (options: Partial<ExportOptions>) =>
     session.setDetails({ options: { ...list.options, ...options } })
 
@@ -60,17 +72,22 @@ function ExportForm({ armory, session }: { armory: Armory; session: ListSession 
         aria-label="Format"
         value={[format]}
         onValueChange={([next]) => next && setFormat(next)}
-        className="mt-5 grid grid-cols-2 gap-2.5"
+        className={cx('mt-5 grid gap-2.5', canPublish ? 'grid-cols-3' : 'grid-cols-2')}
       >
-        <FormatCard value="dim" title="For DIM">
-          A text file that DIM can load.
+        <FormatCard value="dim" title="File for DIM">
+          Load it there by hand.
         </FormatCard>
+        {canPublish && (
+          <FormatCard value="link" title="Link for DIM">
+            Stays the same after updates.
+          </FormatCard>
+        )}
         <FormatCard value="backup" title="Backup">
-          Everything, to import it here again.
+          For this editor, with everything.
         </FormatCard>
       </ToggleGroup>
 
-      {isDim ? (
+      {!isBackup && (
         <>
           <div className="mt-5 flex items-center justify-between gap-4">
             <span className="text-small font-medium">Mark drops as good</span>
@@ -97,50 +114,47 @@ function ExportForm({ armory, session }: { armory: Armory; session: ListSession 
             Some weapons exist more than once in a release, for example as a holofoil. DIM tells
             them apart, so your rolls are added to each of them.
           </Option>
-          <div className="mt-5 rounded-lg border bg-well p-4 text-small">
-            <p className="font-medium">Load it in DIM</p>
-            <ol className="mt-1.5 list-decimal space-y-1 pl-4.5 text-quiet marker:text-quiet">
-              <li>
-                Open DIM’s settings and go to <b className="font-medium text-ink">Wish List</b>.
-              </li>
-              <li>Choose this file. Matching drops get a thumbs-up, trash gets a thumbs-down.</li>
-            </ol>
-          </div>
         </>
-      ) : (
-        <p className="mt-5 rounded-lg border bg-well p-4 text-small text-pretty text-quiet">
-          Your wishlists are only saved in this browser. A backup also keeps the order of perks and
-          the export settings.
-        </p>
       )}
-
       <p className="mt-5 text-small text-quiet">
         {plural(rolls.length, 'roll')} on {plural(sheets.size, 'weapon')}
-        {isDim && dim.duplicates > 0 && ` and ${plural(dim.duplicates, 'duplicate')}`}
-        {isDim && `, ${plural(dim.lines, 'line')}`}
+        {!isBackup && dim.duplicates > 0 && ` and ${plural(dim.duplicates, 'duplicate')}`}
+        {!isBackup && `, ${plural(dim.lines, 'line')}`}
       </p>
-      <DialogActions>
-        <Button
-          look="outline"
-          onClick={() =>
-            void navigator.clipboard.writeText(text).then(() => {
-              setCopied(true)
-              setTimeout(() => setCopied(false), 2000)
-            })
-          }
-        >
-          {copied ? <Check size={16} /> : <Copy size={16} />}
-          {copied ? 'Copied' : 'Copy'}
-        </Button>
-        <Button
-          look="primary"
-          disabled={rolls.length === 0}
-          onClick={() => downloadText(`${list.name}.${isDim ? 'txt' : 'json'}`, text)}
-        >
-          <Download size={16} />
-          Download
-        </Button>
-      </DialogActions>
+      {format === 'link' ? (
+        <LinkPanel
+          session={session}
+          dim={dim.text}
+          backup={() => writeBackup(content)}
+          signInFailed={signIn === 'failed'}
+        />
+      ) : (
+        <>
+          <div className="mt-4 rounded-lg border bg-well p-4 text-small">
+            {isBackup ? (
+              <p className="text-pretty text-quiet">
+                Your wishlists are only saved in this browser. A backup also keeps the order of
+                perks and the export settings.
+              </p>
+            ) : (
+              <DimSteps>
+                <li>Choose this file. Matching drops get a thumbs-up, trash gets a thumbs-down.</li>
+              </DimSteps>
+            )}
+          </div>
+          <DialogActions>
+            <CopyButton text={text} />
+            <Button
+              look="primary"
+              disabled={rolls.length === 0}
+              onClick={() => downloadText(`${list.name}.${isBackup ? 'json' : 'txt'}`, text())}
+            >
+              <Download size={16} />
+              Download
+            </Button>
+          </DialogActions>
+        </>
+      )}
     </>
   )
 }
@@ -177,8 +191,10 @@ function Option({ label, checked, onChange, children }: OptionProps) {
   )
 }
 
+type Format = 'dim' | 'link' | 'backup'
+
 interface FormatCardProps {
-  value: 'dim' | 'backup'
+  value: Format
   title: string
   children: string
 }
@@ -186,9 +202,9 @@ interface FormatCardProps {
 const FormatCard = ({ value, title, children }: FormatCardProps) => (
   <Toggle
     value={value}
-    className="rounded-lg border px-4 py-3 text-left transition-colors hover:border-ink/30 data-pressed:border-accent-ink data-pressed:bg-accent/10"
+    className="rounded-lg border px-4 py-3 text-left max-sm:px-3 max-sm:text-center transition-colors hover:border-ink/30 data-pressed:border-accent-ink data-pressed:bg-accent/10"
   >
     <span className="block text-small font-semibold">{title}</span>
-    <span className="mt-0.5 block text-note text-quiet">{children}</span>
+    <span className="mt-0.5 block text-note text-quiet max-sm:sr-only">{children}</span>
   </Toggle>
 )

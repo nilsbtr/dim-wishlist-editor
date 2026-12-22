@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ListsIndexRouteImport } from './routes/lists.index'
 import { Route as ListsListIdRouteImport } from './routes/lists.$listId'
+import { Route as AuthGithubIndexRouteImport } from './routes/auth.github.index'
+import { Route as AuthGithubCallbackRouteImport } from './routes/auth.github.callback'
 import { Route as ListsListIdIndexRouteImport } from './routes/lists.$listId.index'
 import { Route as ListsListIdWeaponsWeaponRouteImport } from './routes/lists.$listId.weapons.$weapon'
 
@@ -30,6 +32,16 @@ const ListsListIdRoute = ListsListIdRouteImport.update({
   path: '/lists/$listId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthGithubIndexRoute = AuthGithubIndexRouteImport.update({
+  id: '/auth/github/',
+  path: '/auth/github/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthGithubCallbackRoute = AuthGithubCallbackRouteImport.update({
+  id: '/auth/github/callback',
+  path: '/auth/github/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ListsListIdIndexRoute = ListsListIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -46,12 +58,16 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/lists/$listId': typeof ListsListIdRouteWithChildren
   '/lists/': typeof ListsIndexRoute
+  '/auth/github/callback': typeof AuthGithubCallbackRoute
+  '/auth/github/': typeof AuthGithubIndexRoute
   '/lists/$listId/': typeof ListsListIdIndexRoute
   '/lists/$listId/weapons/$weapon': typeof ListsListIdWeaponsWeaponRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/lists': typeof ListsIndexRoute
+  '/auth/github/callback': typeof AuthGithubCallbackRoute
+  '/auth/github': typeof AuthGithubIndexRoute
   '/lists/$listId': typeof ListsListIdIndexRoute
   '/lists/$listId/weapons/$weapon': typeof ListsListIdWeaponsWeaponRoute
 }
@@ -60,6 +76,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/lists/$listId': typeof ListsListIdRouteWithChildren
   '/lists/': typeof ListsIndexRoute
+  '/auth/github/callback': typeof AuthGithubCallbackRoute
+  '/auth/github/': typeof AuthGithubIndexRoute
   '/lists/$listId/': typeof ListsListIdIndexRoute
   '/lists/$listId/weapons/$weapon': typeof ListsListIdWeaponsWeaponRoute
 }
@@ -69,15 +87,25 @@ export interface FileRouteTypes {
     | '/'
     | '/lists/$listId'
     | '/lists/'
+    | '/auth/github/callback'
+    | '/auth/github/'
     | '/lists/$listId/'
     | '/lists/$listId/weapons/$weapon'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/lists' | '/lists/$listId' | '/lists/$listId/weapons/$weapon'
+  to:
+    | '/'
+    | '/lists'
+    | '/auth/github/callback'
+    | '/auth/github'
+    | '/lists/$listId'
+    | '/lists/$listId/weapons/$weapon'
   id:
     | '__root__'
     | '/'
     | '/lists/$listId'
     | '/lists/'
+    | '/auth/github/callback'
+    | '/auth/github/'
     | '/lists/$listId/'
     | '/lists/$listId/weapons/$weapon'
   fileRoutesById: FileRoutesById
@@ -86,6 +114,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ListsListIdRoute: typeof ListsListIdRouteWithChildren
   ListsIndexRoute: typeof ListsIndexRoute
+  AuthGithubCallbackRoute: typeof AuthGithubCallbackRoute
+  AuthGithubIndexRoute: typeof AuthGithubIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -109,6 +139,20 @@ declare module '@tanstack/react-router' {
       path: '/lists/$listId'
       fullPath: '/lists/$listId'
       preLoaderRoute: typeof ListsListIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/github/': {
+      id: '/auth/github/'
+      path: '/auth/github'
+      fullPath: '/auth/github/'
+      preLoaderRoute: typeof AuthGithubIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/github/callback': {
+      id: '/auth/github/callback'
+      path: '/auth/github/callback'
+      fullPath: '/auth/github/callback'
+      preLoaderRoute: typeof AuthGithubCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lists/$listId/': {
@@ -146,6 +190,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ListsListIdRoute: ListsListIdRouteWithChildren,
   ListsIndexRoute: ListsIndexRoute,
+  AuthGithubCallbackRoute: AuthGithubCallbackRoute,
+  AuthGithubIndexRoute: AuthGithubIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

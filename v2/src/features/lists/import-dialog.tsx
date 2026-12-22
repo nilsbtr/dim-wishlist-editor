@@ -9,7 +9,7 @@ import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { Dialog, DialogActions } from '../../ui/dialog.tsx'
 import { fieldClass } from '../../ui/popup.ts'
-import { readInWorker, toRawUrl } from './read-file.ts'
+import { loadLink, readInWorker, toRawUrl } from './read-file.ts'
 
 interface ImportDialogProps {
   armory: Armory
@@ -83,11 +83,7 @@ function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | '
         onSubmit={(event) => {
           event.preventDefault()
           const link = toRawUrl(url.trim())
-          void read(decodeURIComponent(link.split('/').at(-1)!), async () => {
-            const response = await fetch(link)
-            if (!response.ok) throw new Error(`${link} answered with ${response.status}`)
-            return response.text()
-          })
+          void read(decodeURIComponent(link.split('/').at(-1)!), () => loadLink(link))
         }}
       >
         <label htmlFor="import-url" className="text-small font-medium">

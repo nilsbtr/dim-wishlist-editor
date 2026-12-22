@@ -1,6 +1,6 @@
 import { DEFAULT_OPTIONS } from '../domain/backup.ts'
 import type { RollContent } from '../domain/roll.ts'
-import { db, type Roll, type Wishlist } from './db.ts'
+import { db, type Published, type Roll, type Wishlist } from './db.ts'
 
 export type Sheets = ReadonlyMap<number, Roll[]>
 
@@ -109,6 +109,11 @@ export class ListSession {
     this.#commit({ ...this.#state.list, ...details }, this.#state.sheets, [])
   }
 
+  /** Remembers the link of the wishlist. This is not a change of its content. */
+  setPublished(published: Published | undefined) {
+    this.#store({ ...this.#state.list, published }, this.#state.sheets, [])
+  }
+
   #apply(changes: Sheets) {
     const sheets = new Map(this.#state.sheets)
     for (const [weapon, rolls] of changes)
@@ -122,7 +127,10 @@ export class ListSession {
   }
 
   #commit(details: Wishlist, sheets: Sheets, changed: number[]) {
-    const list = { ...details, ...totals(sheets), updatedAt: Date.now() }
+    this.#store({ ...details, ...totals(sheets), updatedAt: Date.now() }, sheets, changed)
+  }
+
+  #store(list: Wishlist, sheets: Sheets, changed: number[]) {
     this.#update({ list, sheets })
     this.#saving = this.#saving.then(() => this.#save(list, sheets, changed))
   }

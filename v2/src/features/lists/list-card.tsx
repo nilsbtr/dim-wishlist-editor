@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, Download, EllipsisVertical, Pencil, Trash2 } from 'lucide-react'
+import { ArrowRight, Download, EllipsisVertical, Link2, Pencil, Trash2 } from 'lucide-react'
 
 import type { Armory } from '../../domain/armory.ts'
 import { plural } from '../../domain/labels.ts'
@@ -9,7 +9,9 @@ import { Badge } from '../../ui/badge.tsx'
 import { buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { WeaponIcon } from '../../ui/game-icon.tsx'
+import { Hint } from '../../ui/hint.tsx'
 import { menuItemClass, popupClass } from '../../ui/popup.ts'
+import { isOutdated } from '../publish/publish.ts'
 
 const TONES = ['amber', 'blue', 'emerald', 'violet', 'rose', 'cyan']
 
@@ -101,6 +103,7 @@ export function ListCard({ armory, list, onEdit, onExport, onDelete }: ListCardP
         <Badge>{plural(weapons, 'weapon')}</Badge>
         <Badge>{plural(rolls, 'roll')}</Badge>
         <span className="ml-auto flex items-center gap-1.5 text-note text-quiet transition-colors group-hover:text-accent-ink">
+          {list.published && <LinkState outdated={isOutdated(list)} />}
           <time dateTime={new Date(updatedAt).toISOString()}>{day.format(updatedAt)}</time>
           <ArrowRight
             size={14}
@@ -110,5 +113,18 @@ export function ListCard({ armory, list, onEdit, onExport, onDelete }: ListCardP
         </span>
       </div>
     </article>
+  )
+}
+
+/** Tells whether DIM can load the newest version of a published wishlist. */
+function LinkState({ outdated }: { outdated: boolean }) {
+  const text = outdated ? 'Published, but not the last changes' : 'Published and up to date'
+  return (
+    <Hint text={text} side="top">
+      <span className={cx('relative inline-flex', outdated && 'text-accent-ink')}>
+        <Link2 size={15} aria-hidden />
+        <span className="sr-only">{text}</span>
+      </span>
+    </Hint>
   )
 }

@@ -2,6 +2,13 @@ import { Dexie, type EntityTable, type Table } from 'dexie'
 
 import type { ExportOptions } from '../domain/dim/serialize.ts'
 import type { RollContent } from '../domain/roll.ts'
+import type { Publication } from '../domain/publication.ts'
+
+export interface Published extends Publication {
+  at: number
+  /** The state of the wishlist that was published. A later change makes the link outdated. */
+  updatedAt: number
+}
 
 export interface Wishlist {
   id: string
@@ -15,6 +22,7 @@ export interface Wishlist {
   rolls: number
   /** The weapons that were edited last, most recent first. */
   recent?: number[]
+  published?: Published | undefined
 }
 
 export interface Roll extends Omit<RollContent, 'weapon'> {

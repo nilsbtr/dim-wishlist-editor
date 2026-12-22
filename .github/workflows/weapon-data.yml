@@ -1,0 +1,78 @@
+name: Weapon data
+
+# Looks for a new Destiny manifest every day and proposes the new dataset as a pull request.
+# If validation fails there is no pull request, and GitHub mails the failed run to the owner.
+on:
+  schedule:
+    - cron: '30 18 * * *' # after the daily reset
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: weapon-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # to push the branch
+      pull-requests: write # to open it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Compare versions
+        id: version
+        run: |
+          live=$(node pipeline/fetch.ts --version)
+          ours=$(jq -r .version data/catalog.json)
+          echo "Live $live, committed $ours"
+          # Mondays also pick up newly observed perks for weapons that are already known.
+          if [ "$live" != "$ours" ] || [ "$(date -u +%u)" = 1 ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the dataset
+        if: steps.version.outputs.run
+        id: build
+        run: |
+          node pipeline/fetch.ts --evidence
+          node pipeline/build.ts
+          node pipeline/changes.ts > "$RUNNER_TEMP/changes.md"
+          if [ -s "$RUNNER_TEMP/changes.md" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.build.outputs.changed
+      - name: Test
+        # CI waits for a click on "Approve workflows to run" when a workflow opened the pull request.
+        # Testing here as well means that broken data is never proposed.
+        if: steps.build.outputs.changed
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+
+      - name: Open or update the pull request
+        if: steps.build.outputs.changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Only this step can write, so no installed package ever gets the token.
+          gh auth setup-git
+          branch=data/manifest-update
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C "$branch"
+          git add data pipeline/evidence
+          git commit -m "Update weapon data"
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head "$branch" --title "Update weapon data" --body-file "$RUNNER_TEMP/changes.md"
+          else
+            gh pr edit "$branch" --body-file "$RUNNER_TEMP/changes.md"
+          fi

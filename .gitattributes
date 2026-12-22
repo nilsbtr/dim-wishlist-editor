@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+# Generated, so GitHub folds them in pull requests and leaves them out of the language statistics.
+data/*.json linguist-generated
+pipeline/evidence/*.json linguist-generated
+pnpm-lock.yaml linguist-generated
+src/routeTree.gen.ts linguist-generated
+
+# Copies of other people's code and records of past research.
+src/domain/dim/vendor/** linguist-vendored
+docs/research/** linguist-documentation

@@ -1,0 +1,596 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/source-serif-4/wght.css';
+
+/*
+ * Neutral surfaces and one amber accent. Only picked perks, their line and the main action are
+ * amber. The light theme is warm paper, never plain white. The game's own colors (elements,
+ * rarities, ammo) only appear on small badges and icons.
+ *
+ * `theme.test.ts` checks the contrast of all colors in both themes.
+ */
+:root {
+  --ground: light-dark(oklch(0.885 0.009 85), oklch(0.2046 0 0));
+  --well: light-dark(oklch(0.912 0.008 85), oklch(0.236 0 0));
+  --card: light-dark(oklch(0.945 0.006 85), oklch(0.2686 0 0));
+  --float: light-dark(oklch(0.962 0.005 85), oklch(0.292 0 0));
+  --line: light-dark(oklch(0.81 0.01 85), oklch(0.3715 0 0));
+  --ink: light-dark(oklch(0.25 0.008 70), oklch(0.945 0 0));
+  --quiet: light-dark(oklch(0.445 0.012 75), oklch(0.735 0 0));
+  /* The fill of buttons and picked perks, and its darker sister for text on light surfaces. */
+  --accent: light-dark(oklch(0.78 0.155 70), oklch(0.7686 0.1647 70.08));
+  --accent-ink: light-dark(oklch(0.45 0.11 56), oklch(0.7886 0.1647 70.08));
+  /* For lines and large letters, which need less contrast than text. */
+  --accent-line: light-dark(oklch(0.64 0.155 56), oklch(0.7686 0.1647 70.08));
+  --on-accent: light-dark(oklch(0.2 0.03 70), oklch(0.17 0.02 70));
+  /* Stays amber where a trash roll takes over the accent. */
+  --warn: light-dark(oklch(0.45 0.11 56), oklch(0.7886 0.1647 70.08));
+  /* What the masterwork adds to a stat bar. Too light for text. */
+  --gold: light-dark(oklch(0.67 0.14 84), oklch(0.84 0.15 88));
+  --good: light-dark(oklch(0.43 0.1 158), oklch(0.78 0.15 160));
+  --trash-fill: light-dark(oklch(0.74 0.125 25), oklch(0.74 0.15 23));
+  --trash: light-dark(oklch(0.455 0.185 27), oklch(0.74 0.15 23));
+}
+
+/* How strong a tone fills what is picked. Light surfaces bear less before the text on it suffers. */
+:root {
+  --tint: 17%;
+}
+:root[data-theme='light'] {
+  --tint: 9%;
+}
+
+/* Colors with a meaning in the game. A badge takes its text, border and fill from one tone. */
+[data-tone='Arc'] {
+  --tone: light-dark(oklch(0.44 0.095 235), oklch(0.78 0.12 232));
+}
+[data-tone='Solar'] {
+  --tone: light-dark(oklch(0.46 0.135 45), oklch(0.77 0.15 52));
+}
+[data-tone='Void'] {
+  --tone: light-dark(oklch(0.465 0.18 305), oklch(0.76 0.13 308));
+}
+[data-tone='Stasis'] {
+  --tone: light-dark(oklch(0.45 0.18 264), oklch(0.74 0.12 264));
+}
+[data-tone='Strand'] {
+  --tone: light-dark(oklch(0.43 0.115 150), oklch(0.8 0.17 152));
+}
+[data-tone='Exotic'] {
+  --tone: light-dark(oklch(0.45 0.092 82), oklch(0.84 0.15 88));
+}
+[data-tone='Legendary'] {
+  --tone: light-dark(oklch(0.46 0.165 308), oklch(0.76 0.13 312));
+}
+[data-tone='Rare'] {
+  --tone: light-dark(oklch(0.445 0.13 252), oklch(0.75 0.12 248));
+}
+[data-tone='Uncommon'] {
+  --tone: light-dark(oklch(0.43 0.11 150), oklch(0.77 0.13 150));
+}
+[data-tone='Special'] {
+  --tone: light-dark(oklch(0.43 0.115 150), oklch(0.83 0.16 150));
+}
+[data-tone='Heavy'] {
+  --tone: light-dark(oklch(0.465 0.185 300), oklch(0.76 0.13 300));
+}
+[data-tone='PvE'] {
+  --tone: light-dark(oklch(0.44 0.09 232), oklch(0.79 0.11 230));
+}
+[data-tone='PvP'] {
+  --tone: light-dark(oklch(0.46 0.19 345), oklch(0.76 0.15 344));
+}
+
+/* What a roll is. */
+[data-tone='good'] {
+  --tone: var(--good);
+}
+[data-tone='trash'] {
+  --tone: var(--trash);
+}
+
+[data-tone='plain'] {
+  --tone: var(--quiet);
+}
+
+/* Whether something is up to date. */
+[data-tone='amber'] {
+  --tone: light-dark(oklch(0.45 0.11 56), oklch(0.7886 0.1647 70.08));
+}
+[data-tone='emerald'] {
+  --tone: light-dark(oklch(0.43 0.1 160), oklch(0.78 0.14 162));
+}
+
+@custom-variant dark (&:where(:root:not([data-theme='light']) *));
+
+/* Not enough height to keep the stats in view below the rolls. */
+@custom-variant short (@media (height < 52rem));
+/* Room for generous panels beside the perks. */
+@custom-variant wide (@media (width >= 106rem));
+/* A large screen that has to save height or width, so the perks get what there is. */
+@custom-variant tight (@media (width >= 64rem) and ((width < 80rem) or (height < 52rem)));
+
+@theme inline {
+  --color-*: initial;
+  --color-ground: var(--ground);
+  --color-well: var(--well);
+  --color-card: var(--card);
+  --color-float: var(--float);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-quiet: var(--quiet);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-line: var(--accent-line);
+  --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn);
+  --color-gold: var(--gold);
+  --color-good: var(--good);
+  --color-trash: var(--trash);
+  --color-tone: var(--tone, var(--ink));
+  --color-transparent: transparent;
+  --color-black: #000;
+}
+
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-serif: 'Source Serif 4 Variable', Georgia, serif;
+
+  --text-*: initial;
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.125rem;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-perk: 0.9375rem;
+  --text-perk--line-height: 1.1875rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.75rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --text-name: 1.625rem;
+  --text-name--line-height: 2rem;
+  --text-page: 2.25rem;
+  --text-page--line-height: 2.5rem;
+  --text-hero: clamp(2.75rem, 7vw, 4.25rem);
+  --text-hero--line-height: 1.02;
+
+  --shadow-*: initial;
+  --shadow-soft: 0 1px 2px light-dark(rgb(70 50 20 / 0.12), rgb(0 0 0 / 0.16));
+  --shadow-float:
+    0 10px 36px light-dark(rgb(70 50 20 / 0.18), rgb(0 0 0 / 0.4)),
+    0 2px 8px light-dark(rgb(70 50 20 / 0.1), rgb(0 0 0 / 0.2));
+
+  --animate-rise: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-pop: pop 200ms ease-out;
+  --animate-drop: drop 320ms cubic-bezier(0.3, 0.9, 0.3, 1) backwards;
+  --animate-reel: reel 900ms cubic-bezier(0.16, 0.7, 0.25, 1) backwards;
+  --animate-stamp: stamp 260ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards;
+  --animate-burst: burst 700ms ease-out both;
+  --animate-seek: seek 1.8s cubic-bezier(0.5, 0.1, 0.4, 1) 400ms infinite backwards;
+  --animate-reach: reach 1.8s ease-out infinite backwards;
+  --animate-draw: draw 240ms cubic-bezier(0.3, 0.6, 0.3, 1) backwards;
+  --animate-tag: tag 200ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  --animate-run: run 200ms linear both;
+  /* Waits a moment, so nothing flashes up below a pointer that only passes by. */
+  --animate-appear: appear 120ms ease-out 80ms backwards;
+  /* A line grows from its start to its end. */
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  /* A light enters a line at its start and leaves it at its end. */
+  @keyframes run {
+    from {
+      stroke-dashoffset: 0.45;
+    }
+    99% {
+      opacity: 1;
+    }
+    to {
+      stroke-dashoffset: -1;
+      opacity: 0;
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes tag {
+    from {
+      opacity: 0;
+      scale: 0.7;
+      translate: 0 4px;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      translate: 0 -1.75rem;
+    }
+    70% {
+      translate: 0 2px;
+    }
+  }
+  /* A strip of perks runs down behind a window until the last one stops in it. */
+  @keyframes reel {
+    from {
+      translate: 0 calc(var(--strip) * -1);
+    }
+  }
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      scale: 2.4;
+    }
+    65% {
+      opacity: 1;
+      scale: 0.9;
+    }
+  }
+  @keyframes burst {
+    from {
+      box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 65%, transparent);
+    }
+    to {
+      box-shadow: 0 0 0 1.1rem transparent;
+    }
+  }
+  /* A line finds its way from perk to perk, and leaves the same way. */
+  @keyframes seek {
+    from {
+      stroke-dashoffset: 1;
+    }
+    55%,
+    70% {
+      stroke-dashoffset: 0;
+    }
+    to {
+      stroke-dashoffset: -1;
+    }
+  }
+  @keyframes reach {
+    10%,
+    55% {
+      fill: var(--accent);
+      stroke: var(--accent);
+    }
+  }
+  @keyframes pop {
+    45% {
+      scale: 1.1;
+    }
+  }
+}
+
+@property --fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes fade {
+  0%,
+  70% {
+    --fade: 3.5rem;
+  }
+  100% {
+    --fade: 0px;
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    /* Only words that are longer than a narrow column break inside. */
+    hyphenate-limit-chars: 12 5 4;
+    scrollbar-color: color-mix(in oklab, var(--ink) 24%, transparent) transparent;
+  }
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+  * {
+    border-color: var(--line);
+    scrollbar-width: thin;
+  }
+  button:not(:disabled),
+  [role='menuitem'],
+  [role='option'] {
+    cursor: pointer;
+  }
+  /* Neutral on purpose: amber already means picked. */
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 40%, transparent);
+  }
+  ::placeholder {
+    color: var(--quiet);
+    opacity: 1;
+  }
+}
+
+/* A card: one step above the page, with light on its upper edge. */
+@utility panel {
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: linear-gradient(
+      to bottom right,
+      light-dark(oklch(0.955 0.006 85), oklch(0.283 0 0)),
+      light-dark(oklch(0.935 0.007 85), oklch(0.24 0 0)) min(100%, 60rem)
+    )
+    var(--card);
+  box-shadow:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.05)),
+    0 1px 3px light-dark(rgb(70 50 20 / 0.09), rgb(0 0 0 / 0.16));
+}
+/* A tray inside a panel. Its content lies one step lower. */
+@utility tray {
+  border: 1px solid color-mix(in oklab, var(--line) 85%, transparent);
+  border-radius: 0.5rem;
+  background: light-dark(var(--well), oklch(0.212 0 0));
+  box-shadow: inset 0 1px 3px light-dark(rgb(70 50 20 / 0.08), rgb(0 0 0 / 0.3));
+}
+/* A softer card for overviews, lit from the upper left. */
+@utility sheen {
+  border: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
+  border-radius: 0.75rem;
+  background: linear-gradient(
+    to bottom right,
+    light-dark(var(--card), oklch(0.262 0 0)),
+    light-dark(var(--well), oklch(0.222 0 0))
+  );
+}
+/* Fades out at the bottom while there is more to scroll to. */
+@utility fade-below {
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to top, transparent, black var(--fade));
+    animation: fade linear both;
+    animation-duration: auto !important;
+    animation-timeline: scroll(self);
+  }
+}
+/* A text field that is not in use fades out below its first lines, but its frame stays. */
+@utility fade-lines {
+  --all: linear-gradient(black, black);
+  mask:
+    linear-gradient(black 3rem, transparent 5.5rem) padding-box,
+    var(--all) padding-box,
+    var(--all);
+  mask-composite: add, exclude;
+}
+/* Text, border and fill in the color of a game term. */
+@utility tinted {
+  background-color: color-mix(in oklab, var(--color-tone) var(--tint), transparent);
+}
+
+@utility toned {
+  color: var(--tone, var(--ink));
+  background: color-mix(in oklab, var(--tone, var(--ink)) 11%, transparent);
+  border: 1px solid color-mix(in oklab, var(--tone, var(--ink)) 26%, transparent);
+}
+@utility noise {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* The amber square behind the logo. */
+@utility emblem {
+  color: var(--on-accent);
+  background: linear-gradient(
+    to bottom right,
+    var(--accent),
+    color-mix(in oklab, var(--accent) 78%, black)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 6px 18px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+/* Perks of a trash roll light up in the color of trash, because nobody wants them. */
+[data-verdict='trash'] {
+  --accent: var(--trash-fill);
+  --accent-ink: var(--trash);
+  --accent-line: var(--trash);
+}
+
+/*
+ * A perk is a round symbol. The first choice of a column is a filled disc, its alternatives only
+ * have a ring. The symbol itself keeps its color, as in the game.
+ */
+@layer components {
+  .perk {
+    /* Its filtered symbol would otherwise cover the next perk in an overlapping row. */
+    isolation: isolate;
+    background: light-dark(oklch(0.835 0.009 85), oklch(0.34 0 0));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 12%, transparent);
+    transition:
+      background-color 140ms ease-out,
+      box-shadow 140ms ease-out;
+  }
+  .perk[data-lit='first'] {
+    background: linear-gradient(
+      165deg,
+      light-dark(
+        oklch(from var(--accent) calc(l + 0.03) c h),
+        oklch(from var(--accent) calc(l - 0.09) c calc(h - 6))
+      ),
+      light-dark(
+        oklch(from var(--accent) calc(l - 0.05) c calc(h - 6)),
+        oklch(from var(--accent) calc(l - 0.22) calc(c - 0.03) calc(h - 14))
+      )
+    );
+    box-shadow:
+      inset 0 0 0 1.5px light-dark(oklch(from var(--accent) calc(l - 0.14) c h), var(--accent)),
+      0 1px 4px light-dark(rgb(70 50 20 / 0.2), rgb(0 0 0 / 0.4));
+  }
+  .perk[data-lit='other'] {
+    background: light-dark(oklch(0.93 0.02 80), oklch(0.27 0.02 70));
+    box-shadow: inset 0 0 0 1.5px
+      light-dark(oklch(from var(--accent) calc(l - 0.14) c h), var(--accent));
+  }
+
+  /*
+   * The height of a perk's row decides how large its symbol and its name are. On large screens the
+   * board shares out the height of the window, see `useFit`.
+   */
+  .perk-row {
+    --perk: min(calc(var(--row, 3rem) - 0.25rem), 3rem);
+    /* Where a number lies on the symbol. */
+    --badge: calc(var(--perk) - 0.5rem);
+    min-height: var(--row, 3rem);
+  }
+  .perk-name {
+    font-size: var(--text-small);
+    line-height: 1.125rem;
+    font-weight: 500;
+  }
+  [data-rows='large'] .perk-name {
+    font-size: var(--text-perk);
+    line-height: var(--text-perk--line-height);
+  }
+  @container column (width < 11.5rem) {
+    .perk-row {
+      --perk: min(calc(var(--row, 3rem) - 0.25rem), 2.5rem);
+    }
+    [data-rows] .perk-name {
+      font-size: var(--text-small);
+      line-height: 1.125rem;
+    }
+  }
+  @container column (width < 9.5rem) {
+    .perk-row {
+      --perk: min(calc(var(--row, 3rem) - 0.25rem), 2.25rem);
+      --badge: calc(var(--perk) - 0.625rem);
+    }
+    [data-rows] .perk-name,
+    .perk-name {
+      font-size: var(--text-note);
+      line-height: 1.0625rem;
+    }
+  }
+  /* Two lines have to fit into it. */
+  [data-rows='small'] .perk-name {
+    font-size: var(--text-note);
+    line-height: 0.9375rem;
+  }
+  /* A name above a note. Together they fit into a row even if the name takes two lines. */
+  .perk-noted {
+    @apply line-clamp-2;
+    line-height: 1rem;
+  }
+  .perk-status {
+    font-size: var(--text-note);
+    line-height: 0.875rem;
+  }
+  [data-flat]:not([data-rows='small']) .perk-noted {
+    @apply line-clamp-1;
+  }
+  [data-rows='small'] .perk-status {
+    @apply sr-only;
+  }
+
+  /* The row of a perk on the board. */
+  .perk-row[data-lit='first'] {
+    background: linear-gradient(
+      90deg,
+      light-dark(rgb(from var(--accent) r g b / 0.42), rgb(from var(--accent) r g b / 0.27)),
+      light-dark(rgb(from var(--accent) r g b / 0.2), rgb(from var(--accent) r g b / 0.1))
+    );
+  }
+  .perk-row[data-lit='other'] {
+    background: light-dark(
+      rgb(from var(--accent) r g b / 0.16),
+      rgb(from var(--accent) r g b / 0.09)
+    );
+  }
+  /* What another roll asks for, while the pointer is on its card. */
+  .perk-row[data-compared]:not(:focus-visible) {
+    outline: 1.5px solid color-mix(in oklab, var(--ink) 55%, transparent);
+    outline-offset: -1px;
+    animation: compare 120ms ease-out 80ms backwards;
+  }
+  @keyframes compare {
+    from {
+      outline-color: transparent;
+    }
+  }
+
+  /* What a test copy has. Four corners, because a whole frame already means picked. */
+  [data-mark] {
+    --mark: var(--ink);
+  }
+  [data-mark='good'] {
+    --mark: var(--good);
+  }
+  [data-mark='trash'] {
+    --mark: var(--trash);
+  }
+  .perk-row[data-mark]:not([data-lit]) {
+    background: color-mix(in oklab, var(--mark) 9%, transparent);
+  }
+  .perk-row[data-mark]::after {
+    --corner: linear-gradient(black, black) no-repeat;
+    content: '';
+    position: absolute;
+    inset: -2px;
+    pointer-events: none;
+    border: 2px solid var(--mark);
+    border-radius: 0.5rem;
+    mask:
+      var(--corner) 0 0 / 0.75rem 0.75rem,
+      var(--corner) 100% 0 / 0.75rem 0.75rem,
+      var(--corner) 0 100% / 0.75rem 0.75rem,
+      var(--corner) 100% 100% / 0.75rem 0.75rem;
+    animation: lock 220ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  }
+  @keyframes lock {
+    from {
+      opacity: 0;
+      inset: -8px;
+    }
+  }
+}
+
+/* From the table to a weapon: the icon travels, the rest fades. Nothing waits for it. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 130ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

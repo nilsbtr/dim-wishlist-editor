@@ -486,6 +486,18 @@
     font-size: var(--text-note);
     line-height: 0.9375rem;
   }
+  /* A name above a note. Together they fit into a row even if the name takes two lines. */
+  .perk-noted {
+    @apply line-clamp-2;
+    line-height: 1rem;
+  }
+  .perk-status {
+    font-size: var(--text-note);
+    line-height: 0.875rem;
+  }
+  [data-flat]:not([data-rows='small']) .perk-noted {
+    @apply line-clamp-1;
+  }
   [data-rows='small'] .perk-status {
     @apply sr-only;
   }

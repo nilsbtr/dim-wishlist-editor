@@ -95,7 +95,7 @@ export function PerkFace(props: PerkFaceProps) {
       <span className="perk-name min-w-0 tracking-[-0.01em]">
         <span
           className={cx(
-            status && !isQuiet ? 'block truncate' : 'line-clamp-2',
+            status && !isQuiet ? 'perk-noted' : 'line-clamp-2',
             faded ? 'text-quiet' : !lit && 'text-ink/85 group-hover:text-ink',
             lit === 'first' && 'font-semibold',
             // They can be wider than a narrow column.
@@ -107,9 +107,7 @@ export function PerkFace(props: PerkFaceProps) {
         </span>
         {status && (
           <span
-            className={
-              isQuiet ? 'sr-only' : 'perk-status block truncate text-note font-normal text-quiet'
-            }
+            className={isQuiet ? 'sr-only' : 'perk-status block truncate font-normal text-quiet'}
           >
             {' '}
             {status}
@@ -117,7 +115,8 @@ export function PerkFace(props: PerkFaceProps) {
         )}
       </span>
       {picked.length > 1 && lit && (
-        <Rank className="ml-auto @max-[11.5rem]/column:absolute @max-[11.5rem]/column:bottom-0.5 @max-[11.5rem]/column:left-(--badge)">
+        // On phones two perks share the width of a column.
+        <Rank className="ml-auto max-sm:absolute max-sm:bottom-0.5 max-sm:left-(--badge) @max-[11.5rem]/column:absolute @max-[11.5rem]/column:bottom-0.5 @max-[11.5rem]/column:left-(--badge)">
           {rank + 1}
         </Rank>
       )}

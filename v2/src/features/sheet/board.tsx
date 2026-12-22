@@ -246,6 +246,8 @@ const [LOWEST, HIGHEST] = [31, 52]
 const SCROLLING = 38
 /** Fingers never get less than this. */
 const TOUCH = 44
+/** A name of two lines and the note below it. */
+const NOTED = 46
 /** Of the panel around the board. */
 const BORDERS = 2
 
@@ -268,6 +270,7 @@ function fit(area: Element, below: Element, counts: number[]) {
   if (isSmallScreen()) {
     board.style.removeProperty('--row')
     delete board.dataset.rows
+    delete board.dataset.flat
     return lines.size > 1
   }
   const [count, height] = [...lines.values()].reduce(([a, b], [c, d]) => [a + c, b + d])
@@ -287,6 +290,7 @@ function fit(area: Element, below: Element, counts: number[]) {
   const row = share < lowest ? scrolling : Math.min(share, HIGHEST)
   board.style.setProperty('--row', `${row}px`)
   board.dataset.rows = row < 40 ? 'small' : row < 48 ? 'medium' : 'large'
+  board.toggleAttribute('data-flat', row < NOTED)
   return lines.size > 1 && share < lowest
 }
 

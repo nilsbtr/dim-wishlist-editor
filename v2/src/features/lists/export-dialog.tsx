@@ -94,8 +94,8 @@ function ExportForm({ armory, session }: { armory: Armory; session: ListSession 
             checked={list.options.duplicates}
             onChange={(duplicates) => setOptions({ duplicates })}
           >
-            Some weapons exist more than once in the same release. DIM tells them apart, so your
-            rolls are added to each of them.
+            Some weapons exist more than once in a release, for example as a holofoil. DIM tells
+            them apart, so your rolls are added to each of them.
           </Option>
           <div className="mt-5 rounded-lg border bg-well p-4 text-small">
             <p className="font-medium">Load it in DIM</p>

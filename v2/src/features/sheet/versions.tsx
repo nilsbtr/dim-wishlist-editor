@@ -96,7 +96,7 @@ export function Versions(props: VersionsProps) {
                     </button>
                     <p className="text-note text-quiet">
                       {covered.includes(version)
-                        ? `Duplicate${distinctionOf(armory, version)}. Your rolls count for it too.`
+                        ? `${describeDuplicate(armory, weapon, version)}. Your rolls count for it too.`
                         : (results[version.hash] ?? describeVersion(armory, version, sheets))}
                     </p>
                   </div>
@@ -120,9 +120,11 @@ export function Versions(props: VersionsProps) {
   )
 }
 
-function distinctionOf(armory: Armory, { hash }: CatalogWeapon) {
-  const distinction = armory.distinction(hash)
-  return distinction ? ` ${distinction}` : ''
+function describeDuplicate(armory: Armory, weapon: number, { hash, tags }: CatalogWeapon) {
+  const fromHolofoil = armory.weapon(weapon)?.tags?.includes('holofoil')
+  const plain = fromHolofoil ? 'Normal version' : 'Same weapon'
+  const name = tags?.includes('holofoil') ? 'Holofoil' : plain
+  return [name, armory.distinction(hash)].filter(Boolean).join(' ')
 }
 
 function describeVersion(armory: Armory, version: CatalogWeapon, sheets: Sheets) {

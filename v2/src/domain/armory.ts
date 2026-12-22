@@ -103,18 +103,19 @@ export class Armory {
    * a holofoil in several colors. Players see one weapon, DIM sees several.
    */
   duplicatesOf(hash: number): CatalogWeapon[] {
-    const { name, release, tags } = this.weapon(hash) ?? {}
-    return this.versionsOf(hash).filter(
-      (other) =>
-        other.name === name &&
-        other.release === release &&
-        other.tags?.includes('holofoil') === tags?.includes('holofoil'),
-    )
+    const { name, release } = this.weapon(hash) ?? {}
+    return this.versionsOf(hash).filter((other) => other.name === name && other.release === release)
   }
 
-  /** Names a perk that tells a weapon apart from its duplicates, usually its origin trait. */
+  /**
+   * Names a perk that tells a weapon apart from duplicates with the same looks, usually its origin
+   * trait.
+   */
   distinction(hash: number): string | undefined {
-    const duplicates = this.duplicatesOf(hash)
+    const isHolofoil = ({ tags }: CatalogWeapon) => tags?.includes('holofoil') ?? false
+    const duplicates = this.duplicatesOf(hash).filter(
+      (other) => isHolofoil(other) === isHolofoil(this.weapon(hash)!),
+    )
     if (duplicates.length === 0) return undefined
     const mine = this.#perkNames(hash)
     const others = duplicates.map((duplicate) => this.#perkNames(duplicate.hash))

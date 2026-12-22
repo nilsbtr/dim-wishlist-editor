@@ -178,12 +178,12 @@ describe('duplicate weapons', () => {
     expect(found(text, without, 0)).toBeUndefined()
   })
 
-  it('are all colors of a holofoil, but no other version', () => {
+  it('are the normal version and all colors of the holofoil, but no other release', () => {
     const heron = armory.catalog.weapons.find(
-      ({ name, tags }) => name === 'The Heron' && tags?.includes('holofoil'),
+      ({ name, tags }) => name === 'The Heron' && !tags?.includes('holofoil'),
     )!
-    expect(armory.duplicatesOf(heron.hash)).toHaveLength(3)
-    expect(exported([wish(heron.hash, 0)], shared).duplicates).toBe(3)
+    expect(armory.duplicatesOf(heron.hash)).toHaveLength(4)
+    expect(exported([wish(heron.hash, 0)], shared).duplicates).toBe(4)
     expect(armory.versionsOf(FATEBRINGER).length).toBeGreaterThan(0)
     expect(exported([roll({ 2: [0] })], shared).duplicates).toBe(0)
   })

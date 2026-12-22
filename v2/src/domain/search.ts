@@ -145,6 +145,15 @@ export class WeaponSearch {
     return fits(0, []) ? [...new Set(found.flat(2))] : undefined
   }
 
+  /** Perks of one weapon that the search text asks for, also if the weapon matched by name. */
+  perksIn(weapon: number, text: string): number[] {
+    const wanted = new Set(this.#terms(text).flatMap(({ perks }) => [...perks]))
+    return this.#armory
+      .columns(weapon)
+      .flatMap(({ options }) => options.flatMap(({ hashes }) => hashes))
+      .filter((hash) => wanted.has(hash))
+  }
+
   find(text: string, { filters = {}, unlikely = false, sort = 'newest' }: SearchOptions = {}) {
     const terms = this.#terms(text)
     const query = terms.flatMap(({ words }) => words)

@@ -47,6 +47,8 @@ export default defineConfig(({ mode }) => ({
       'unicorn/consistent-function-scoping': 'off',
       // Files and network answers are typed where they are read.
       'typescript/no-unsafe-type-assertion': 'off',
+      // Our groups are buttons that belong together, not form fields.
+      'jsx-a11y/prefer-tag-over-role': 'off',
       // The second argument of expect() is the message shown on failure.
       'vitest/valid-expect': ['error', { maxArgs: 2 }],
       'import/no-unassigned-import': ['error', { allow: ['**/*.css'] }],

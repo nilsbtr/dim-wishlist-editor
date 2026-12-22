@@ -158,6 +158,12 @@ describe('armory', () => {
     expect(armory.versionsOf(1)).toEqual([])
   })
 
+  it('tells apart weapons that look the same', () => {
+    expect(armory.distinction(2920548486)).toBe('with Accelerated Assault')
+    expect(armory.distinction(739029153)).toBe('without Accelerated Assault')
+    expect(armory.distinction(FATEBRINGER.new)).toBeUndefined()
+  })
+
   it('never shows the same perk twice in a column', () => {
     for (const { hash } of armory.catalog.weapons)
       for (const { options } of armory.columns(hash))

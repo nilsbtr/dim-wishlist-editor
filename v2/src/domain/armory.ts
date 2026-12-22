@@ -97,6 +97,32 @@ export class Armory {
       .filter((other) => other.hash !== hash)
       .toSorted((a, b) => b.release - a.release || a.name.localeCompare(b.name))
   }
+
+  /**
+   * Some releases contain two items that share name and looks, but not every perk. This names a perk
+   * that tells this one apart, usually its origin trait.
+   */
+  distinction(hash: number): string | undefined {
+    const { name, release, tags } = this.weapon(hash) ?? {}
+    const twins = this.versionsOf(hash).filter(
+      (other) =>
+        other.name === name &&
+        other.release === release &&
+        other.tags?.includes('holofoil') === tags?.includes('holofoil'),
+    )
+    if (twins.length === 0) return undefined
+    const mine = this.#perkNames(hash)
+    const others = twins.map((twin) => this.#perkNames(twin.hash))
+    const only = [...mine].find((perk) => others.every((names) => !names.has(perk)))
+    if (only) return `with ${only}`
+    const missing = [...others[0]!].find((perk) => !mine.has(perk))
+    return missing && `without ${missing}`
+  }
+
+  #perkNames(hash: number) {
+    const options = this.columns(hash).flatMap((column) => column.options)
+    return new Set(options.filter(({ status }) => status !== 'unlikely').map(({ name }) => name))
+  }
 }
 
 const familyOf = (weapon: CatalogWeapon) =>

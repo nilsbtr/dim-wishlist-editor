@@ -1,2 +1,117 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/archivo/wdth.css';
+
+/*
+ * Color always means something in the game, so there is no brand color. Buttons and selection use
+ * ink. `theme.test.ts` checks the contrast of every pair used for text.
+ */
+@custom-variant dark {
+  :root[data-theme='dark'] & {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) & {
+      @slot;
+    }
+  }
+}
+
+@theme {
+  --color-*: initial;
+  --color-ground: light-dark(#dfe5e7, #262c31);
+  --color-raised: light-dark(#f4f7f7, #313940);
+  --color-ink: light-dark(#1b2226, #edf1f2);
+  --color-quiet: light-dark(#4c5960, #a9b4ba);
+  --color-line: light-dark(#c3ccd0, #47525a);
+
+  --color-good: light-dark(#1f6799, #74b1e0);
+  --color-good-disc: #4887ba;
+  --color-trash: light-dark(#a9401f, #ec906f);
+  --color-trash-disc: #cc6243;
+  --color-disc: light-dark(#62717a, #4a555d);
+  --color-glyph: #fff;
+  --color-enhanced: light-dark(#765a00, #f3cf55);
+
+  --color-arc: light-dark(#0e6875, #7fdcea);
+  --color-solar: light-dark(#a04209, #f7a35c);
+  --color-void: light-dark(#7440a8, #c9a5ec);
+  --color-stasis: light-dark(#2f55c0, #a0b4ff);
+  --color-strand: light-dark(#16703a, #6fdc97);
+
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --text-*: initial;
+  --text-note: 0.75rem;
+  --text-note--line-height: 1rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.375rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.625rem;
+  --text-name: 1.875rem;
+  --text-name--line-height: 2.125rem;
+
+  --shadow-*: initial;
+  --shadow-float: 0 0 0 1px var(--color-line), 0 12px 32px rgb(10 16 20 / 0.28);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  [role='menuitem'],
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-ink);
+    color: var(--color-ground);
+  }
+}
+
+/* A new piece of thread draws itself, but only in answer to a click. */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes grow {
+  from {
+    scale: 0 1;
+  }
+}
+@utility animate-draw {
+  stroke-dasharray: 1;
+  animation: draw 180ms ease-out;
+}
+@utility animate-grow {
+  transform-origin: left;
+  animation: grow 120ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

@@ -1,0 +1,70 @@
+name: Weapon data
+
+# Looks for a new Destiny manifest every day and proposes the new dataset as a pull request.
+# If validation fails there is no pull request, and GitHub mails the failed run to the owner.
+on:
+  schedule:
+    - cron: '30 18 * * *' # after the daily reset
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: weapon-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Compare versions
+        id: version
+        run: |
+          live=$(node pipeline/fetch.ts --version)
+          ours=$(jq -r .version data/catalog.json)
+          echo "Live $live, committed $ours"
+          # Mondays also pick up newly observed perks for weapons that are already known.
+          if [ "$live" != "$ours" ] || [ "$(date -u +%u)" = 1 ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the dataset
+        if: steps.version.outputs.run
+        id: build
+        run: |
+          node pipeline/fetch.ts --evidence
+          node pipeline/build.ts
+          node pipeline/changes.ts > "$RUNNER_TEMP/changes.md"
+          if [ -s "$RUNNER_TEMP/changes.md" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: pnpm/action-setup@v6
+        if: steps.build.outputs.changed
+      - name: Test
+        # Pull requests opened by a workflow do not start other workflows, so the tests run here.
+        if: steps.build.outputs.changed
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+
+      - name: Open or update the pull request
+        if: steps.build.outputs.changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=data/manifest-update
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C "$branch"
+          git add data pipeline/evidence
+          git commit -m "Update weapon data"
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head "$branch" --title "Update weapon data" --body-file "$RUNNER_TEMP/changes.md"
+          else
+            gh pr edit "$branch" --body-file "$RUNNER_TEMP/changes.md"
+          fi

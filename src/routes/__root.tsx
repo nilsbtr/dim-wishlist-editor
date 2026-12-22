@@ -1,104 +1,75 @@
-import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
-import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createRootRouteWithContext,
+  HeadContent,
+  Link,
+  Outlet,
+  ScriptOnce,
+  Scripts,
+} from '@tanstack/react-router'
+import { Compass } from 'lucide-react'
+import type { ReactNode } from 'react'
 
-import { TanStackDevtools } from "@tanstack/react-devtools";
-import type { QueryClient } from "@tanstack/react-query";
-import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
+import { buttonClass } from '#/ui/button.tsx'
+import { MissingPage } from '#/ui/surfaces.tsx'
+import { themeScript } from '#/ui/theme-switch.tsx'
+import css from '#/ui/theme.css?url'
 
-import { AppHeader } from "@/components/layout/app-header";
-import { Toaster } from "@/components/ui/sonner";
-
-import appCss from "../styles.css?url";
-
-interface RouterContext {
-  queryClient: QueryClient;
-}
-
-export const Route = createRootRouteWithContext<RouterContext>()({
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
+      { charSet: 'utf-8' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { title: 'DIM Wishlist Editor' },
       {
-        charSet: "utf-8",
-      },
-      {
-        name: "viewport",
-        content: "width=device-width, initial-scale=1",
-      },
-      {
-        title: "DIM Wishlist Editor",
-      },
-      {
-        name: "description",
-        content: "Create and manage wishlists for Destiny Item Manager",
+        name: 'description',
+        content:
+          'Create and edit weapon wishlists for Destiny Item Manager, right in your browser.',
       },
     ],
     links: [
-      {
-        rel: "icon",
-        type: "image/svg+xml",
-        href: "/logo-white.svg",
-      },
-      {
-        rel: "preconnect",
-        href: "https://fonts.googleapis.com",
-      },
-      {
-        rel: "preconnect",
-        href: "https://fonts.gstatic.com",
-        crossOrigin: "anonymous",
-      },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:wght@400;600;700&display=swap",
-      },
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
+      { rel: 'stylesheet', href: css },
+      { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
     ],
   }),
+  shellComponent: Shell,
+  component: Root,
+  notFoundComponent: () => (
+    <MissingPage
+      icon={Compass}
+      title="This page does not exist"
+      actions={
+        <Link to="/" className={buttonClass({ look: 'primary' })}>
+          Go home
+        </Link>
+      }
+    >
+      Not even a blue dropped here. The link may be old or mistyped.
+    </MissingPage>
+  ),
+})
 
-  component: RootComponent,
-  shellComponent: RootDocument,
-});
-
-function RootComponent() {
+function Shell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col">
-      <AppHeader />
-      <main className="flex-1">
-        <Outlet />
-      </main>
-      <Toaster position="bottom-right" />
-    </div>
-  );
-}
-
-function RootDocument({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="en" className="dark">
+    // The theme script sets an attribute here before React starts.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <ScriptOnce>{themeScript}</ScriptOnce>
         <HeadContent />
       </head>
       <body>
         {children}
-        <TanStackDevtools
-          config={{
-            position: "bottom-right",
-          }}
-          plugins={[
-            {
-              name: "Tanstack Router",
-              render: <TanStackRouterDevtoolsPanel />,
-            },
-            {
-              name: "Tanstack Query",
-              render: <ReactQueryDevtoolsPanel />,
-            },
-          ]}
-        />
         <Scripts />
       </body>
     </html>
-  );
+  )
+}
+
+function Root() {
+  const { queryClient } = Route.useRouteContext()
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Outlet />
+    </QueryClientProvider>
+  )
 }

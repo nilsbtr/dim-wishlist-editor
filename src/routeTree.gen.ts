@@ -10,73 +10,112 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as EditIndexRouteImport } from './routes/edit/index'
-import { Route as EditWishlistIdIndexRouteImport } from './routes/edit/$wishlistId/index'
-import { Route as EditWishlistIdWeaponHashRouteImport } from './routes/edit/$wishlistId/weapon/$hash'
+import { Route as ListsIndexRouteImport } from './routes/lists.index'
+import { Route as ListsListIdRouteImport } from './routes/lists.$listId'
+import { Route as AuthGithubIndexRouteImport } from './routes/auth.github.index'
+import { Route as AuthGithubCallbackRouteImport } from './routes/auth.github.callback'
+import { Route as ListsListIdIndexRouteImport } from './routes/lists.$listId.index'
+import { Route as ListsListIdWeaponsWeaponRouteImport } from './routes/lists.$listId.weapons.$weapon'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EditIndexRoute = EditIndexRouteImport.update({
-  id: '/edit/',
-  path: '/edit/',
+const ListsIndexRoute = ListsIndexRouteImport.update({
+  id: '/lists/',
+  path: '/lists/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EditWishlistIdIndexRoute = EditWishlistIdIndexRouteImport.update({
-  id: '/edit/$wishlistId/',
-  path: '/edit/$wishlistId/',
+const ListsListIdRoute = ListsListIdRouteImport.update({
+  id: '/lists/$listId',
+  path: '/lists/$listId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EditWishlistIdWeaponHashRoute =
-  EditWishlistIdWeaponHashRouteImport.update({
-    id: '/edit/$wishlistId/weapon/$hash',
-    path: '/edit/$wishlistId/weapon/$hash',
-    getParentRoute: () => rootRouteImport,
+const AuthGithubIndexRoute = AuthGithubIndexRouteImport.update({
+  id: '/auth/github/',
+  path: '/auth/github/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthGithubCallbackRoute = AuthGithubCallbackRouteImport.update({
+  id: '/auth/github/callback',
+  path: '/auth/github/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ListsListIdIndexRoute = ListsListIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ListsListIdRoute,
+} as any)
+const ListsListIdWeaponsWeaponRoute =
+  ListsListIdWeaponsWeaponRouteImport.update({
+    id: '/weapons/$weapon',
+    path: '/weapons/$weapon',
+    getParentRoute: () => ListsListIdRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/edit/': typeof EditIndexRoute
-  '/edit/$wishlistId/': typeof EditWishlistIdIndexRoute
-  '/edit/$wishlistId/weapon/$hash': typeof EditWishlistIdWeaponHashRoute
+  '/lists/$listId': typeof ListsListIdRouteWithChildren
+  '/lists/': typeof ListsIndexRoute
+  '/auth/github/callback': typeof AuthGithubCallbackRoute
+  '/auth/github/': typeof AuthGithubIndexRoute
+  '/lists/$listId/': typeof ListsListIdIndexRoute
+  '/lists/$listId/weapons/$weapon': typeof ListsListIdWeaponsWeaponRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/edit': typeof EditIndexRoute
-  '/edit/$wishlistId': typeof EditWishlistIdIndexRoute
-  '/edit/$wishlistId/weapon/$hash': typeof EditWishlistIdWeaponHashRoute
+  '/lists': typeof ListsIndexRoute
+  '/auth/github/callback': typeof AuthGithubCallbackRoute
+  '/auth/github': typeof AuthGithubIndexRoute
+  '/lists/$listId': typeof ListsListIdIndexRoute
+  '/lists/$listId/weapons/$weapon': typeof ListsListIdWeaponsWeaponRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/edit/': typeof EditIndexRoute
-  '/edit/$wishlistId/': typeof EditWishlistIdIndexRoute
-  '/edit/$wishlistId/weapon/$hash': typeof EditWishlistIdWeaponHashRoute
+  '/lists/$listId': typeof ListsListIdRouteWithChildren
+  '/lists/': typeof ListsIndexRoute
+  '/auth/github/callback': typeof AuthGithubCallbackRoute
+  '/auth/github/': typeof AuthGithubIndexRoute
+  '/lists/$listId/': typeof ListsListIdIndexRoute
+  '/lists/$listId/weapons/$weapon': typeof ListsListIdWeaponsWeaponRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/edit/'
-    | '/edit/$wishlistId/'
-    | '/edit/$wishlistId/weapon/$hash'
+    | '/lists/$listId'
+    | '/lists/'
+    | '/auth/github/callback'
+    | '/auth/github/'
+    | '/lists/$listId/'
+    | '/lists/$listId/weapons/$weapon'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/edit' | '/edit/$wishlistId' | '/edit/$wishlistId/weapon/$hash'
+  to:
+    | '/'
+    | '/lists'
+    | '/auth/github/callback'
+    | '/auth/github'
+    | '/lists/$listId'
+    | '/lists/$listId/weapons/$weapon'
   id:
     | '__root__'
     | '/'
-    | '/edit/'
-    | '/edit/$wishlistId/'
-    | '/edit/$wishlistId/weapon/$hash'
+    | '/lists/$listId'
+    | '/lists/'
+    | '/auth/github/callback'
+    | '/auth/github/'
+    | '/lists/$listId/'
+    | '/lists/$listId/weapons/$weapon'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  EditIndexRoute: typeof EditIndexRoute
-  EditWishlistIdIndexRoute: typeof EditWishlistIdIndexRoute
-  EditWishlistIdWeaponHashRoute: typeof EditWishlistIdWeaponHashRoute
+  ListsListIdRoute: typeof ListsListIdRouteWithChildren
+  ListsIndexRoute: typeof ListsIndexRoute
+  AuthGithubCallbackRoute: typeof AuthGithubCallbackRoute
+  AuthGithubIndexRoute: typeof AuthGithubIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -88,35 +127,71 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/edit/': {
-      id: '/edit/'
-      path: '/edit'
-      fullPath: '/edit/'
-      preLoaderRoute: typeof EditIndexRouteImport
+    '/lists/': {
+      id: '/lists/'
+      path: '/lists'
+      fullPath: '/lists/'
+      preLoaderRoute: typeof ListsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/edit/$wishlistId/': {
-      id: '/edit/$wishlistId/'
-      path: '/edit/$wishlistId'
-      fullPath: '/edit/$wishlistId/'
-      preLoaderRoute: typeof EditWishlistIdIndexRouteImport
+    '/lists/$listId': {
+      id: '/lists/$listId'
+      path: '/lists/$listId'
+      fullPath: '/lists/$listId'
+      preLoaderRoute: typeof ListsListIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/edit/$wishlistId/weapon/$hash': {
-      id: '/edit/$wishlistId/weapon/$hash'
-      path: '/edit/$wishlistId/weapon/$hash'
-      fullPath: '/edit/$wishlistId/weapon/$hash'
-      preLoaderRoute: typeof EditWishlistIdWeaponHashRouteImport
+    '/auth/github/': {
+      id: '/auth/github/'
+      path: '/auth/github'
+      fullPath: '/auth/github/'
+      preLoaderRoute: typeof AuthGithubIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/auth/github/callback': {
+      id: '/auth/github/callback'
+      path: '/auth/github/callback'
+      fullPath: '/auth/github/callback'
+      preLoaderRoute: typeof AuthGithubCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lists/$listId/': {
+      id: '/lists/$listId/'
+      path: '/'
+      fullPath: '/lists/$listId/'
+      preLoaderRoute: typeof ListsListIdIndexRouteImport
+      parentRoute: typeof ListsListIdRoute
+    }
+    '/lists/$listId/weapons/$weapon': {
+      id: '/lists/$listId/weapons/$weapon'
+      path: '/weapons/$weapon'
+      fullPath: '/lists/$listId/weapons/$weapon'
+      preLoaderRoute: typeof ListsListIdWeaponsWeaponRouteImport
+      parentRoute: typeof ListsListIdRoute
     }
   }
 }
 
+interface ListsListIdRouteChildren {
+  ListsListIdIndexRoute: typeof ListsListIdIndexRoute
+  ListsListIdWeaponsWeaponRoute: typeof ListsListIdWeaponsWeaponRoute
+}
+
+const ListsListIdRouteChildren: ListsListIdRouteChildren = {
+  ListsListIdIndexRoute: ListsListIdIndexRoute,
+  ListsListIdWeaponsWeaponRoute: ListsListIdWeaponsWeaponRoute,
+}
+
+const ListsListIdRouteWithChildren = ListsListIdRoute._addFileChildren(
+  ListsListIdRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  EditIndexRoute: EditIndexRoute,
-  EditWishlistIdIndexRoute: EditWishlistIdIndexRoute,
-  EditWishlistIdWeaponHashRoute: EditWishlistIdWeaponHashRoute,
+  ListsListIdRoute: ListsListIdRouteWithChildren,
+  ListsIndexRoute: ListsIndexRoute,
+  AuthGithubCallbackRoute: AuthGithubCallbackRoute,
+  AuthGithubIndexRoute: AuthGithubIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,25 +1,31 @@
-import { createRouter } from "@tanstack/react-router";
-import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
+import { QueryClient } from '@tanstack/react-query'
+import { createRouter } from '@tanstack/react-router'
 
-// Import the generated route tree
-import { QueryClient } from "@tanstack/react-query";
+import { routeTree } from './routeTree.gen.ts'
+import { Loading } from './ui/loading.tsx'
 
-import { routeTree } from "./routeTree.gen";
-
-// Create a new router instance
-export const getRouter = () => {
-  const queryClient = new QueryClient();
-
-  const router = createRouter({
+export function getRouter() {
+  // The dataset only changes with a new deployment, so nothing goes stale while a tab is open.
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity } },
+  })
+  return createRouter({
     routeTree,
-    context: {
-      queryClient,
-    },
+    context: { queryClient },
+    defaultPreload: 'intent',
+    defaultPendingComponent: Loading,
+    // It may leave as soon as the page is ready.
+    defaultPendingMinMs: 0,
+    scrollRestoration: true,
+  })
+}
 
-    defaultPreload: "intent",
-  });
-
-  setupRouterSsrQueryIntegration({ router, queryClient: queryClient });
-
-  return router;
-};
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** The roll to open on the page of a weapon. */
+    roll?: string
+  }
+  interface Register {
+    router: ReturnType<typeof getRouter>
+  }
+}

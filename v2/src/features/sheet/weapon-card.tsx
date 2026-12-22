@@ -42,7 +42,7 @@ export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProp
         <Info
           about={frame.name}
           text={frame.description}
-          className="rounded-full min-[85rem]:hidden"
+          className="inline-flex rounded-full min-[85rem]:hidden"
         >
           <Badge>
             {frame.name}
@@ -54,7 +54,7 @@ export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProp
         <Info
           about="Champions"
           text={`It works against ${champions.join(' or ')} Champions without any mods.`}
-          className="rounded-full"
+          className="inline-flex rounded-full"
         >
           <Badge>
             Stuns {champions.join(', ')}

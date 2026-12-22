@@ -75,7 +75,7 @@ export function ExportButton({ armory, session }: { armory: Armory; session: Lis
         <Button
           look="primary"
           size="small"
-          className="relative ml-2 max-sm:ml-1 max-sm:px-2.5"
+          className="relative ml-2 max-sm:ml-1 max-sm:min-w-11 max-sm:justify-center max-sm:px-2.5"
           onClick={() => setOpen(true)}
         >
           <Download size={16} aria-hidden />

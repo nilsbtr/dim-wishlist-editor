@@ -55,6 +55,17 @@ export function QuickOpen({ open, onOpenChange, ...props }: QuickOpenProps) {
   )
 }
 
+/** Of several releases of a weapon, the one with rolls is most likely meant. */
+function ownFirst(hits: WeaponHit[], sheets: Sheets) {
+  const places = new Map<string, number>()
+  for (const [index, { weapon }] of hits.entries())
+    if (!places.has(weapon.name)) places.set(weapon.name, index)
+  const isOwn = ({ weapon }: WeaponHit) => Number(sheets.has(weapon.hash))
+  return hits.toSorted(
+    (a, b) => places.get(a.weapon.name)! - places.get(b.weapon.name)! || isOwn(b) - isOwn(a),
+  )
+}
+
 type ResultsProps = Omit<QuickOpenProps, 'open' | 'onOpenChange'>
 
 function Results(props: ResultsProps) {
@@ -63,7 +74,7 @@ function Results(props: ResultsProps) {
   // Never deferred: Enter right after the last letter must open what was typed.
   const corrected = search.correct(query)
   const found: WeaponHit[] = query.trim()
-    ? search.find(corrected ?? query)
+    ? ownFirst(search.find(corrected ?? query), sheets)
     : recent
         .flatMap((hash) => armory.weapon(hash) ?? [])
         .map((weapon) => ({ weapon, perks: [], asked: [] }))

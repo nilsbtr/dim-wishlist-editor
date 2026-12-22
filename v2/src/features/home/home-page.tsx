@@ -164,7 +164,8 @@ export function HomePage() {
             Import any list made for DIM, or a backup from this editor, and go on from there.
           </InfoCard>
           <InfoCard icon={MousePointerClick} title="No account needed">
-            Everything stays in your browser. Export a file whenever you want to share or keep it.
+            Everything is saved in this browser. Download a backup to keep a copy, or export a list
+            to share it.
           </InfoCard>
         </div>
 

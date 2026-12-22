@@ -6,7 +6,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
 import type { Armory } from '../../domain/armory.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import { plural, shortReleaseName } from '../../domain/labels.ts'
-import { findProblems, picksOf } from '../../domain/roll.ts'
+import { findProblems } from '../../domain/roll.ts'
 import { hasPicked, rollFor, type RollKind } from '../../domain/roll-filter.ts'
 import type { WeaponHit } from '../../domain/search.ts'
 import type { Roll } from '../../storage/db.ts'
@@ -342,19 +342,24 @@ interface SubtitleProps {
 /** The type, what tells look-alikes apart, and the perks that matched the search. */
 function Subtitle({ armory, weapon, perks, roll, isPicked, children }: SubtitleProps) {
   const distinction = armory.distinction(weapon.hash)
+  const hasTwin = armory.versionsOf(weapon.hash).some(({ name }) => name === weapon.name)
   const matched = [...new Set(perks.map((perk) => armory.plug(perk)!.name))].join(', ')
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-note">
       <span className={cx('flex min-w-0 items-center gap-1.5', roll && '@max-2xl:hidden')}>
         {children}
         {distinction && <span className="truncate">{distinction}</span>}
+        {/* Has its own column where there is room for it. */}
+        {!distinction && hasTwin && !roll && (
+          <span className="truncate @2xl:hidden">{shortReleaseName(weapon.release)}</span>
+        )}
         {/* In a wishlist the column with the rolls says it. */}
         {matched && !roll && (
           <span
             className={cx(
               'truncate font-medium text-accent-ink',
               // Every result has these perks, only one has the other.
-              distinction && '@max-2xl:hidden',
+              (distinction || hasTwin) && '@max-2xl:hidden',
             )}
           >
             {matched}
@@ -371,10 +376,7 @@ function Subtitle({ armory, weapon, perks, roll, isPicked, children }: SubtitleP
             <>
               <VerdictThumb verdict={roll.verdict} size={14} />
               <span className="truncate">
-                <RollNames
-                  picks={picksOf(armory.columns(weapon.hash), roll.perks)}
-                  wanted={perks}
-                />
+                <RollNames columns={armory.columns(weapon.hash)} roll={roll} wanted={perks} />
               </span>
             </>
           )}

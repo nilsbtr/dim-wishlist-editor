@@ -331,6 +331,10 @@ export async function duplicateList(id: string) {
   const session = await openSession(id)
   if (!session) return undefined
   const { list, sheets } = session.getState()
-  const { name, description, options, recent = [] } = list
-  return createList(`${name} copy`, { description, options, recent }, sheets)
+  const { description, options, recent = [] } = list
+  const names = new Set((await db.lists.toArray()).map(({ name }) => name))
+  const base = `${list.name} copy`
+  let name = base
+  for (let count = 2; names.has(name); count += 1) name = `${base} ${count}`
+  return createList(name, { description, options, recent }, sheets)
 }

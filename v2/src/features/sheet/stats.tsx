@@ -20,10 +20,9 @@ export function Stats({ stats, changed = [], className }: StatsProps) {
       {[...bars, ...numbers].map((stat) => (
         <div
           key={stat.hash}
-          className={cx(
-            'grid grid-cols-[1fr_auto] content-start gap-x-1.5 transition-opacity duration-150',
-            changed.length > 0 && !changed.includes(stat.name) && 'opacity-45',
-          )}
+          className={cx('group/stat grid grid-cols-[1fr_auto] content-start gap-x-1.5')}
+          // Text stays readable, so only its color steps back.
+          data-still={(changed.length > 0 && !changed.includes(stat.name)) || undefined}
         >
           <dt className="truncate text-quiet">
             <Name>{stat.name}</Name>
@@ -32,7 +31,7 @@ export function Stats({ stats, changed = [], className }: StatsProps) {
           {!stat.numeric && (
             <dd
               aria-hidden
-              className="relative col-span-2 mt-1 h-1 overflow-hidden rounded-full bg-ink/10"
+              className="relative col-span-2 mt-1 h-1 overflow-hidden rounded-full bg-ink/10 transition-opacity duration-150 group-data-still/stat:opacity-45"
             >
               <Bar {...stat} />
             </dd>
@@ -101,7 +100,12 @@ function Value({ base, low, high, conditional }: StatPreview) {
   const [loses, gains] = [low < base, high > base]
   const tone = loses && gains ? 'text-accent-ink' : loses ? 'text-trash' : gains && 'text-good'
   return (
-    <dd className={cx('font-medium whitespace-nowrap tabular-nums', tone)}>
+    <dd
+      className={cx(
+        'font-medium whitespace-nowrap tabular-nums group-data-still/stat:text-quiet',
+        tone,
+      )}
+    >
       {low === high ? low : `${low}\u2013${high}`}
       {conditional && (
         <Info about="This number" text={CONDITIONAL} side="top">

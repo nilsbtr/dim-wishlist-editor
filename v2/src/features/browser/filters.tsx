@@ -51,7 +51,7 @@ const pillClass = (tone?: string) =>
   cx(
     'flex h-8.5 items-center gap-1.5 rounded-md border bg-ink/4 px-2.25 pointer-coarse:h-11 pointer-coarse:px-3 text-note font-medium text-ink/85 transition-colors hover:border-ink/30 hover:bg-ink/8 hover:text-ink',
     tone
-      ? 'data-pressed:border-tone data-pressed:bg-tone/18 data-pressed:text-tone'
+      ? 'data-pressed:border-tone data-pressed:tinted data-pressed:text-tone'
       : 'data-pressed:border-accent-ink data-pressed:bg-accent/14 data-pressed:text-accent-ink',
   )
 

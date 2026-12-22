@@ -63,6 +63,8 @@ function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
   const content = contentOf({ list, sheets })
   const dim = serializeWishlist(armory, content)
   const isBackup = format === 'backup'
+  /** Another file has not been copied or downloaded yet. */
+  const version = `${format}-${list.updatedAt}`
   const text = () => (isBackup ? writeBackup(content) : dim.text)
   const setOptions = (options: Partial<ExportOptions>) =>
     session.setDetails({ options: { ...list.options, ...options } })
@@ -146,10 +148,9 @@ function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
               {!isBackup && <br />}
               {!isBackup && plural(dim.lines, 'line')}
             </p>
-            <CopyButton key={`copy-${format}`} text={text} disabled={isEmpty} />
+            <CopyButton key={`copy-${version}`} text={text} disabled={isEmpty} />
             <DoneButton
-              // Another file has not been downloaded yet.
-              key={format}
+              key={version}
               icon={Download}
               label="Download"
               done="Downloaded"
@@ -264,7 +265,7 @@ interface FormatCardProps {
 const FormatCard = ({ value, title, children }: FormatCardProps) => (
   <Toggle
     value={value}
-    className="rounded-lg border bg-ink/3 px-3.5 py-3 text-left transition-colors hover:border-ink/30 data-pressed:border-transparent data-pressed:picked max-sm:px-2 max-sm:text-center"
+    className="flex flex-col rounded-lg border bg-ink/3 px-3.5 py-3 text-left max-sm:items-center transition-colors hover:border-ink/30 data-pressed:border-transparent data-pressed:picked max-sm:px-2 max-sm:text-center"
   >
     <span className="block text-small font-semibold">{title}</span>
     <span className="mt-0.5 block text-note text-quiet max-sm:sr-only">{children}</span>

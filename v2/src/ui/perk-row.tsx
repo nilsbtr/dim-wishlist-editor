@@ -60,7 +60,7 @@ export function gridOf(columns: PerkColumn[]) {
 /** A perk that can be picked. Works on any button. */
 export const perkRowClass = (lit: boolean) =>
   cx(
-    'perk-row group relative flex min-h-(--row,2.75rem) w-full min-w-0 touch-manipulation items-center gap-2 rounded-md py-0.5 pr-0.5 pl-1.5 text-left transition-colors select-none focus-visible:outline-offset-0 @max-[9.5rem]/column:gap-1.5 @max-[9.5rem]/column:pl-1',
+    'perk-row group relative flex min-h-(--row,2.75rem) w-full min-w-0 touch-manipulation items-center gap-2 rounded-md py-0.5 pr-1.5 pl-1.5 text-left transition-colors select-none focus-visible:outline-offset-0 @max-[9.5rem]/column:gap-1.5 @max-[9.5rem]/column:pr-0.5 @max-[9.5rem]/column:pl-1',
     !lit && 'hover:bg-ink/7',
   )
 

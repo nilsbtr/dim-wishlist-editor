@@ -140,6 +140,7 @@ export function Board({ editor, wanted }: BoardProps) {
                       data-compared={isTesting ? undefined : other}
                       aria-pressed={lit !== undefined}
                       tabIndex={option === entrance ? 0 : -1}
+                      data-entrance={option === entrance || undefined}
                       onClick={() => {
                         setPopped(lit ? undefined : id)
                         pick(socket, option)

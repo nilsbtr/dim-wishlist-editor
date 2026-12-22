@@ -10,7 +10,11 @@ const LOOKS = {
   danger: 'bg-trash font-semibold text-ground hover:brightness-110',
   icon: 'aspect-square justify-center px-0! text-quiet pointer-coarse:aspect-auto pointer-coarse:w-10 hover:bg-ink/7 hover:text-ink',
 }
-const SIZES = { medium: 'h-10 px-4', small: 'h-9 px-3 pointer-coarse:h-11', tight: 'px-2' }
+const SIZES = {
+  medium: 'h-10 px-4 pointer-coarse:h-11',
+  small: 'h-9 px-3 pointer-coarse:h-11',
+  tight: 'px-2',
+}
 
 interface Look {
   look?: keyof typeof LOOKS

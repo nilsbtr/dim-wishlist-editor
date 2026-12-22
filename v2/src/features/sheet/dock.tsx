@@ -1,34 +1,22 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { ChevronUp, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
 import { flushSync } from 'react-dom'
 
-import { picksOf, titleOfPicks } from '../../domain/roll.ts'
+import { titleOf } from '../../domain/roll.ts'
 import { isForAll } from '../../domain/roll-filter.ts'
 import { Count, VerdictThumb } from '../../ui/badge.tsx'
 import { BottomSheet } from '../../ui/bottom-sheet.tsx'
 import { buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
-import { isSmallScreen } from '../../ui/screen.ts'
 import { Segmented } from '../../ui/segmented.tsx'
 import { Bench } from './bench.tsx'
-import { keepFocus, RollHead, RollList } from './roll-panel.tsx'
+import { keepFocus, notesField, RollHead, RollList } from './roll-panel.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
 /** The open roll at the bottom of a small screen. It pulls up to show all of them. */
 export function Dock({ editor }: { editor: RollEditor }) {
-  const { active, rolls, columns, perks, problems, test } = editor
-  const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState<'rolls' | 'stats'>('rolls')
-  // The key for it works here too, where the copy drops inside the drawer.
-  const [drop, setDrop] = useState(test.run?.id)
-  if (drop !== test.run?.id) {
-    setDrop(test.run?.id)
-    if (test.run && isSmallScreen()) {
-      setOpen(true)
-      setTab('stats')
-    }
-  }
+  const { active, rolls, columns, perks, problems, test, drawer, setDrawer } = editor
+  const { tab } = drawer
   const index = active ? rolls.indexOf(active) : -1
   const problem = problems[index]
   const state =
@@ -47,9 +35,9 @@ export function Dock({ editor }: { editor: RollEditor }) {
 
   return (
     <Drawer.Root
-      open={open}
+      open={drawer.open}
       onOpenChange={(next) => {
-        setOpen(next)
+        setDrawer({ ...drawer, open: next })
         // Without its reels nobody would ever learn what the copy is.
         if (!next && test.run && !test.settled) test.close()
       }}
@@ -74,9 +62,7 @@ export function Dock({ editor }: { editor: RollEditor }) {
           >
             {state && <TriangleAlert size={14} aria-hidden className="shrink-0" />}
             <span className="truncate">
-              {state ??
-                result ??
-                (active ? titleOfPicks(picksOf(columns, perks)) : 'Tap a perk to start it')}
+              {state ?? result ?? (active ? titleOf(columns, perks) : 'Tap a perk to start it')}
             </span>
           </span>
         </span>
@@ -85,12 +71,12 @@ export function Dock({ editor }: { editor: RollEditor }) {
           <ChevronUp size={18} aria-hidden className="text-quiet" />
         </span>
       </Drawer.Trigger>
-      <BottomSheet label="Rolls">
+      <BottomSheet label="Rolls and stats" {...(drawer.writing && { initialFocus: notesField })}>
         <div className="sticky top-0 z-4 -mx-4 flex items-center gap-2.5 bg-float px-4 py-3">
           <Segmented
             label="Show"
             value={tab}
-            onChange={setTab}
+            onChange={(next) => setDrawer({ open: true, tab: next })}
             className="min-w-0 grow"
             options={[
               {
@@ -110,7 +96,7 @@ export function Dock({ editor }: { editor: RollEditor }) {
                 // Picking its perks happens behind the drawer.
                 startNew: () => {
                   editor.startNew()
-                  setOpen(false)
+                  setDrawer({ open: false, tab })
                 },
               }}
               className="pb-3"
@@ -126,7 +112,7 @@ export function Dock({ editor }: { editor: RollEditor }) {
                 select: (id) => {
                   flushSync(() => {
                     editor.select(id)
-                    setTab('rolls')
+                    setDrawer({ open: true, tab: 'rolls' })
                   })
                   keepFocus()
                 },

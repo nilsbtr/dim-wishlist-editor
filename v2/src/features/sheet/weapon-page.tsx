@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
@@ -42,6 +42,8 @@ export function WeaponPage({ armory, search, session, weapon, params }: WeaponPa
   const versions = armory.versionsOf(hash)
   const recent = list.recent ?? []
   const { q: query } = params
+  /** The page before can lead to a certain roll. */
+  const asked = useLocation({ select: ({ state }) => state.roll })
 
   /** The table as it was, so that changes of a roll do not shuffle the weapons that follow. */
   const look = () => {
@@ -118,7 +120,7 @@ export function WeaponPage({ armory, search, session, weapon, params }: WeaponPa
             onClick={() => setSearching(true)}
             className={cx(
               fieldClass,
-              'block h-9 cursor-text! truncate pr-9 pl-8.5 text-left max-lg:w-9 max-lg:cursor-pointer! max-lg:border-transparent max-lg:bg-transparent max-lg:px-0',
+              'block h-9 cursor-text! truncate pr-9 pl-8.5 text-left max-lg:w-9 max-lg:cursor-pointer! pointer-coarse:h-11 max-lg:pointer-coarse:w-11 max-lg:border-transparent max-lg:bg-transparent max-lg:px-0',
               !query && 'text-quiet',
             )}
           >
@@ -159,7 +161,9 @@ export function WeaponPage({ armory, search, session, weapon, params }: WeaponPa
             weapon={weapon}
             rolls={rolls}
             start={
-              rollFor(armory, hash, rolls, kindsOf(params), table.asked.get(hash) ?? []) ?? rolls[0]
+              rolls.find(({ id }) => id === asked) ??
+              rollFor(armory, hash, rolls, kindsOf(params), table.asked.get(hash) ?? []) ??
+              rolls[0]
             }
             shared={list.options.duplicates ? rollsFromDuplicates(armory, sheets, hash) : []}
             options={list.options}

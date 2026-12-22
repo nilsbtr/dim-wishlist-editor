@@ -1,5 +1,5 @@
 import type { Armory, PerkColumn } from '../../domain/armory.ts'
-import { type ColumnPicks, mainPicks, picksOf, titleOfPicks } from '../../domain/roll.ts'
+import { type ColumnPicks, mainPicks, picksOf, titleOf } from '../../domain/roll.ts'
 import type { Roll } from '../../storage/db.ts'
 import { UsageBadge, VerdictThumb } from '../../ui/badge.tsx'
 import { cx } from '../../ui/classes.ts'
@@ -13,22 +13,25 @@ const leadOf = (picks: ColumnPicks[], wanted: number[]) =>
   })
 
 interface RollNamesProps {
-  picks: ColumnPicks[]
+  columns: PerkColumn[]
+  roll: Roll
   /** Perks the search asked for. */
   wanted: number[]
 }
 
 /** "Explosive Payload + Firefly" */
-export const RollNames = ({ picks, wanted }: RollNamesProps) =>
-  picks.length === 0
-    ? titleOfPicks(picks)
-    : leadOf(picks, wanted).map(({ column, options, isFound, shown }, index) => (
+export function RollNames({ columns, roll, wanted }: RollNamesProps) {
+  const lead = leadOf(picksOf(columns, roll.perks), wanted)
+  return lead.length === 0
+    ? titleOf(columns, roll.perks)
+    : lead.map(({ column, options, isFound, shown }, index) => (
         <span key={column.socket}>
           {index > 0 && <span className="font-normal text-quiet"> + </span>}
           <span className={cx(isFound && 'text-accent-ink')}>{shown.name}</span>
           <More count={options.length - 1} />
         </span>
       ))
+}
 
 interface CanHaveProps {
   armory: Armory
@@ -71,7 +74,7 @@ export function FirstRoll({ columns, roll, number, wanted }: FirstRollProps) {
       )}
       <span className="min-w-0 grow">
         <span className="block truncate font-medium text-ink">
-          <RollNames picks={picks} wanted={wanted} />
+          <RollNames columns={columns} roll={roll} wanted={wanted} />
         </span>
         {(others.length > 0 || number > 1) && (
           <span className="block truncate text-note">

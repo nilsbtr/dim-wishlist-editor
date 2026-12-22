@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { PerkColumn, PerkOption } from '../../domain/armory.ts'
 import { plural } from '../../domain/labels.ts'
+import { isForAll } from '../../domain/roll-filter.ts'
 import {
   chosenColumns,
   type ColumnPicks,
@@ -14,7 +15,7 @@ import {
   isSameRoll,
   type Perks,
   picksOf,
-  titleOfPicks,
+  titleOf,
 } from '../../domain/roll.ts'
 import type { Roll } from '../../storage/db.ts'
 import { Action, ActionMenu } from '../../ui/action-menu.tsx'
@@ -40,7 +41,7 @@ interface RollHeadProps {
 export const RollHead = ({ editor, className }: RollHeadProps) => (
   <div className={cx('flex items-center gap-2', className)}>
     <div className="min-w-0 grow">
-      <h2 className="text-small font-semibold">Rolls</h2>
+      <h2 className="text-small font-semibold max-lg:sr-only">Rolls</h2>
       <p className="truncate text-note text-quiet">
         {editor.rolls.length > 1 ? 'The first match counts' : 'What DIM should look for'}
       </p>
@@ -66,6 +67,8 @@ const openCard = () =>
     // The drawer of small screens and the panel of large ones have one each.
     card.checkVisibility(),
   ) ?? null
+
+export const notesField = () => openCard()?.querySelector('textarea') ?? null
 
 /** The button that was used is often gone afterwards. The keyboard then goes on at the open roll. */
 export function keepFocus() {
@@ -214,7 +217,7 @@ function RollCard({ editor, roll, index }: RollCardProps) {
           type="button"
           ref={handleRef}
           aria-label={`Move roll ${number}`}
-          className="relative z-1 grid h-12 w-8 shrink-0 cursor-grab touch-none place-items-center text-quiet hover:text-ink"
+          className="relative z-1 grid h-12 w-8 shrink-0 cursor-grab touch-none place-items-center text-quiet hover:text-ink pointer-coarse:w-11"
         >
           <GripVertical size={17} />
         </button>
@@ -236,7 +239,9 @@ function RollCard({ editor, roll, index }: RollCardProps) {
           >
             <span className={numberClass}>{number}</span>
             <VerdictThumb verdict={roll.verdict} />
-            <span className="truncate text-small font-medium">{titleOf(editor, roll)}</span>
+            <span className="truncate text-small font-medium">
+              {titleOf(editor.columns, roll.perks)}
+            </span>
           </button>
         )}
         <RollMenu editor={editor} roll={roll} index={index} count={rolls.length} />
@@ -256,10 +261,6 @@ function RollCard({ editor, roll, index }: RollCardProps) {
       )}
     </li>
   )
-}
-
-function titleOf({ columns }: RollEditor, roll: Roll) {
-  return titleOfPicks(picksOf(columns, roll.perks))
 }
 
 /** A closed roll in one line: the first choice of each column, and how many others are fine. */
@@ -289,11 +290,13 @@ interface ProblemsProps extends RollCardProps {}
 
 /** Why DIM would never show this roll. */
 function Problems({ editor, roll, index }: ProblemsProps) {
-  const { active, update, move, select, rolls } = editor
+  const { active, update, remove, move, select, rolls } = editor
   const isActive = roll === active
   const hiddenBy = editor.problems[index]?.coveredBy
   const isCopy = hiddenBy !== undefined && isSameRoll(roll, rolls[hiddenBy]!)
   const { names, perks } = withoutMissing(editor, roll)
+  /** Without them it would suddenly mark every copy. */
+  const isAllMissing = isForAll({ perks })
   const place = isActive ? undefined : 'mx-3 mb-3'
   return (
     <>
@@ -306,14 +309,14 @@ function Problems({ editor, roll, index }: ProblemsProps) {
               <button
                 type="button"
                 className={noticeActionClass}
-                onClick={() => update(roll.id, { perks })}
+                onClick={() => (isAllMissing ? remove(roll) : update(roll.id, { perks }))}
               >
-                Remove {names.length === 1 ? 'it' : 'them'}
+                {isAllMissing ? 'Delete roll' : names.length === 1 ? 'Remove it' : 'Remove them'}
               </button>
             )
           }
         >
-          {`This weapon does not have ${names.join(', ')}, so the roll never matches.`}
+          {`This weapon does not have ${names.join(', ')}, so the roll never matches.${isActive && isAllMissing ? ' Pick other perks, or delete it.' : ''}`}
         </Notice>
       )}
       {hiddenBy !== undefined && (
@@ -371,6 +374,8 @@ function withoutMissing({ armory, columns }: RollEditor, roll: Roll) {
 function ChosenPerks({ editor, roll, index }: RollCardProps) {
   const picks = picksOf(editor.columns, roll.perks)
   const lines = countLines(roll.perks)
+  // Of a roll with only unknown perks, `Problems` tells what is wrong.
+  if (picks.length === 0 && !isForAll(roll)) return null
   if (picks.length === 0)
     return (
       <Notice look="warning">
@@ -388,7 +393,7 @@ function ChosenPerks({ editor, roll, index }: RollCardProps) {
       {lines > 1 && (
         <p className="mt-2.5 text-note text-pretty text-quiet">
           <b className="font-semibold text-accent-ink">{plural(lines, 'combination')}</b>
-          {!editor.knowsOrder && '. Drag your favourites to the front.'}
+          {!editor.knowsOrder && '. Drag your favorites to the front.'}
         </p>
       )}
     </div>
@@ -434,7 +439,7 @@ function Choices({ column, options }: ColumnPicks) {
         {options.length > ROW && (
           <button
             type="button"
-            aria-label={expanded ? 'Show fewer' : `Show ${rest} more`}
+            aria-label={`Show ${expanded ? 'fewer' : `${rest} more`} choices for ${column.label}`}
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
             className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed text-note font-semibold text-quiet transition-colors hover:border-ink/40 hover:text-ink"
@@ -468,7 +473,7 @@ function SortablePerk({ column, option, index }: SortablePerkProps) {
         ref={ref}
         aria-label={`${option.name}, choice ${index + 1}. Drag to reorder.`}
         className={cx(
-          'relative flex shrink-0 cursor-grab touch-none rounded-full transition-[scale]',
+          'relative flex shrink-0 cursor-grab touch-none rounded-full transition-[scale] pointer-coarse:after:absolute pointer-coarse:after:-inset-1',
           isDragging && 'z-10 scale-115 cursor-grabbing shadow-float',
         )}
       >

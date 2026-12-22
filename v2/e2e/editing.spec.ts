@@ -10,6 +10,7 @@ import {
   rolls,
   showDetails,
   showRolls,
+  stored,
   weaponLink,
 } from './steps.ts'
 
@@ -38,6 +39,7 @@ test('the roll of the example can be kept', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Fatebringer')
   await showRolls(page)
   await expect(rolls(page)).toHaveCount(2)
+  await expect(page.getByRole('button', { name: /^Roll 1, good/ })).toBeVisible()
   await page.goto('/')
   await keep.click()
   await page.getByRole('menuitem', { name: 'My wishlist' }).click()
@@ -82,6 +84,9 @@ test('a search for perks tells rolls from possibilities', async ({ page }) => {
   await showRolls(page)
   await page.getByRole('button', { name: 'Add roll' }).click()
   await pick(page, 'Trait 2', 'Firefly')
+  await expect
+    .poll(() => stored(page), 'both rolls are saved')
+    .toMatchObject({ sheets: [{ rolls: [{}, {}] }] })
   await page.goto(`${new URL(page.url()).pathname.replace(/\/weapons.*/, '')}?mine=true&q=firefly`)
 
   const table = page.getByRole('table', { name: 'Weapons' })
@@ -172,4 +177,56 @@ test('the key for a test drop works where the result is in a drawer', async ({ p
   await page.keyboard.press('t')
   const drawer = page.getByRole('dialog', { name: 'Rolls' })
   await expect(drawer).toContainText(/Thumbs-up from roll 1|DIM leaves it unmarked/)
+})
+
+test('an outdated way back never replaces a newer choice', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await pick(page, 'Trait 1', 'Osmosis')
+  const note = page.locator('[data-toast]')
+  await expect(note).toContainText('Roll 1 now marks every copy as good')
+  await pick(page, 'Trait 1', 'Keep Away')
+  await expect(note).toHaveCount(0)
+  await expect(perk(page, 'Trait 1', 'Keep Away')).toHaveAttribute('aria-pressed', 'true')
+  await expect(perk(page, 'Trait 1', 'Osmosis')).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('the key for notes works where they are in a drawer, and Escape leaves them', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await page.keyboard.press('e')
+  const notes = rolls(page).getByRole('textbox', { name: 'Notes' })
+  await expect(notes).toBeFocused()
+  await page.keyboard.type('Fun')
+  await page.keyboard.press('Escape')
+  await expect(notes).not.toBeFocused()
+  await expect(notes).toHaveValue('Fun')
+  await expect(notes).toBeVisible()
+})
+
+test('a roll with only an unknown perk never turns into one for every copy', async ({ page }) => {
+  await page.goto('/lists')
+  await page.getByRole('button', { name: 'Import' }).first().click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'odd.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('dimwishlist:item=4184168210&perks=9999999'),
+  })
+  await expect(page.getByText(/1 roll with a perk the weapon does not have/)).toBeVisible()
+  await page.getByRole('button', { name: 'Add wishlist' }).click()
+  await expect(page.getByRole('table', { name: 'Weapons' })).toContainText('Unknown perks')
+  await weaponLink(page, 'Fatebringer')
+    .or(weaponLink(page, 'Fatebringer (Timelost)'))
+    .first()
+    .click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Fatebringer')
+  await showRolls(page)
+  await expect(rolls(page)).toContainText('so the roll never matches')
+  await expect(page.getByText(/DIM marks every copy/)).toHaveCount(0)
+  await rolls(page).getByRole('button', { name: 'Delete roll' }).click()
+  await expect(rolls(page)).toHaveCount(0)
 })

@@ -21,6 +21,10 @@ export function getRouter() {
 }
 
 declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** The roll to open on the page of a weapon. */
+    roll?: string
+  }
   interface Register {
     router: ReturnType<typeof getRouter>
   }

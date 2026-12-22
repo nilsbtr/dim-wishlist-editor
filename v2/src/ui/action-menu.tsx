@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { EllipsisVertical } from 'lucide-react'
-import type { ComponentType, ReactNode } from 'react'
+import { type ComponentType, type ReactNode, useState } from 'react'
 
 import { buttonClass } from './button.tsx'
 import { cx } from './classes.ts'
@@ -17,26 +17,33 @@ interface ActionMenuProps {
 export const menuPopupClass = cx(popupClass, 'max-w-72 min-w-48 py-1')
 
 /** Everything that is needed less often, behind three dots. */
-export const ActionMenu = ({ label, className, finalFocus, children }: ActionMenuProps) => (
-  <Menu.Root>
-    <Menu.Trigger
-      aria-label={label}
-      className={buttonClass(
-        { look: 'icon', size: 'small' },
-        cx('data-popup-open:bg-ink/7', className),
-      )}
-    >
-      <EllipsisVertical size={18} />
-    </Menu.Trigger>
-    <Menu.Portal>
-      <Menu.Positioner align="end" sideOffset={4} className="z-60">
-        <Menu.Popup className={menuPopupClass} finalFocus={() => finalFocus?.() ?? true}>
-          {children}
-        </Menu.Popup>
-      </Menu.Positioner>
-    </Menu.Portal>
-  </Menu.Root>
-)
+export function ActionMenu({ label, className, finalFocus, children }: ActionMenuProps) {
+  /** Without an action the button is still there, and the keyboard goes back to it. */
+  const [hasActed, setActed] = useState(false)
+  return (
+    <Menu.Root onOpenChange={(_, { reason }) => setActed(reason === 'item-press')}>
+      <Menu.Trigger
+        aria-label={label}
+        className={buttonClass(
+          { look: 'icon', size: 'small' },
+          cx('data-popup-open:bg-ink/7', className),
+        )}
+      >
+        <EllipsisVertical size={18} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner align="end" sideOffset={4} className="z-60">
+          <Menu.Popup
+            className={menuPopupClass}
+            finalFocus={() => (hasActed && finalFocus?.()) || true}
+          >
+            {children}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
 
 interface ActionProps {
   icon?: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>

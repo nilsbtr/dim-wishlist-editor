@@ -1,10 +1,12 @@
+import { isSmallScreen } from '../../ui/screen.ts'
 import { useShortcut } from '../../ui/use-shortcut.ts'
 import { closePerkDetails } from './perk-details.tsx'
+import { notesField } from './roll-panel.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
 /** The keys for the open roll, see `shortcuts-dialog.tsx`. */
 export function useRollKeys(editor: RollEditor) {
-  const { rolls, active, select, startNew, duplicate, remove, update, test } = editor
+  const { rolls, active, select, startNew, duplicate, remove, update, test, setDrawer } = editor
   const open = (digit: string) => {
     const roll = rolls[Number(digit) - 1]
     if (roll) select(roll.id)
@@ -23,14 +25,18 @@ export function useRollKeys(editor: RollEditor) {
   useShortcut('Backspace', () => active && remove(active))
   useShortcut('G', () => active && update(active.id, { verdict: 'good' }))
   useShortcut('X', () => active && update(active.id, { verdict: 'trash' }))
-  useShortcut('E', () =>
-    // Small screens have the notes in a drawer.
-    document.querySelector<HTMLElement>('[data-open-roll] textarea')?.focus(),
-  )
+  useShortcut('E', () => {
+    if (!active) return
+    closePerkDetails()
+    if (isSmallScreen()) setDrawer({ open: true, tab: 'rolls', writing: true })
+    else notesField()?.focus()
+  })
   useShortcut('T', () => {
     if (rolls.length === 0) return
     closePerkDetails()
     test.start()
+    // The copy drops inside of it.
+    if (isSmallScreen()) setDrawer({ open: true, tab: 'stats' })
   })
   useShortcut('Escape', test.close, { ignoreInputs: true, enabled: test.run !== undefined })
 }

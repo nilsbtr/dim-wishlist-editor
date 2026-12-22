@@ -34,7 +34,8 @@ export const Toaster = ({ children }: { children: ReactNode }) => (
   <Toast.Provider toastManager={toasts} limit={1}>
     {children}
     <Toast.Portal>
-      <Toast.Viewport className="fixed inset-x-0 bottom-6 z-70 mx-auto w-fit max-w-[calc(100vw-1.5rem)] max-lg:bottom-23">
+      {/* Large screens have it in the corner, where it covers neither perks nor stats. */}
+      <Toast.Viewport className="fixed inset-x-0 bottom-6 z-70 mx-auto w-fit max-w-[calc(100vw-1.5rem)] max-lg:bottom-23 lg:right-4 lg:left-auto">
         <Messages />
       </Toast.Viewport>
     </Toast.Portal>

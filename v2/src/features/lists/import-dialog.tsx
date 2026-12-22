@@ -40,8 +40,6 @@ type Step =
   | { name: 'reading'; source: string }
   | { name: 'review'; list: ImportedList; title: string }
 
-const NOT_A_LIST = 'There are no rolls in it that this editor can read.'
-
 function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | 'onImported'>) {
   const [step, setStep] = useState<Step>({ name: 'choose' })
   const [url, setUrl] = useState('')
@@ -49,6 +47,7 @@ function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | '
   const field = useRef<HTMLInputElement>(null)
 
   const read = async (source: string, load: () => Promise<string>, failed: string) => {
+    setBadLink(false)
     setStep({ name: 'reading', source })
     try {
       const list = await readInWorker(armory, await load())
@@ -56,7 +55,10 @@ function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | '
       setStep(
         list && list.rolls.length > 0
           ? { name: 'review', list, title }
-          : { name: 'choose', problem: NOT_A_LIST },
+          : {
+              name: 'choose',
+              problem: `There are no rolls in “${source}” that this editor can read.`,
+            },
       )
     } catch (error) {
       console.error('Import failed', error)
@@ -223,8 +225,8 @@ function Review({ armory, list, title, onBack, onImported }: ReviewProps) {
         {skipped.format > 0 && <Left count={skipped.format}>DIM cannot read them either.</Left>}
         {unmatched > 0 && (
           <li>
-            {plural(unmatched, 'roll')} with perks the weapon does not have. They are kept and
-            marked.
+            {plural(unmatched, 'roll')} with a perk the weapon does not have. They are added for you
+            to correct, but match nothing in DIM until then.
           </li>
         )}
       </ul>

@@ -1,7 +1,7 @@
 import { Toggle } from '@base-ui/react/toggle'
 import { ToggleGroup } from '@base-ui/react/toggle-group'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
-import { useId } from 'react'
+import { type KeyboardEvent, useId } from 'react'
 
 import type { Roll } from '../../storage/db.ts'
 import { USAGES } from '../../ui/badge.tsx'
@@ -50,6 +50,13 @@ export function VerdictSwitch({ roll, onChange }: RollFormProps) {
   )
 }
 
+/** Keys of the page are letters in a field. Escape gives them back, and the drawer stays open. */
+function leaveField(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'Escape') return
+  event.stopPropagation()
+  event.currentTarget.closest<HTMLElement>('[data-open-roll]')?.focus({ preventScroll: true })
+}
+
 /** What the roll is for, and notes. */
 export function RollForm({ roll, onChange }: RollFormProps) {
   const id = useId()
@@ -67,7 +74,7 @@ export function RollForm({ roll, onChange }: RollFormProps) {
               key={usage}
               value={usage}
               data-tone={usage}
-              className={`${choice} data-pressed:border-tone/60 data-pressed:bg-tone/14 data-pressed:text-tone`}
+              className={`${choice} data-pressed:border-tone/60 data-pressed:tinted data-pressed:text-tone`}
             >
               {usage}
             </Toggle>
@@ -77,6 +84,7 @@ export function RollForm({ roll, onChange }: RollFormProps) {
           aria-label="Other use"
           placeholder="Other use"
           maxLength={40}
+          onKeyDown={leaveField}
           value={USAGES.includes(roll.usage) ? '' : roll.usage}
           onChange={({ target }) => onChange({ usage: target.value }, `usage:${roll.id}`)}
           className={cx(fieldClass, 'h-9 pointer-coarse:h-11')}
@@ -89,6 +97,7 @@ export function RollForm({ roll, onChange }: RollFormProps) {
       <textarea
         id={id}
         rows={1}
+        onKeyDown={leaveField}
         placeholder="Notes, shown in DIM"
         value={roll.notes}
         onChange={({ target }) => onChange({ notes: target.value }, `notes:${roll.id}`)}

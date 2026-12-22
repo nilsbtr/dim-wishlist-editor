@@ -11,7 +11,12 @@ export const SkipLinks = ({ targets }: SkipLinksProps) =>
     <button
       key={id}
       type="button"
-      onClick={() => document.getElementById(id)?.focus()}
+      onClick={() => {
+        const target = document.getElementById(id)
+        // From there the arrow keys go on.
+        const entrance = target?.querySelector<HTMLElement>('[data-entrance]')
+        ;(entrance ?? target)?.focus()
+      }}
       className={cx(
         'fixed top-2 left-2 z-70 h-10 rounded-md border bg-float px-4 text-small font-semibold shadow-float not-focus-visible:sr-only',
         className,

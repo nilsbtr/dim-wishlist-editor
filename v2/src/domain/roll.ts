@@ -90,10 +90,10 @@ export function mainPicks(picks: ColumnPicks[]) {
 }
 
 /** "Explosive Payload + Firefly" */
-export const titleOfPicks = (picks: ColumnPicks[]) =>
-  mainPicks(picks)
+export const titleOf = (columns: PerkColumn[], perks: Perks) =>
+  mainPicks(picksOf(columns, perks))
     .map(({ options }) => options[0]!.name)
-    .join(' + ') || 'Any copy'
+    .join(' + ') || (chosenColumns(perks).length > 0 ? 'Unknown perks' : 'Any copy')
 
 /**
  * For each roll the index of an earlier roll that already matches everything it could match, or

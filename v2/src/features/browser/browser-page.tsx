@@ -92,6 +92,7 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
     onKindsChange: (next: typeof kinds) => update({ roll: next.length > 0 ? next : undefined }),
     onReset: () => update({ ...toSearch({}), roll: undefined }),
   }
+  const hasFilters = kinds.length > 0 || Object.keys(filters).length > 0
   const showAll = () => update({ mine: undefined, roll: undefined, picked: undefined })
   const scope = (
     <Segmented
@@ -224,6 +225,13 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
               isEmpty={mine && sheets.size === 0}
               elsewhere={mine ? found.length : 0}
               possible={mine && picked ? own.length : 0}
+              unfiltered={
+                hasFilters
+                  ? resultsFor({ armory, search, sheets }, { q: wanted, mine: params.mine }).hits
+                      .length
+                  : 0
+              }
+              onUnfilter={filterProps.onReset}
               onShowPossible={() => update({ picked: undefined })}
               onShowAll={showAll}
               onReset={() => {
@@ -253,13 +261,17 @@ interface NoHitsProps {
   elsewhere: number
   /** Weapons of the list that could have the perks, although no roll asks for them. */
   possible: number
+  /** Weapons that match without the filters. */
+  unfiltered: number
+  onUnfilter: () => void
   onShowPossible: () => void
   onShowAll: () => void
   onReset: () => void
 }
 
 function NoHits(props: NoHitsProps) {
-  const { isEmpty, elsewhere, possible, onShowPossible, onShowAll, onReset } = props
+  const { isEmpty, elsewhere, possible, unfiltered } = props
+  const { onUnfilter, onShowPossible, onShowAll, onReset } = props
   const showAll = elsewhere > 0 && (
     <Button look="primary" onClick={onShowAll}>
       Show {plural(elsewhere, 'weapon')} from the whole game
@@ -280,6 +292,10 @@ function NoHits(props: NoHitsProps) {
               {possible > 0 ? (
                 <Button look="primary" onClick={onShowPossible}>
                   Show {plural(possible, 'weapon')} that can have it
+                </Button>
+              ) : unfiltered > 0 ? (
+                <Button look="primary" onClick={onUnfilter}>
+                  Show {plural(unfiltered, 'weapon')} without the filters
                 </Button>
               ) : (
                 showAll

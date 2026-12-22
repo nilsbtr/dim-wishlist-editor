@@ -7,6 +7,7 @@ import type { Wishlist } from '../../storage/db.ts'
 import { useOverview } from '../../storage/overview.ts'
 import { Action, menuPopupClass } from '../../ui/action-menu.tsx'
 import { Button } from '../../ui/button.tsx'
+import { cx } from '../../ui/classes.ts'
 import { EXAMPLE } from './example-data.ts'
 
 /** The first wishlist needs a name, and nobody wants to think of one yet. */
@@ -25,19 +26,26 @@ export function KeepRoll({ perks }: { perks: Perks }) {
       import('../../ui/toaster.tsx'),
     ])
     const roll = createRoll({ perks })
+    let kept = roll.id
     let message = `${name} is in “${list?.name ?? FIRST_NAME}”`
     let id = list?.id
     if (id) {
       const session = await openSession(id)
       const rolls = session?.rolls(hash) ?? []
-      if (rolls.some((other) => isSameRoll(other, roll)))
+      const same = rolls.find((other) => isSameRoll(other, roll))
+      if (same) {
+        kept = same.id
         message = `“${list?.name}” already has this roll`
-      else session?.setRolls(hash, [[hash, [...rolls, roll]]])
+      } else {
+        session?.setRolls(hash, [[hash, [...rolls, roll]]])
+        if (rolls.length > 0) message = `Now roll ${rolls.length + 1} in “${list?.name}”`
+      }
     } else ({ id } = await createList(FIRST_NAME, { recent: [hash] }, new Map([[hash, [roll]]])))
     await navigate({
       to: '/lists/$listId/weapons/$weapon',
       params: { listId: id, weapon: hash },
       search: { mine: true },
+      state: { roll: kept },
     })
     notify(message)
   }
@@ -62,12 +70,17 @@ export function KeepRoll({ perks }: { perks: Perks }) {
       <Menu.Trigger render={button}>{label}</Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4} className="z-60">
-          <Menu.Popup className={menuPopupClass}>
+          <Menu.Popup
+            className={cx(
+              menuPopupClass,
+              'max-h-[min(24rem,var(--available-height))] overflow-y-auto',
+            )}
+          >
             <Menu.Group>
               <Menu.GroupLabel className="px-3.5 pt-1.5 pb-1 text-note font-medium text-quiet">
                 Add it to
               </Menu.GroupLabel>
-              {lists.slice(0, 8).map((list) => (
+              {lists.map((list) => (
                 <Action key={list.id} onClick={() => keep(list)}>
                   <span className="truncate">{list.name}</span>
                 </Action>

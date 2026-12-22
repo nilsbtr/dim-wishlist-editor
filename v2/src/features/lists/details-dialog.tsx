@@ -76,7 +76,7 @@ function DetailsForm({ details, onCancel, onSave }: DetailsFormProps) {
         aria-invalid={isMissing}
         aria-describedby={isMissing ? `${id}-error` : undefined}
         maxLength={120}
-        placeholder="PvE favourites"
+        placeholder="PvE favorites"
         onChange={({ target }) => setName(target.value)}
         className={cx(fieldClass, 'mt-1.5 h-10')}
       />

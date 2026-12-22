@@ -16,7 +16,7 @@ import { isForAll } from '../../domain/roll-filter.ts'
 import { changesBy, previewStats, type StatChange, type StatPreview } from '../../domain/stats.ts'
 import type { Roll } from '../../storage/db.ts'
 import { createRoll } from '../../storage/session.ts'
-import { notify } from '../../ui/toaster.tsx'
+import { dismissNotes, notify } from '../../ui/toaster.tsx'
 import { marksOf } from '../drop/marks.ts'
 import { isSmallScreen } from '../../ui/screen.ts'
 import { useDropTest } from '../drop/use-drop-test.ts'
@@ -32,6 +32,14 @@ export interface Trial {
   instead: PerkOption | undefined
   /** What it does to the stats in the place of that one. */
   changes: StatChange[]
+}
+
+/** What small screens have instead of the panels beside and below the perks. */
+interface DrawerState {
+  open: boolean
+  tab: 'rolls' | 'stats'
+  /** It was opened to write notes. */
+  writing?: boolean
 }
 
 interface RollEditorOptions {
@@ -64,6 +72,7 @@ export function useRollEditor(props: RollEditorOptions) {
   const [comparedId, setCompared] = useState<string>()
   const [isSorting, setSorting] = useState(false)
   const [isEmptied, setEmptied] = useState(false)
+  const [drawer, setDrawer] = useState<DrawerState>({ open: false, tab: 'rolls' })
   const [knowsOrder, setKnowsOrder] = useState(() => localStorage.getItem(KNOWS_ORDER) !== null)
 
   const active =
@@ -144,17 +153,25 @@ export function useRollEditor(props: RollEditorOptions) {
     effectsOf: (socket: number, option: PerkOption) =>
       changesBy(preview([socket, []]), preview([socket, option.hashes.slice(0, 1)])),
     setHovered,
+    drawer,
+    setDrawer,
     update,
     select: setActiveId,
     startNew: () => setActiveId(NEW),
     pick: (socket: number, option: PerkOption) => {
       if (active) {
         const next = togglePerk(perks, socket, option)
+        // The note about it, and its way back, are outdated.
+        if (isForAll(active)) dismissNotes()
         update(active.id, { perks: next })
         // Large screens say so in the card of the roll.
         if (isForAll({ perks: next }) && isSmallScreen())
           notify(`${nameOf(active)} now marks every copy as ${active.verdict}`, () =>
-            onChange(current().map((roll) => (roll.id === active.id ? { ...roll, perks } : roll))),
+            onChange(
+              current().map((roll) =>
+                roll.id === active.id && isForAll(roll) ? { ...roll, perks } : roll,
+              ),
+            ),
           )
         return
       }

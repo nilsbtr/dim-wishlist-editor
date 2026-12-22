@@ -5,6 +5,7 @@ import { plural } from '../../domain/labels.ts'
 import type { Sheets } from '../../storage/session.ts'
 import { cx } from '../../ui/classes.ts'
 import { WeaponIcon } from '../../ui/game-icon.tsx'
+import { Hint } from '../../ui/hint.tsx'
 
 interface RecentBarProps {
   armory: Armory
@@ -24,7 +25,7 @@ export function RecentBar({ armory, listId, recent, sheets, selected }: RecentBa
   return (
     <nav
       aria-label="Recently edited weapons"
-      className="flex shrink-0 border-line/60 max-lg:items-center max-lg:gap-1.5 max-lg:overflow-x-auto max-lg:border-b max-lg:px-3 max-lg:py-2 max-lg:[scrollbar-width:none] lg:w-19 lg:flex-col lg:border-r lg:py-3 2xl:w-64 2xl:px-3"
+      className="flex shrink-0 border-line/60 max-lg:items-center max-lg:gap-1.5 max-lg:overflow-x-auto max-lg:border-b max-lg:px-3 max-lg:py-2 max-lg:[scrollbar-width:none] lg:w-19 lg:flex-col lg:border-r lg:py-3 2xl:w-52 2xl:px-2 min-[110rem]:w-64 min-[110rem]:px-3"
     >
       <p className="px-2 pt-1 pb-2 text-note font-medium text-quiet max-2xl:hidden">
         Recently edited
@@ -37,49 +38,54 @@ export function RecentBar({ armory, listId, recent, sheets, selected }: RecentBa
           const isOpen = hash === selected
           return (
             <li key={hash} className="shrink-0 animate-rise">
-              <Link
-                to="/lists/$listId/weapons/$weapon"
-                params={{ listId, weapon: hash }}
-                search={(search) => search}
-                aria-current={isOpen ? 'page' : undefined}
-                title={weapon.name}
-                className={cx(
-                  'group relative flex items-center gap-3 rounded-lg -outline-offset-2 transition-colors lg:px-4 lg:py-1.5 2xl:px-2 2xl:py-2',
-                  isOpen ? 'lg:bg-accent/11' : 'lg:hover:bg-ink/6',
-                )}
+              <Hint
+                side="right"
+                text={`${weapon.name}, ${count > 0 ? plural(count, 'roll') : 'no rolls yet'}`}
+                className="2xl:hidden"
               >
-                <span
-                  aria-hidden
+                <Link
+                  to="/lists/$listId/weapons/$weapon"
+                  params={{ listId, weapon: hash }}
+                  search={(search) => search}
+                  aria-current={isOpen ? 'page' : undefined}
                   className={cx(
-                    'absolute inset-y-2 left-0 w-0.75 rounded-r-full bg-accent transition-opacity max-lg:hidden',
-                    !isOpen && 'opacity-0',
+                    'group relative flex items-center gap-3 rounded-lg -outline-offset-2 transition-colors lg:px-4 lg:py-1.5 2xl:px-2 2xl:py-2',
+                    isOpen ? 'lg:bg-accent/11' : 'lg:hover:bg-ink/6',
                   )}
-                />
-                <WeaponIcon
-                  icon={weapon.icon}
-                  watermark={armory.catalog.watermarks[weapon.watermark ?? -1]}
-                  rarity={weapon.rarity}
-                  className={cx(
-                    'size-11 transition-opacity 2xl:size-10',
-                    isOpen
-                      ? 'max-lg:outline-2 max-lg:outline-offset-1 max-lg:outline-accent'
-                      : 'opacity-75 group-hover:opacity-100',
-                  )}
-                />
-                <span className="min-w-0 max-2xl:sr-only">
+                >
                   <span
+                    aria-hidden
                     className={cx(
-                      'block truncate text-small font-medium',
-                      isOpen ? 'text-accent-ink' : 'text-ink',
+                      'absolute inset-y-2 left-0 w-0.75 rounded-r-full bg-accent transition-opacity max-lg:hidden',
+                      !isOpen && 'opacity-0',
                     )}
-                  >
-                    {weapon.name}
+                  />
+                  <WeaponIcon
+                    icon={weapon.icon}
+                    watermark={armory.catalog.watermarks[weapon.watermark ?? -1]}
+                    rarity={weapon.rarity}
+                    className={cx(
+                      'size-11 transition-opacity 2xl:size-10',
+                      isOpen
+                        ? 'max-lg:outline-2 max-lg:outline-offset-1 max-lg:outline-accent'
+                        : 'opacity-75 group-hover:opacity-100',
+                    )}
+                  />
+                  <span className="min-w-0 max-2xl:sr-only">
+                    <span
+                      className={cx(
+                        'block truncate text-small font-medium',
+                        isOpen ? 'text-accent-ink' : 'text-ink',
+                      )}
+                    >
+                      {weapon.name}
+                    </span>
+                    <span className="block truncate text-note text-quiet">
+                      {count > 0 ? plural(count, 'roll') : 'No rolls yet'}
+                    </span>
                   </span>
-                  <span className="block truncate text-note text-quiet">
-                    {count > 0 ? plural(count, 'roll') : 'No rolls yet'}
-                  </span>
-                </span>
-              </Link>
+                </Link>
+              </Hint>
             </li>
           )
         })}

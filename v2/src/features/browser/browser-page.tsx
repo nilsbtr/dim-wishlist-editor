@@ -1,4 +1,3 @@
-import { useHotkey } from '@tanstack/react-hotkeys'
 import { useNavigate } from '@tanstack/react-router'
 import { SearchX, Target } from 'lucide-react'
 import { useDeferredValue, useRef, useState, useSyncExternalStore } from 'react'
@@ -9,7 +8,7 @@ import type { WeaponSearch } from '../../domain/search.ts'
 import type { ListSession } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
-import { fieldClass } from '../../ui/popup.ts'
+import { fieldClass, textLinkClass } from '../../ui/popup.ts'
 import { EmptyState } from '../../ui/surfaces.tsx'
 import { EditorBar } from '../shell/editor-bar.tsx'
 import { SearchBox } from '../shell/search-box.tsx'
@@ -17,6 +16,7 @@ import { FilterDrawer, Filters } from './filters.tsx'
 import { sortHits } from './order.ts'
 import { type BrowserSearch, filtersOf, toSearch } from './search-params.ts'
 import { WeaponTable } from './weapon-table.tsx'
+import { useShortcut } from '../../ui/use-shortcut.ts'
 
 const EXAMPLES = ['Outlaw + Kill Clip', 'Void hand cannon', 'Fatebringer']
 
@@ -51,8 +51,8 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
     // Typing replaces the last search.
     field.current?.select()
   }
-  useHotkey('/', startSearch, { ignoreInputs: true })
-  useHotkey('Mod+K', startSearch)
+  useShortcut('/', startSearch)
+  useShortcut('Mod+K', startSearch, {})
 
   const wanted = useDeferredValue(query)
   const isSearching = wanted !== query
@@ -127,7 +127,7 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
       <div className="mx-auto flex min-h-0 w-full max-w-480 grow">
         <aside
           aria-label="Filters"
-          className="flex w-78 shrink-0 flex-col gap-4 overflow-y-auto border-r border-line/60 p-4 max-lg:hidden"
+          className="flex w-78 shrink-0 flex-col gap-4 overflow-y-auto border-r border-line/60 fade-below p-4 max-lg:hidden"
         >
           {scope}
           <Filters {...filterProps} />
@@ -138,7 +138,7 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
           className="flex min-w-0 grow flex-col gap-3 p-4 max-sm:p-3"
         >
           <div className="flex items-center gap-2.5 lg:hidden">
-            <FilterDrawer {...filterProps} />
+            <FilterDrawer {...filterProps} found={hits.length} />
             {scope}
           </div>
           {isNew && (
@@ -147,11 +147,7 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
               {EXAMPLES.map((example, index) => (
                 <span key={example}>
                   {index > 0 && (index === EXAMPLES.length - 1 ? ' or ' : ', ')}
-                  <button
-                    type="button"
-                    onClick={() => setQuery(example)}
-                    className="font-medium text-ink underline decoration-accent-ink/60 underline-offset-3 hover:decoration-accent-ink"
-                  >
+                  <button type="button" onClick={() => setQuery(example)} className={textLinkClass}>
                     {example}
                   </button>
                 </span>
@@ -172,6 +168,8 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
               hits={hits}
               sheets={sheets}
               sorting={{ key: sort, reversed }}
+              isOwn={mine}
+              isNewestFirst={wanted.trim() === ''}
               onSort={(next) =>
                 update({ sort: next.key, reversed: next.reversed ? true : undefined })
               }

@@ -3,7 +3,7 @@ import { SearchX } from 'lucide-react'
 
 import { WeaponPage } from '#/features/sheet/weapon-page.tsx'
 import { buttonClass } from '#/ui/button.tsx'
-import { EmptyState } from '#/ui/surfaces.tsx'
+import { MissingPage } from '#/ui/surfaces.tsx'
 
 const list = getRouteApi('/lists/$listId')
 
@@ -25,23 +25,20 @@ function Weapon() {
 
 function MissingWeapon() {
   return (
-    <main className="mx-auto max-w-xl px-6 py-16">
-      <EmptyState
-        icon={SearchX}
-        title="This weapon does not exist"
-        className="sheen"
-        actions={
-          <Link
-            from="/lists/$listId/weapons/$weapon"
-            to="/lists/$listId"
-            className={buttonClass({ look: 'primary' })}
-          >
-            All weapons
-          </Link>
-        }
-      >
-        The link may be wrong, or the game no longer has it.
-      </EmptyState>
-    </main>
+    <MissingPage
+      icon={SearchX}
+      title="This weapon does not exist"
+      actions={
+        <Link
+          from="/lists/$listId/weapons/$weapon"
+          to="/lists/$listId"
+          className={buttonClass({ look: 'primary' })}
+        >
+          All weapons
+        </Link>
+      }
+    >
+      The link may be wrong, or the game no longer has it.
+    </MissingPage>
   )
 }

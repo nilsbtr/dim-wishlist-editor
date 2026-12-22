@@ -1,5 +1,4 @@
 import { Menu } from '@base-ui/react/menu'
-import { useHotkey } from '@tanstack/react-hotkeys'
 import { EllipsisVertical, Keyboard, Moon, Pencil, Sun } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 
@@ -11,13 +10,14 @@ import { Kbd } from '../../ui/surfaces.tsx'
 import { toggleTheme } from '../../ui/theme-switch.tsx'
 import { DetailsDialog } from '../lists/details-dialog.tsx'
 import { ShortcutsDialog } from './shortcuts-dialog.tsx'
+import { useShortcut } from '../../ui/use-shortcut.ts'
 
 /** Everything that is needed less often. */
 export function EditorMenu({ session }: { session: ListSession }) {
   const { list } = useSyncExternalStore(session.subscribe, session.getState)
   const [editing, setEditing] = useState(false)
   const [helping, setHelping] = useState(false)
-  useHotkey('?', () => setHelping(true), { ignoreInputs: true })
+  useShortcut('?', () => setHelping(true))
 
   return (
     <>

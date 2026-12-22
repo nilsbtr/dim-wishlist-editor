@@ -1,14 +1,29 @@
+import type { ComponentProps } from 'react'
+
+import type { PerkColumn } from '../domain/armory.ts'
 import type { Ammo, Element, Plug, Rarity } from '../domain/dataset.ts'
 import { cx } from './classes.ts'
 
 const HOST = 'https://www.bungie.net'
 
-const SIZES = { small: 'size-8', medium: 'size-9', large: 'size-10' }
+const SIZES = { tiny: 'size-7', small: 'size-8', medium: 'size-9', large: 'size-10' }
+
+/** The first choice of its column, or one of the others that are fine too. */
+export type Lit = 'first' | 'other' | undefined
+
+/** How a picked perk looks. `index` is its position in the order of preference, or -1. */
+export const litAt = (index: number): Lit =>
+  index < 0 ? undefined : index === 0 ? 'first' : 'other'
+
+/** Catalysts are square, perks are round, as in the game. */
+export const iconLook = ({ label }: Pick<PerkColumn, 'label'>) => ({
+  shape: label.startsWith('Catalyst') ? ('square' as const) : ('round' as const),
+  picture: label === 'Intrinsic',
+})
 
 interface PerkIconProps {
   plug: Plug | undefined
-  lit?: boolean
-  /** Catalysts are square, perks are round, as in the game. */
+  lit?: Lit
   shape?: 'round' | 'square'
   /** Exotic intrinsics are small pictures, all other perks are plain white symbols. */
   picture?: boolean
@@ -21,7 +36,7 @@ export function PerkIcon(props: PerkIconProps) {
   const { plug, lit, shape = 'round', picture, unlikely, size = 'large', className } = props
   return (
     <span
-      data-lit={lit || undefined}
+      data-lit={lit}
       className={cx(
         'perk inline-grid shrink-0 place-items-center text-small',
         SIZES[size],
@@ -42,7 +57,8 @@ export function PerkIcon(props: PerkIconProps) {
           className={cx(
             'size-[92%]',
             // The symbols are white. They turn dark wherever their background is bright.
-            !picture && (lit ? 'brightness-0' : 'brightness-0 dark:brightness-100'),
+            !picture && 'brightness-0',
+            !picture && lit !== 'first' && 'dark:brightness-100',
           )}
         />
       ) : (
@@ -52,16 +68,26 @@ export function PerkIcon(props: PerkIconProps) {
   )
 }
 
-interface WeaponIconProps {
+/** Position in the order of preference, on the edge of a perk. */
+export const Rank = ({ children }: { children: number }) => (
+  <span
+    aria-hidden
+    className="absolute -top-1 -left-1 z-1 grid h-4.5 min-w-4.5 place-items-center rounded-full border-[1.5px] border-accent bg-ground px-0.5 text-[0.6875rem] leading-none font-bold text-accent-ink"
+  >
+    {children}
+  </span>
+)
+
+interface WeaponIconProps extends Omit<ComponentProps<'span'>, 'children'> {
   icon: string
   watermark: string | undefined
   rarity: Rarity
-  className?: string
 }
 
-export function WeaponIcon({ icon, watermark, rarity, className }: WeaponIconProps) {
+export function WeaponIcon({ icon, watermark, rarity, className, ...props }: WeaponIconProps) {
   return (
     <span
+      {...props}
       data-tone={rarity}
       className={cx(
         'relative inline-block shrink-0 overflow-hidden rounded-md bg-well',

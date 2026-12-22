@@ -41,6 +41,19 @@ export interface StatPreview {
   conditional: boolean
 }
 
+export interface StatChange {
+  name: string
+  by: number
+}
+
+/** What one perk changes about the shown numbers, next to the other chosen perks. */
+export function changesBy(before: StatPreview[], after: StatPreview[]): StatChange[] {
+  const old = new Map(before.map(({ hash, low }) => [hash, low]))
+  return after
+    .map(({ hash, name, low }) => ({ name, by: low - old.get(hash)! }))
+    .filter(({ by }) => by !== 0)
+}
+
 /**
  * Previews a weapon's stats with some perks chosen.
  *

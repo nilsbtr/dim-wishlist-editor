@@ -1,8 +1,8 @@
-import { useHotkey } from '@tanstack/react-hotkeys'
 import { useNavigate } from '@tanstack/react-router'
 import { useState, useSyncExternalStore } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
+import { rollsFromDuplicates } from '../../domain/dim/serialize.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import type { WeaponSearch } from '../../domain/search.ts'
 import type { ListSession } from '../../storage/session.ts'
@@ -15,6 +15,7 @@ import { RecentBar } from './recent-bar.tsx'
 import { Versions } from './versions.tsx'
 import { WeaponCard } from './weapon-card.tsx'
 import { Workspace } from './workspace.tsx'
+import { useShortcut } from '../../ui/use-shortcut.ts'
 
 interface WeaponPageProps {
   armory: Armory
@@ -43,8 +44,8 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
       search: (previous) => (q === undefined ? previous : { ...previous, q: q || undefined }),
     })
   }
-  useHotkey('/', () => setSearching(true), { ignoreInputs: true })
-  useHotkey('Mod+K', () => setSearching(true))
+  useShortcut('/', () => setSearching(true))
+  useShortcut('Mod+K', () => setSearching(true), {})
 
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
@@ -94,7 +95,7 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
                 rolls={rolls}
                 sheets={sheets}
                 onOpen={open}
-                onCopy={(changes) => session.setRolls(changes)}
+                onCopy={(changes) => session.setRolls(hash, changes)}
               />
             )}
           </WeaponCard>
@@ -103,8 +104,11 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
             armory={armory}
             weapon={weapon}
             rolls={rolls}
+            shared={list.options.duplicates ? rollsFromDuplicates(armory, sheets, hash) : []}
+            options={list.options}
             wanted={query ? search.perksIn(hash, query) : []}
-            onChange={(next, key) => session.setRolls([[hash, next]], key)}
+            current={() => session.rolls(hash)}
+            onChange={(next, key) => session.setRolls(hash, [[hash, next]], key)}
           />
         </main>
       </div>

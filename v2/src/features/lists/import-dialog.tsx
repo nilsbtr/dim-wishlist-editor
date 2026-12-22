@@ -8,6 +8,7 @@ import { createList, createRoll } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { Dialog, DialogActions } from '../../ui/dialog.tsx'
+import { Notice } from '../../ui/notice.tsx'
 import { fieldClass } from '../../ui/popup.ts'
 import { loadLink, readInWorker, toRawUrl } from './read-file.ts'
 
@@ -62,10 +63,13 @@ function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | '
 
   if (step.name === 'reading')
     return (
-      <p role="status" className="flex items-center justify-center gap-3 py-16 text-small">
-        <LoaderCircle size={18} className="animate-spin text-accent-ink" />
-        Reading {step.source}
-      </p>
+      <div role="status" className="py-14 text-center text-small">
+        <LoaderCircle size={22} className="mx-auto animate-spin text-accent-ink" />
+        <p className="mt-3 truncate font-medium">Reading {step.source}</p>
+        <p className="animate-rise text-note text-quiet [animation-delay:2s]">
+          Large community lists take a few seconds.
+        </p>
+      </div>
     )
   if (step.name === 'review')
     return <Review {...step} onBack={() => setStep({ name: 'choose' })} onImported={onImported} />
@@ -74,9 +78,9 @@ function ImportForm({ armory, onImported }: Pick<ImportDialogProps, 'armory' | '
     <>
       <DropZone onFile={readFile} />
       {step.problem && (
-        <p role="alert" className="mt-3 text-small text-trash">
+        <Notice look="error" className="mt-3">
           {step.problem}
-        </p>
+        </Notice>
       )}
       <form
         className="mt-5"
@@ -114,8 +118,8 @@ function DropZone({ onFile }: { onFile: (file: File | undefined) => void }) {
   return (
     <div
       className={cx(
-        'relative mt-5 flex flex-col items-center rounded-lg border border-dashed px-6 py-9 text-center transition-colors',
-        'focus-within:border-accent-ink hover:border-accent-ink hover:bg-accent/6',
+        'relative mt-4 flex flex-col items-center rounded-lg border border-dashed px-6 py-9 text-center transition-colors',
+        'has-focus-visible:border-ink hover:border-accent-ink hover:bg-accent/6',
         over && 'border-accent-ink bg-accent/10',
       )}
     >
@@ -160,7 +164,7 @@ function Review({ list, title, onBack, onImported }: ReviewProps) {
 
   return (
     <>
-      <p className="mt-5 text-title font-bold">
+      <p className="mt-4 text-lead font-semibold">
         {plural(rolls.length, 'roll')} on {plural(byWeapon.size, 'weapon')}
       </p>
       <ul className="mt-2 space-y-1.5 text-small text-quiet">

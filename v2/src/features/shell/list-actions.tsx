@@ -1,4 +1,4 @@
-import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
+import { formatForDisplay } from '@tanstack/react-hotkeys'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { Download, Redo2, Undo2 } from 'lucide-react'
@@ -10,6 +10,7 @@ import { Button } from '../../ui/button.tsx'
 import { Hint } from '../../ui/hint.tsx'
 import { ExportDialog } from '../lists/export-dialog.tsx'
 import { accountQuery, isOutdated } from '../publish/publish.ts'
+import { useShortcut } from '../../ui/use-shortcut.ts'
 
 interface UndoRedoProps {
   session: ListSession
@@ -24,8 +25,8 @@ export function UndoRedo({ session, onStep }: UndoRedoProps) {
   }
   const undo = () => step(session.undo())
   const redo = () => step(session.redo())
-  useHotkey('Mod+Z', undo, { ignoreInputs: true })
-  useHotkey('Mod+Shift+Z', redo, { ignoreInputs: true })
+  useShortcut('Mod+Z', undo)
+  useShortcut('Mod+Shift+Z', redo)
 
   return (
     <>
@@ -64,7 +65,6 @@ export function ExportButton({ armory, session }: { armory: Armory; session: Lis
         look="primary"
         size="small"
         aria-label={outdated ? 'Export, the link for DIM is out of date' : undefined}
-        title={outdated ? 'The link for DIM is out of date' : undefined}
         className="relative ml-2 max-sm:ml-1 max-sm:px-2.5"
         onClick={() => setOpen(true)}
       >

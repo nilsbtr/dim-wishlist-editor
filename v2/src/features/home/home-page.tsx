@@ -3,12 +3,8 @@ import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
   ExternalLink,
-  FileText,
-  LayoutGrid,
   type LucideIcon,
   MousePointerClick,
-  Sparkles,
-  Target,
   ThumbsUp,
   Upload,
   Zap,
@@ -19,24 +15,16 @@ import { useOverview } from '../../storage/overview.ts'
 import { AmmoBadge, Badge, ElementBadge } from '../../ui/badge.tsx'
 import { buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
-import { PerkIcon, WeaponIcon } from '../../ui/game-icon.tsx'
-import { Backdrop, StatCard } from '../../ui/surfaces.tsx'
+import { litAt, PerkIcon, WeaponIcon } from '../../ui/game-icon.tsx'
+import { textLinkClass } from '../../ui/popup.ts'
+import { Backdrop } from '../../ui/surfaces.tsx'
 import { armoryQuery } from '../armory/armory-query.ts'
 import { PageButtons } from '../shell/page-buttons.tsx'
+import { Example } from './example.tsx'
+import { EXAMPLE as WEAPON, EXAMPLE_COLUMNS } from './example-data.ts'
 
-const ICONS = '/common/destiny2_content/icons'
-
-/** Real examples, written down here so that this page does not wait for the weapon data. */
-const WEAPON = {
-  icon: `${ICONS}/7741689cbc1102aa9fc742b33a106f19.jpg`,
-  watermark: '/common/destiny2_content/icons/0ac354c1c326441716ddb15d2c158c59.png',
-  rarity: 'Legendary',
-} as const
-const PERKS = [
-  { name: 'Explosive Payload', icon: `${ICONS}/31f02e5f3bae68ecdfdd3f899cf931c7.png`, lit: true },
-  { name: 'Firefly', icon: `${ICONS}/629e225e6f8214326bc1eb0a911a6f6d.png`, lit: true },
-  { name: 'Osmosis', icon: `${ICONS}/22ca6e872824561b12e91517e1bde608.png`, lit: false },
-]
+/** Three perks of one column, the first two of them picked. */
+const PERKS = EXAMPLE_COLUMNS[1]!.options.slice(0, 3)
 
 const SITES = [
   ['Destiny Item Manager', 'https://destinyitemmanager.com', 'amber'],
@@ -45,59 +33,52 @@ const SITES = [
 ] as const
 
 export function HomePage() {
-  // Also gets the weapon data ready for the next page.
-  const { data } = useQuery(armoryQuery)
-  const lists = useOverview()
-  const sum = (key: 'rolls') => lists?.reduce((total, list) => total + list[key], 0)
+  // Gets the weapon data ready for the next page.
+  useQuery(armoryQuery)
+  const [last] = useOverview() ?? []
 
   return (
     <main className="relative isolate">
       <Backdrop />
       <PageButtons className="absolute top-4 right-4 z-10 sm:right-5" />
-      <div className="mx-auto max-w-5xl px-6 pt-18 pb-16 max-sm:px-4">
-        <div className="animate-rise text-center">
-          <p className="inline-flex items-center gap-2 rounded-full border border-accent-ink/25 bg-accent/10 px-4 py-1.5 text-small font-medium text-accent-ink">
-            <Sparkles size={16} aria-hidden />
-            Destiny 2 weapon rolls
-          </p>
-          <h1 className="mt-6 font-serif text-hero font-bold tracking-tight">
-            <span className="bg-linear-90 from-ink via-ink/90 to-ink/65 bg-clip-text text-transparent">
-              DIM Wishlist
-            </span>{' '}
-            <br />
-            <span className="text-accent-ink">Editor</span>
-          </h1>
-          <p className="mx-auto mt-5 max-w-xl text-lead text-balance text-quiet">
-            Decide which rolls you are after, and Destiny Item Manager marks every drop that has
-            them. Never miss a god roll again.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link to="/lists" className={buttonClass({ look: 'primary' }, 'group h-11 px-5')}>
-              View wishlists
-              <ArrowRight
-                size={17}
-                aria-hidden
-                className="transition-transform group-hover:translate-x-0.5"
-              />
-            </Link>
-            <a href="#how" className={buttonClass({ look: 'outline' }, 'h-11 px-5')}>
-              How it works
-            </a>
+      <div className="mx-auto max-w-6xl px-6 pt-20 pb-16 max-sm:px-4 max-sm:pt-18">
+        <div className="grid items-center gap-x-14 gap-y-12 lg:grid-cols-[1fr_1.2fr]">
+          <div className="animate-rise max-lg:text-center">
+            <h1 className="font-serif text-hero font-bold tracking-tight">
+              DIM Wishlist <span className="text-accent-ink">Editor</span>
+            </h1>
+            <p className="mt-5 max-w-md text-lead text-pretty text-quiet max-lg:mx-auto">
+              Pick the perks you are after. Destiny Item Manager then marks every drop that has
+              them, so you never miss a god roll again.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3 max-lg:justify-center">
+              <Link to="/lists" className={buttonClass({ look: 'primary' }, 'group h-11 px-5')}>
+                View wishlists
+                <ArrowRight
+                  size={17}
+                  aria-hidden
+                  className="transition-transform group-hover:translate-x-0.5"
+                />
+              </Link>
+              <a href="#how" className={buttonClass({ look: 'outline' }, 'h-11 px-5')}>
+                How it works
+              </a>
+            </div>
+            <p className="mt-5 min-h-6 text-small text-quiet max-lg:min-h-0">
+              {last && (
+                <span className="animate-rise">
+                  Last edited:{' '}
+                  <Link to="/lists/$listId" params={{ listId: last.id }} className={textLinkClass}>
+                    {last.name}
+                  </Link>
+                </span>
+              )}
+            </p>
           </div>
+          <Example className="animate-rise [animation-delay:90ms]" />
         </div>
 
-        <div className="mt-14 grid animate-rise grid-cols-3 gap-4 [animation-delay:80ms] max-sm:mt-10 max-sm:gap-2.5">
-          <StatCard
-            icon={Target}
-            tone="blue"
-            label="Weapons"
-            value={data?.armory.catalog.weapons.length}
-          />
-          <StatCard icon={LayoutGrid} tone="amber" label="Your wishlists" value={lists?.length} />
-          <StatCard icon={FileText} tone="emerald" label="Your rolls" value={sum('rolls')} />
-        </div>
-
-        <section aria-labelledby="how" className="mt-16">
+        <section aria-labelledby="how" className="mt-20 max-sm:mt-14">
           <h2 id="how" className="scroll-mt-8 font-serif text-title font-bold tracking-tight">
             How it works
           </h2>
@@ -124,17 +105,16 @@ export function HomePage() {
               text="Several in one column mean that any of them is fine."
             >
               <div className="w-full max-w-60 rounded-lg border bg-card p-1.5 shadow-soft">
-                {PERKS.map(({ name, icon, lit }) => (
+                {PERKS.map(({ name, plug }, index) => (
                   <div
                     key={name}
+                    data-lit={litAt(index < 2 ? index : -1)}
                     className={cx(
-                      'flex h-11 items-center gap-2.5 rounded-md px-1.5 text-small font-medium',
-                      lit
-                        ? 'bg-accent/13 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_50%,transparent)]'
-                        : 'text-quiet',
+                      'perk-row flex h-11 items-center gap-2.5 rounded-md px-1.5 text-small font-medium',
+                      index > 1 && 'text-quiet',
                     )}
                   >
-                    <PerkIcon plug={{ name, icon }} lit={lit} size="small" />
+                    <PerkIcon plug={plug} lit={litAt(index < 2 ? index : -1)} size="small" />
                     {name}
                   </div>
                 ))}

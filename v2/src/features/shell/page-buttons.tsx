@@ -1,5 +1,6 @@
 import { buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
+import { Hint } from '../../ui/hint.tsx'
 import { ThemeSwitch } from '../../ui/theme-switch.tsx'
 
 const PROFILES = [
@@ -19,19 +20,19 @@ const PROFILES = [
 export const PageButtons = ({ className }: { className?: string }) => (
   <div className={cx('flex items-center gap-0.5', className)}>
     {PROFILES.map(({ href, label, path }) => (
-      <a
-        key={href}
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={label}
-        title={label}
-        className={buttonClass({ look: 'icon', size: 'small' })}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden className="size-4 fill-current">
-          <path d={path} />
-        </svg>
-      </a>
+      <Hint key={href} text={label}>
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={label}
+          className={buttonClass({ look: 'icon', size: 'small' })}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden className="size-4 fill-current">
+            <path d={path} />
+          </svg>
+        </a>
+      </Hint>
     ))}
     <ThemeSwitch />
   </div>

@@ -24,6 +24,7 @@ const groups = (): [title: string, shortcuts: Shortcut[]][] => [
       ['Add a roll', 'N'],
       ['Duplicate the open roll', 'D'],
       ['Delete the open roll', formatForDisplay('Backspace')],
+      ['Test the rolls on a drop', 'T'],
     ],
   ],
 ]

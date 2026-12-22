@@ -1,16 +1,17 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { Toggle } from '@base-ui/react/toggle'
 import { ToggleGroup } from '@base-ui/react/toggle-group'
-import { ListFilter, RotateCcw } from 'lucide-react'
+import { ListFilter, RotateCcw, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import type { Ammo, CatalogWeapon, Element, WeaponTag } from '../../domain/dataset.ts'
-import { releaseName, TAG_LABELS } from '../../domain/labels.ts'
+import { plural, releaseName, TAG_LABELS } from '../../domain/labels.ts'
 import { type FilterKey, filterValues, type WeaponFilters } from '../../domain/search.ts'
+import { Count } from '../../ui/badge.tsx'
 import { Button, buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
-import { backdropClass } from '../../ui/dialog.tsx'
+import { backdropClass, floatClass } from '../../ui/dialog.tsx'
 import { AmmoIcon, ElementIcon } from '../../ui/game-icon.tsx'
 import { Select } from '../../ui/select.tsx'
 import { compareValues } from './order.ts'
@@ -25,11 +26,13 @@ const countOf = (filters: WeaponFilters) =>
 
 interface FiltersProps {
   armory: Armory
+  /** At the end of the first row. */
+  children?: ReactNode
   filters: WeaponFilters
   onChange: (filters: WeaponFilters) => void
 }
 
-export function Filters({ armory, filters, onChange }: FiltersProps) {
+export function Filters({ armory, filters, onChange, children }: FiltersProps) {
   const { weapons } = armory.catalog
   const ofType = weapons.filter(({ type }) => !filters.type?.length || filters.type.includes(type))
   const count = countOf(filters)
@@ -51,9 +54,9 @@ export function Filters({ armory, filters, onChange }: FiltersProps) {
               value={String(value)}
               data-tone={tone}
               className={cx(
-                'flex h-8.5 items-center gap-1.5 rounded-md border bg-ink/4 px-2.25 text-note font-medium transition-colors hover:border-ink/30 hover:bg-ink/8',
+                'flex h-8.5 items-center gap-1.5 rounded-md border bg-ink/4 px-2.25 text-note font-medium text-ink/85 transition-colors hover:border-ink/30 hover:bg-ink/8 hover:text-ink',
                 tone
-                  ? 'text-tone data-pressed:border-tone data-pressed:bg-tone/18'
+                  ? 'data-pressed:border-tone data-pressed:bg-tone/18 data-pressed:text-tone'
                   : 'data-pressed:border-accent-ink data-pressed:bg-accent/14 data-pressed:text-accent-ink',
               )}
             >
@@ -88,7 +91,7 @@ export function Filters({ armory, filters, onChange }: FiltersProps) {
   )
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4.5">
       <div className="flex h-9 items-center gap-2.5">
         <span className="grid size-8 place-items-center rounded-md bg-accent/12 text-accent-ink">
           <ListFilter size={16} aria-hidden />
@@ -96,12 +99,13 @@ export function Filters({ armory, filters, onChange }: FiltersProps) {
         <h2 className="text-small font-semibold">Filters</h2>
         {count > 0 && (
           <>
-            <CountPill count={count} />
+            <Count solid>{count}</Count>
             <Button size="small" className="-mr-2 ml-auto px-2" onClick={() => onChange({})}>
               <RotateCcw size={14} /> Reset
             </Button>
           </>
         )}
+        {children}
       </div>
       {choice('type', 'Weapon type')}
       {pills('element', 'Element', (value) => ({
@@ -113,7 +117,10 @@ export function Filters({ armory, filters, onChange }: FiltersProps) {
         tone: String(value),
       }))}
       {pills('slot', 'Slot')}
-      {pills('rarity', 'Rarity', (value) => ({ tone: String(value) }))}
+      {pills('rarity', 'Rarity', (value) => ({
+        icon: <span aria-hidden className="size-2 rounded-xs bg-tone" />,
+        tone: String(value),
+      }))}
       {choice('frame', 'Frame', ofType)}
       {choice('release', 'Release', weapons, (value) => releaseName(Number(value)))}
       {pills('champions', 'Strong against')}
@@ -136,29 +143,45 @@ const Section = ({ label, children }: { label: string; children: ReactNode }) =>
   </div>
 )
 
-const CountPill = ({ count }: { count: number }) => (
-  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-note leading-none font-semibold text-on-accent">
-    {count}
-  </span>
-)
-
 /** The same filters behind a button, where there is no room beside the table. */
-export function FilterDrawer(props: FiltersProps) {
+export function FilterDrawer({ found, ...props }: FiltersProps & { found: number }) {
   const count = countOf(props.filters)
   return (
     <Drawer.Root swipeDirection="left">
       <Drawer.Trigger className={buttonClass({ look: 'outline' }, 'px-3 lg:hidden')}>
         <ListFilter size={16} />
         <span className="max-sm:sr-only">Filters</span>
-        {count > 0 && <CountPill count={count} />}
+        {count > 0 && <Count solid>{count}</Count>}
       </Drawer.Trigger>
       <Drawer.Portal>
         <Drawer.Backdrop className={backdropClass} />
         <Drawer.Viewport className="fixed inset-0 z-50">
-          <Drawer.Popup className="h-full w-80 max-w-[86vw] translate-x-(--drawer-swipe-movement-x) border-r bg-ground shadow-float transition-transform duration-250 ease-out outline-none data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:duration-0">
-            <Drawer.Content className="h-full overflow-y-auto p-5">
+          <Drawer.Popup
+            className={cx(
+              floatClass,
+              'h-full w-80 max-w-[86vw] translate-x-(--drawer-swipe-movement-x) border-y-0 border-l-0 transition-transform duration-250 ease-out data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:duration-0',
+            )}
+          >
+            <Drawer.Content className="flex h-full flex-col">
               <Drawer.Title className="sr-only">Filters</Drawer.Title>
-              <Filters {...props} />
+              <div className="min-h-0 grow overflow-y-auto fade-below p-5">
+                <Filters {...props}>
+                  <Drawer.Close
+                    aria-label="Close"
+                    className={buttonClass(
+                      { look: 'icon', size: 'small' },
+                      cx('-mr-2', count === 0 && 'ml-auto'),
+                    )}
+                  >
+                    <X size={18} />
+                  </Drawer.Close>
+                </Filters>
+              </div>
+              <div className="border-t p-3">
+                <Drawer.Close className={buttonClass({ look: 'primary' }, 'w-full justify-center')}>
+                  Show {plural(found, 'weapon')}
+                </Drawer.Close>
+              </div>
             </Drawer.Content>
           </Drawer.Popup>
         </Drawer.Viewport>

@@ -58,6 +58,12 @@ async function publishFirst(page: Page) {
   return link(page).inputValue()
 }
 
+/** Any change makes the published version outdated. */
+async function changeOptions(page: Page) {
+  await dialog(page).getByText('Options', { exact: true }).click()
+  await dialog(page).getByRole('checkbox', { name: 'Include duplicate weapons' }).uncheck()
+}
+
 test('a published wishlist keeps its link when it changes', async ({ page }) => {
   const url = await publishFirst(page)
   expect(url).toMatch(
@@ -106,7 +112,7 @@ test('a link can be removed, and replaced after it was deleted on GitHub', async
   const second = await link(page).inputValue()
   expect(second).not.toBe(first)
   await page.request.delete(`${FAKE_GITHUB}/test-gist/${idOf(second)}`)
-  await dialog(page).getByRole('checkbox', { name: 'Include duplicate weapons' }).uncheck()
+  await changeOptions(page)
   await button(page, 'Publish changes').click()
   await expect(dialog(page).getByRole('alert')).toContainText('was deleted on GitHub')
   await button(page, 'Create a new link').click()
@@ -118,7 +124,7 @@ test('signing out and losing access both lead back to signing in', async ({ page
   const url = await publishFirst(page)
   const login = /com\/(guardian-\d+)\//.exec(url)![1]!
   await page.request.delete(`${FAKE_GITHUB}/test-account/${login}`)
-  await dialog(page).getByRole('checkbox', { name: 'Include duplicate weapons' }).uncheck()
+  await changeOptions(page)
   await button(page, 'Publish changes').click()
   await expect(dialog(page).getByRole('alert')).toContainText('GitHub signed you out')
   await expect(link(page)).toHaveValue(url)
@@ -178,7 +184,7 @@ test('a published link can be imported with everything', async ({ page }) => {
     return content ? route.fulfill({ body: content }) : route.fulfill({ status: 404 })
   })
   await page.goto('/lists')
-  await expect(page.getByText('Published and up to date')).toBeAttached()
+  await expect(page.getByRole('article')).toContainText('Linked')
   await page.getByRole('button', { name: 'Import' }).first().click()
   await page
     .getByRole('textbox', { name: 'Or paste a link' })

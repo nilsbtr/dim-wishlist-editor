@@ -1,8 +1,9 @@
-import { Gem, Sparkles, Wrench } from 'lucide-react'
+import { Gem, Sparkles, ThumbsDown, ThumbsUp, Wrench } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
 import type { Ammo, CatalogWeapon, Element, WeaponTag } from '../domain/dataset.ts'
 import { TAG_LABELS } from '../domain/labels.ts'
+import type { Verdict } from '../domain/roll.ts'
 import { cx } from './classes.ts'
 import { AmmoIcon, ElementIcon } from './game-icon.tsx'
 import { Hint } from './hint.tsx'
@@ -24,6 +25,42 @@ export function Badge({ tone, className, ...props }: BadgeProps) {
     />
   )
 }
+
+export const USAGES = ['PvE', 'PvP']
+
+/** What a roll is for. PvE and PvP have a color, own words stay neutral. */
+export const UsageBadge = ({ usage }: { usage: string }) => (
+  <Badge tone={USAGES.includes(usage) ? usage : undefined} className="max-w-40">
+    <span className="truncate">{usage}</span>
+  </Badge>
+)
+
+export function VerdictThumb({ verdict, size = 16 }: { verdict: Verdict; size?: number }) {
+  const Thumb = verdict === 'good' ? ThumbsUp : ThumbsDown
+  return (
+    <Thumb
+      size={size}
+      aria-hidden
+      className={cx('shrink-0', verdict === 'good' ? 'text-good' : 'text-trash')}
+    />
+  )
+}
+
+/** How many there are. Solid only where it calls for attention, such as active filters. */
+export const Count = ({
+  solid,
+  className,
+  ...props
+}: ComponentProps<'span'> & { solid?: boolean }) => (
+  <span
+    className={cx(
+      'inline-grid h-5.5 min-w-5.5 shrink-0 place-items-center rounded-full px-1.5 text-note leading-none font-semibold tabular-nums',
+      solid ? 'bg-accent text-on-accent' : 'bg-accent/14 text-accent-ink',
+      className,
+    )}
+    {...props}
+  />
+)
 
 export const ElementBadge = ({ element }: { element: Element }) => (
   <Badge tone={element}>

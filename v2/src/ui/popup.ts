@@ -11,5 +11,9 @@ export const menuItemClass =
 /** Text fields and select boxes. */
 export const fieldClass =
   'w-full rounded-md border bg-ink/4 px-3 text-small transition-colors hover:border-ink/30 ' +
-  'focus-visible:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-0 ' +
-  'focus-visible:outline-accent-ink/40'
+  'focus-visible:border-ink/60 focus-visible:outline-2 focus-visible:outline-offset-0 ' +
+  'focus-visible:outline-ink/25'
+
+/** A link inside a sentence. */
+export const textLinkClass =
+  'font-medium text-ink underline decoration-accent-ink/60 underline-offset-3 hover:decoration-accent-ink'

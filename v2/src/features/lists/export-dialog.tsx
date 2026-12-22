@@ -1,7 +1,7 @@
 import { Toggle } from '@base-ui/react/toggle'
 import { ToggleGroup } from '@base-ui/react/toggle-group'
 import { useQuery } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
+import { ChevronDown, Download, SlidersHorizontal } from 'lucide-react'
 import { useId, useState, useSyncExternalStore } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
@@ -12,12 +12,14 @@ import type { ListSession } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { CopyButton } from '../../ui/copy-button.tsx'
-import { Dialog, DialogActions } from '../../ui/dialog.tsx'
+import { boxClass, Dialog, DialogActions } from '../../ui/dialog.tsx'
+import { Notice } from '../../ui/notice.tsx'
 import { Select } from '../../ui/select.tsx'
 import { LinkPanel } from '../publish/link-panel.tsx'
 import { accountQuery } from '../publish/publish.ts'
 import { DimSteps } from './dim-steps.tsx'
 import { downloadText } from './download.ts'
+import { IgnoredRolls } from './ignored-rolls.tsx'
 
 interface ExportDialogProps {
   open: boolean
@@ -36,20 +38,20 @@ export function ExportDialog({ open, onOpenChange, ...props }: ExportDialogProps
       title={`Export “${props.session.getState().list.name}”`}
       wide
     >
-      <ExportForm {...props} />
+      <ExportForm {...props} onClose={() => onOpenChange(false)} />
     </Dialog>
   )
 }
 
 const PARTIAL = [
-  { value: '0', label: 'Only full matches' },
-  { value: '1', label: 'Also with another barrel' },
-  { value: '2', label: 'Also with another barrel and magazine' },
+  { value: '0', label: 'Only full matches', short: 'only full matches' },
+  { value: '1', label: 'Also with another barrel', short: 'any barrel' },
+  { value: '2', label: 'Also with another barrel and magazine', short: 'any barrel and magazine' },
 ]
 
-type ExportFormProps = Omit<ExportDialogProps, 'open' | 'onOpenChange'>
+type ExportFormProps = Omit<ExportDialogProps, 'open' | 'onOpenChange'> & { onClose: () => void }
 
-function ExportForm({ armory, session, signIn }: ExportFormProps) {
+function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
   const { list, sheets } = useSyncExternalStore(session.subscribe, session.getState)
   const [chosen, setFormat] = useState<Format>(signIn || list.published ? 'link' : 'dim')
   const { data: account, isPending } = useQuery(accountQuery)
@@ -66,13 +68,18 @@ function ExportForm({ armory, session, signIn }: ExportFormProps) {
   const setOptions = (options: Partial<ExportOptions>) =>
     session.setDetails({ options: { ...list.options, ...options } })
 
+  const isEmpty = rolls.length === 0
+  const settings = !isBackup && (
+    <Settings options={list.options} onChange={setOptions} duplicates={dim.duplicates} />
+  )
+
   return (
     <>
       <ToggleGroup
         aria-label="Format"
         value={[format]}
         onValueChange={([next]) => next && setFormat(next)}
-        className={cx('mt-5 grid gap-2.5', canPublish ? 'grid-cols-3' : 'grid-cols-2')}
+        className={cx('mt-3 grid gap-2.5 max-sm:gap-2', canPublish ? 'grid-cols-3' : 'grid-cols-2')}
       >
         <FormatCard value="dim" title="File for DIM">
           Load it there by hand.
@@ -87,50 +94,28 @@ function ExportForm({ armory, session, signIn }: ExportFormProps) {
         </FormatCard>
       </ToggleGroup>
 
-      {!isBackup && (
-        <>
-          <div className="mt-5 flex items-center justify-between gap-4">
-            <span className="text-small font-medium">Mark drops as good</span>
-            <Select
-              label="Mark drops as good"
-              value={String(list.options.partial)}
-              options={PARTIAL}
-              onChange={(value) =>
-                setOptions({ partial: Number(value) as ExportOptions['partial'] })
-              }
-              className="max-w-72"
-            />
-          </div>
-          <Option
-            label="Start notes with the use, such as “PvE”"
-            checked={list.options.usageInNotes}
-            onChange={(usageInNotes) => setOptions({ usageInNotes })}
-          />
-          <Option
-            label="Include duplicate weapons"
-            checked={list.options.duplicates}
-            onChange={(duplicates) => setOptions({ duplicates })}
-          >
-            Some weapons exist more than once in a release, for example as a holofoil. DIM tells
-            them apart, so your rolls are added to each of them.
-          </Option>
-        </>
+      {isEmpty ? (
+        <Notice look="info" className="mt-4">
+          This list has no rolls yet. Pick a perk on any weapon to add the first one.
+        </Notice>
+      ) : (
+        !isBackup && (
+          <IgnoredRolls armory={armory} listId={list.id} sheets={sheets} onOpen={onClose} />
+        )
       )}
-      <p className="mt-5 text-small text-quiet">
-        {plural(rolls.length, 'roll')} on {plural(sheets.size, 'weapon')}
-        {!isBackup && dim.duplicates > 0 && ` and ${plural(dim.duplicates, 'duplicate')}`}
-        {!isBackup && `, ${plural(dim.lines, 'line')}`}
-      </p>
+
       {format === 'link' ? (
         <LinkPanel
           session={session}
           dim={dim.text}
           backup={() => writeBackup(content)}
           signInFailed={signIn === 'failed'}
-        />
+        >
+          {settings}
+        </LinkPanel>
       ) : (
         <>
-          <div className="mt-4 rounded-lg border bg-well p-4 text-small">
+          <div className={cx(boxClass, 'mt-4')}>
             {isBackup ? (
               <p className="text-pretty text-quiet">
                 Your wishlists are only saved in this browser. A backup also keeps the order of
@@ -142,11 +127,17 @@ function ExportForm({ armory, session, signIn }: ExportFormProps) {
               </DimSteps>
             )}
           </div>
+          {settings}
           <DialogActions>
-            <CopyButton text={text} />
+            <p className="mr-auto self-center text-note text-quiet max-sm:w-full">
+              {plural(rolls.length, 'roll')} on {plural(sheets.size, 'weapon')}
+              {!isBackup && <br />}
+              {!isBackup && plural(dim.lines, 'line')}
+            </p>
+            <CopyButton text={text} disabled={isEmpty} />
             <Button
               look="primary"
-              disabled={rolls.length === 0}
+              disabled={isEmpty}
               onClick={() => downloadText(`${list.name}.${isBackup ? 'json' : 'txt'}`, text())}
             >
               <Download size={16} />
@@ -156,6 +147,63 @@ function ExportForm({ armory, session, signIn }: ExportFormProps) {
         </>
       )}
     </>
+  )
+}
+
+interface SettingsProps {
+  options: ExportOptions
+  onChange: (options: Partial<ExportOptions>) => void
+  /** How many weapons get the rolls of a duplicate. */
+  duplicates: number
+}
+
+/** The defaults are right for most lists, so the settings stay closed and only say what they are. */
+function Settings({ options, onChange, duplicates }: SettingsProps) {
+  const summary = [
+    PARTIAL[options.partial]!.short,
+    options.usageInNotes ? 'use in notes' : 'use left out',
+    options.duplicates ? plural(duplicates, 'duplicate') : 'duplicates left out',
+  ]
+  return (
+    <details className="group mt-3 rounded-lg border border-line/80 text-small">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg px-4 py-2 transition-colors hover:bg-ink/4">
+        <SlidersHorizontal size={15} aria-hidden className="shrink-0 text-quiet" />
+        <span className="font-medium">Options</span>
+        <span className="min-w-0 grow truncate text-note text-quiet group-open:invisible">
+          {summary.join(', ')}
+        </span>
+        <ChevronDown
+          size={16}
+          aria-hidden
+          className="shrink-0 text-quiet transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <div className="flex flex-col gap-3.5 px-4 pt-1.5 pb-4">
+        <div className="flex items-center justify-between gap-x-4 gap-y-1.5 max-sm:flex-col max-sm:items-stretch">
+          <span className="font-medium">Mark drops as good</span>
+          <Select
+            label="Mark drops as good"
+            value={String(options.partial)}
+            options={PARTIAL}
+            onChange={(value) => onChange({ partial: Number(value) as ExportOptions['partial'] })}
+            className="sm:max-w-72"
+          />
+        </div>
+        <Option
+          label="Start notes with the use, such as “PvE”"
+          checked={options.usageInNotes}
+          onChange={(usageInNotes) => onChange({ usageInNotes })}
+        />
+        <Option
+          label="Include duplicate weapons"
+          checked={options.duplicates}
+          onChange={(value) => onChange({ duplicates: value })}
+        >
+          Some weapons exist more than once in a release, for example as a holofoil. DIM tells them
+          apart, so your rolls are added to each of them.
+        </Option>
+      </div>
+    </details>
   )
 }
 
@@ -170,7 +218,7 @@ interface OptionProps {
 function Option({ label, checked, onChange, children }: OptionProps) {
   const id = useId()
   return (
-    <label className="mt-3 flex items-start justify-between gap-6 text-small">
+    <label className="flex items-start justify-between gap-6">
       <span>
         <span className="font-medium">{label}</span>
         {children && (
@@ -202,7 +250,7 @@ interface FormatCardProps {
 const FormatCard = ({ value, title, children }: FormatCardProps) => (
   <Toggle
     value={value}
-    className="rounded-lg border px-4 py-3 text-left max-sm:px-3 max-sm:text-center transition-colors hover:border-ink/30 data-pressed:border-accent-ink data-pressed:bg-accent/10"
+    className="rounded-lg border bg-ink/3 px-3.5 py-3 text-left transition-colors hover:border-ink/30 data-pressed:border-transparent data-pressed:picked max-sm:px-2 max-sm:text-center"
   >
     <span className="block text-small font-semibold">{title}</span>
     <span className="mt-0.5 block text-note text-quiet max-sm:sr-only">{children}</span>

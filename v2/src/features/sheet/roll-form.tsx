@@ -4,15 +4,17 @@ import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { useId } from 'react'
 
 import type { Roll } from '../../storage/db.ts'
+import { USAGES } from '../../ui/badge.tsx'
 import { cx } from '../../ui/classes.ts'
 import { fieldClass } from '../../ui/popup.ts'
 
-export const USAGES = ['PvE', 'PvP']
 const choice =
   'flex h-9 grow items-center justify-center gap-2 rounded-md border bg-ink/4 px-3 text-small font-medium ' +
   'text-quiet transition-colors hover:border-ink/30 hover:text-ink '
-const picked =
-  'data-pressed:border-accent-ink/70 data-pressed:bg-accent/14 data-pressed:text-accent-ink'
+/** Two buttons in one frame, because one of them is always on. */
+const half =
+  'flex h-8 grow items-center justify-center gap-2 rounded-[0.3rem] px-2 text-small font-medium ' +
+  'text-quiet transition-colors hover:text-ink '
 
 interface RollFormProps {
   roll: Roll
@@ -26,18 +28,12 @@ export function VerdictSwitch({ roll, onChange }: RollFormProps) {
       aria-label="Verdict"
       value={[roll.verdict]}
       onValueChange={([verdict]) => verdict && onChange({ verdict })}
-      className="flex grow gap-1.5"
+      className="flex grow rounded-md border bg-ink/4 p-0.75"
     >
-      <Toggle
-        value="good"
-        className={`${choice} data-pressed:border-good/60 data-pressed:bg-good/14 data-pressed:text-good`}
-      >
+      <Toggle value="good" className={`${half} data-pressed:bg-good/10 data-pressed:text-good`}>
         <ThumbsUp size={16} /> Good
       </Toggle>
-      <Toggle
-        value="trash"
-        className={`${choice} data-pressed:border-trash/60 data-pressed:bg-trash/14 data-pressed:text-trash`}
-      >
+      <Toggle value="trash" className={`${half} data-pressed:bg-trash/10 data-pressed:text-trash`}>
         <ThumbsDown size={16} /> Trash
       </Toggle>
     </ToggleGroup>
@@ -57,7 +53,12 @@ export function RollForm({ roll, onChange }: RollFormProps) {
           className="flex gap-1.5"
         >
           {USAGES.map((usage) => (
-            <Toggle key={usage} value={usage} className={choice + picked}>
+            <Toggle
+              key={usage}
+              value={usage}
+              data-tone={usage}
+              className={`${choice} data-pressed:border-tone/60 data-pressed:bg-tone/14 data-pressed:text-tone`}
+            >
               {usage}
             </Toggle>
           ))}
@@ -83,7 +84,9 @@ export function RollForm({ roll, onChange }: RollFormProps) {
         onChange={({ target }) => onChange({ notes: target.value }, `notes:${roll.id}`)}
         className={cx(
           fieldClass,
-          'field-sizing-content max-h-40 min-h-9 resize-none py-1.75 leading-5',
+          'field-sizing-content min-h-9 resize-none py-1.75 leading-5',
+          // Long notes step back until somebody works on them.
+          'max-h-22 focus:max-h-60 not-focus:overflow-hidden not-focus:mask-b-from-3rem not-focus:mask-b-to-5.5rem',
         )}
       />
     </div>

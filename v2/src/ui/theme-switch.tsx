@@ -1,6 +1,7 @@
 import { Moon, Sun } from 'lucide-react'
 
 import { Button } from './button.tsx'
+import { Hint } from './hint.tsx'
 
 const KEY = 'theme'
 
@@ -16,15 +17,16 @@ export function toggleTheme() {
 
 export function ThemeSwitch() {
   return (
-    <Button
-      look="icon"
-      size="small"
-      aria-label="Switch between light and dark"
-      title="Switch between light and dark"
-      onClick={toggleTheme}
-    >
-      <Sun size={17} className="hidden dark:block" />
-      <Moon size={17} className="dark:hidden" />
-    </Button>
+    <Hint text="Switch between light and dark">
+      <Button
+        look="icon"
+        size="small"
+        aria-label="Switch between light and dark"
+        onClick={toggleTheme}
+      >
+        <Sun size={17} className="hidden dark:block" />
+        <Moon size={17} className="dark:hidden" />
+      </Button>
+    </Hint>
   )
 }

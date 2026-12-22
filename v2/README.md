@@ -1,6 +1,6 @@
 # DIM Wishlist Editor
 
-Create weapon wishlists for [Destiny Item Manager](https://destinyitemmanager.com) in the browser: pick the perks you want on a weapon, order them, mark rolls as good or trash, and load the result in DIM.
+Create weapon wishlists for [Destiny Item Manager](https://destinyitemmanager.com) in the browser: pick the perks you want on a weapon, order them, mark rolls as good or trash, and load the result in DIM. Drop a random copy of a weapon to see what DIM will make of it.
 
 Wishlists are stored in the browser. There is no account and no database. Publishing to GitHub is optional.
 
@@ -30,7 +30,7 @@ pnpm dev        # http://localhost:3100
 data/         generated weapon dataset, committed
 pipeline/     builds it from Bungie's manifest
 src/
-  domain/     rolls, stats, search and DIM's file format, without any framework
+  domain/     rolls, stats, search, test drops and DIM's file format, without any framework
   storage/    wishlists in IndexedDB, undo history
   features/   the pages and windows
   server/     signing in to GitHub and publishing

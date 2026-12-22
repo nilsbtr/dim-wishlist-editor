@@ -1,22 +1,30 @@
 import type { StatPreview } from '../../domain/stats.ts'
 import { cx } from '../../ui/classes.ts'
+import { Hint } from '../../ui/hint.tsx'
+
+const CONDITIONAL = 'A chosen perk changes this further under some condition.'
+
+interface StatsProps {
+  stats: StatPreview[]
+  className?: string
+}
 
 /** What the open roll does to the weapon. Gains are green, losses are red. */
-export function Stats({ stats }: { stats: StatPreview[] }) {
+export function Stats({ stats, className }: StatsProps) {
   const bars = stats.filter(({ numeric }) => !numeric)
   const numbers = stats.filter(({ numeric }) => numeric)
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-note">
+    <dl className={cx('grid gap-y-2.5 text-note', className)}>
       {[...bars, ...numbers].map((stat) => (
         <div key={stat.hash} className="grid grid-cols-[1fr_auto] content-start gap-x-2">
           <dt className="truncate text-quiet" title={stat.name}>
-            {SHORT[stat.name] ?? stat.name}
+            {shortStat(stat.name)}
           </dt>
           <Value {...stat} />
           {!stat.numeric && (
             <dd
               aria-hidden
-              className="relative col-span-2 mt-0.5 h-1 overflow-hidden rounded-full bg-ink/10"
+              className="relative col-span-2 mt-1 h-1 overflow-hidden rounded-full bg-ink/10"
             >
               <Bar {...stat} />
             </dd>
@@ -30,14 +38,18 @@ export function Stats({ stats }: { stats: StatPreview[] }) {
 /** Names that do not fit beside their value. */
 const SHORT: Record<string, string> = {
   'Airborne Effectiveness': 'Airborne',
+  'Ammo Generation': 'Ammo gen.',
+  'Aim Assistance': 'Aim assist',
   'Recoil Direction': 'Recoil',
+  'Reload Speed': 'Reload',
   'Rounds Per Minute': 'RPM',
 }
+export const shortStat = (name: string) => SHORT[name] ?? name
 
 const percent = (value: number) => `${Math.min(Math.max(value, 0), 100)}%`
 
 function Bar({ base, low, high }: StatPreview) {
-  const piece = 'absolute inset-y-0 transition-[width,left] duration-150 ease-out'
+  const piece = 'absolute inset-y-0 transition-[width,left] duration-200 ease-out'
   const kept = Math.min(base, low)
   return (
     <>
@@ -59,11 +71,13 @@ function Value({ base, low, high, conditional }: StatPreview) {
   const tone = loses && gains ? 'text-accent-ink' : loses ? 'text-trash' : gains && 'text-good'
   return (
     <dd className={cx('font-medium whitespace-nowrap tabular-nums', tone)}>
-      {low === high ? low : `${low}–${high}`}
+      {low === high ? low : `${low}\u2013${high}`}
       {conditional && (
-        <abbr title="A chosen perk also changes this under some condition" className="no-underline">
-          *
-        </abbr>
+        <Hint text={CONDITIONAL} side="top">
+          <span className="cursor-help">
+            *<span className="sr-only"> {CONDITIONAL}</span>
+          </span>
+        </Hint>
       )}
     </dd>
   )

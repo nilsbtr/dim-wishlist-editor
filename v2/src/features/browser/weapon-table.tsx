@@ -6,33 +6,101 @@ import { type KeyboardEvent, type ReactNode, useRef } from 'react'
 import type { Armory } from '../../domain/armory.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import { plural, shortReleaseName } from '../../domain/labels.ts'
+import { picksOf, titleOfPicks } from '../../domain/roll.ts'
 import type { WeaponHit } from '../../domain/search.ts'
+import type { Roll } from '../../storage/db.ts'
 import type { Sheets } from '../../storage/session.ts'
-import { AmmoBadge, ElementBadge, TagIcons } from '../../ui/badge.tsx'
+import { AmmoBadge, Count, ElementBadge, TagIcons, VerdictThumb } from '../../ui/badge.tsx'
 import { cx } from '../../ui/classes.ts'
 import { ElementIcon, WeaponIcon } from '../../ui/game-icon.tsx'
+import { FirstRoll } from './first-roll.tsx'
 import type { SortKey } from './order.ts'
 
 const ROW = 64
 
-/** Columns leave in the order of their importance when the table gets narrow. */
-const GRID =
-  'grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-x-4 px-4 ' +
-  '@2xl:grid-cols-[minmax(0,1fr)_7rem_9rem_4rem] ' +
-  '@4xl:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_9.5rem_10.5rem_4rem] ' +
-  '@6xl:grid-cols-[minmax(0,1fr)_6rem_7rem_7rem_4.5rem_10.5rem_11rem_4rem]'
+interface Column {
+  label: string
+  /** Missing if there is no useful order. */
+  sort?: SortKey
+  /** On which widths it is there. */
+  className?: string
+  cell: (row: Row) => ReactNode
+}
+
+interface Row extends WeaponHit {
+  armory: Armory
+  rolls: Roll[]
+}
+
 const [WIDE, WIDER, WIDEST] = ['@max-2xl:hidden', '@max-4xl:hidden', '@max-6xl:hidden']
 
-const COLUMNS: [key: SortKey, label: string, className?: string][] = [
-  ['name', 'Weapon'],
-  ['rarity', 'Rarity', WIDEST],
-  ['element', 'Element', WIDE],
-  ['ammo', 'Ammo', WIDER],
-  ['slot', 'Slot', WIDEST],
-  ['frame', 'Frame', WIDER],
-  ['release', 'Release', WIDE],
-  ['rolls', 'Rolls', 'justify-end'],
+const ELEMENT: Column = {
+  label: 'Element',
+  sort: 'element',
+  cell: ({ weapon: { element } }) => element && <ElementBadge element={element} />,
+}
+const AMMO: Column = {
+  label: 'Ammo',
+  sort: 'ammo',
+  className: WIDER,
+  cell: ({ weapon }) => <AmmoBadge ammo={weapon.ammo} />,
+}
+const NAME: Omit<Column, 'cell'> = { label: 'Weapon', sort: 'name' }
+const ROLLS: Column = {
+  label: 'Rolls',
+  sort: 'rolls',
+  className: 'justify-end',
+  cell: ({ rolls }) =>
+    rolls.length > 0 && <Count title={plural(rolls.length, 'roll')}>{rolls.length}</Count>,
+}
+
+/** What a weapon is. Columns leave in the order of their importance when the table gets narrow. */
+const ALL_COLUMNS: Column[] = [
+  {
+    label: 'Rarity',
+    sort: 'rarity',
+    className: WIDEST,
+    cell: ({ weapon: { rarity } }) => (
+      <span data-tone={rarity} className="font-medium text-tone">
+        {rarity}
+      </span>
+    ),
+  },
+  { ...ELEMENT, className: WIDE },
+  AMMO,
+  { label: 'Slot', sort: 'slot', className: WIDEST, cell: ({ weapon }) => weapon.slot },
+  { label: 'Frame', sort: 'frame', className: WIDER, cell: ({ weapon }) => weapon.frame },
+  {
+    label: 'Release',
+    sort: 'release',
+    className: WIDE,
+    cell: ({ weapon }) => shortReleaseName(weapon.release),
+  },
+  ROLLS,
 ]
+const ALL_GRID =
+  'grid-cols-[minmax(0,1fr)_4rem] ' +
+  '@2xl:grid-cols-[minmax(0,1fr)_7rem_11rem_4rem] ' +
+  '@4xl:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_9.5rem_10.5rem_4rem] ' +
+  '@6xl:grid-cols-[minmax(0,1fr)_6rem_7rem_7rem_4.5rem_10.5rem_11rem_4rem]'
+
+/** What the wishlist wants from a weapon. */
+const OWN_COLUMNS: Column[] = [
+  { ...ELEMENT, className: WIDER },
+  { ...AMMO, className: '@max-5xl:hidden' },
+  {
+    label: 'First roll',
+    className: WIDE,
+    cell: ({ armory, weapon, rolls: [first], perks }) =>
+      first && <FirstRoll columns={armory.columns(weapon.hash)} roll={first} wanted={perks} />,
+  },
+  ROLLS,
+]
+const OWN_GRID =
+  'grid-cols-[minmax(0,1fr)_4rem] ' +
+  '@2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_4rem] ' +
+  '@4xl:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1.7fr)_4rem] ' +
+  '@5xl:grid-cols-[minmax(0,1fr)_6rem_6.5rem_minmax(0,1.7fr)_4rem]'
 
 /** Where the player was in each view, so coming back from a weapon continues there. */
 const positions = new Map<string, number>()
@@ -49,6 +117,10 @@ interface WeaponTableProps {
   sheets: Sheets
   sorting: Sorting
   onSort: (sorting: Sorting) => void
+  /** Only weapons of the wishlist, with what it wants from them. */
+  isOwn: boolean
+  /** Without a search the newest weapons come first. */
+  isNewestFirst: boolean
   /** Names the current search and filters. */
   view: string
 }
@@ -56,7 +128,11 @@ interface WeaponTableProps {
 /** Every weapon that matches. Only the rows on screen are rendered. */
 export function WeaponTable(props: WeaponTableProps) {
   'use no memo' // The virtualizer changes in place, which the React Compiler cannot see.
-  const { armory, listId, hits, sheets, sorting, onSort, view } = props
+  const { armory, listId, hits, sheets, sorting, onSort, isOwn, isNewestFirst, view } = props
+  const columns = isOwn ? OWN_COLUMNS : ALL_COLUMNS
+  const grid = cx('grid items-center gap-x-4 px-4', isOwn ? OWN_GRID : ALL_GRID)
+  const shownSorting =
+    sorting.key || !isNewestFirst ? sorting : { key: 'release' as const, reversed: false }
   const scroller = useRef<HTMLDivElement>(null)
   // oxlint-disable-next-line react/incompatible-library -- see above
   const rows = useVirtualizer({
@@ -91,27 +167,33 @@ export function WeaponTable(props: WeaponTableProps) {
       <div
         role="row"
         className={cx(
-          GRID,
+          grid,
           'sticky top-0 z-10 h-11 border-b bg-card text-note font-medium text-quiet',
         )}
       >
-        {COLUMNS.map(([key, label, className]) => (
-          <SortHeader
-            key={key}
-            column={key}
-            sorting={sorting}
-            onSort={onSort}
-            {...(className && { className })}
-          >
-            {label}
-          </SortHeader>
-        ))}
+        {[NAME, ...columns].map(({ label, sort, className }) =>
+          sort ? (
+            <SortHeader
+              key={label}
+              column={sort}
+              sorting={shownSorting}
+              onSort={onSort}
+              {...(className && { className })}
+            >
+              {label}
+            </SortHeader>
+          ) : (
+            <div key={label} role="columnheader" className={className}>
+              {label}
+            </div>
+          ),
+        )}
       </div>
       <div role="rowgroup" className="relative" style={{ height: rows.getTotalSize() }}>
         {rows.getVirtualItems().map(({ index, start }) => {
           const { weapon, perks } = hits[index]!
-          const { hash, name, type, rarity, element, ammo, slot, frame, release } = weapon
-          const count = sheets.get(hash)?.length ?? 0
+          const { hash, name, type, rarity, element } = weapon
+          const rolls = sheets.get(hash) ?? []
           return (
             <div
               key={hash}
@@ -119,13 +201,14 @@ export function WeaponTable(props: WeaponTableProps) {
               aria-rowindex={index + 2}
               style={{ top: start, height: ROW }}
               className={cx(
-                GRID,
+                grid,
                 'group absolute inset-x-0 border-b border-line/45 text-small text-quiet transition-colors hover:bg-accent/7',
                 index % 2 === 1 && 'bg-ink/2',
               )}
             >
               <div role="cell" className="flex min-w-0 items-center gap-3.5">
                 <WeaponIcon
+                  data-icon
                   icon={weapon.icon}
                   watermark={armory.catalog.watermarks[weapon.watermark ?? -1]}
                   rarity={rarity}
@@ -137,9 +220,11 @@ export function WeaponTable(props: WeaponTableProps) {
                       to="/lists/$listId/weapons/$weapon"
                       params={{ listId, weapon: hash }}
                       search={(search) => search}
+                      viewTransition
+                      onClick={(event) => nameIcon(event.currentTarget)}
                       data-index={index}
                       onKeyDown={moveFocus}
-                      className="truncate font-medium text-ink outline-none transition-colors group-hover:text-accent-ink after:absolute after:inset-0 after:-outline-offset-2 focus-visible:after:outline-2 focus-visible:after:outline-accent-ink"
+                      className="truncate font-medium text-ink outline-none transition-colors group-hover:text-accent-ink after:absolute after:inset-0 after:-outline-offset-2 focus-visible:after:outline-2 focus-visible:after:outline-ink"
                     >
                       {name}
                     </Link>
@@ -147,40 +232,30 @@ export function WeaponTable(props: WeaponTableProps) {
                       <TagIcons tags={weapon.tags} size={14} />
                     </span>
                   </span>
-                  <Subtitle armory={armory} weapon={weapon} perks={perks}>
+                  <Subtitle
+                    armory={armory}
+                    weapon={weapon}
+                    perks={perks}
+                    roll={isOwn ? rolls[0] : undefined}
+                  >
                     {element && <ElementIcon element={element} className="size-3.5 @2xl:hidden" />}
                     {type}
                   </Subtitle>
                 </span>
               </div>
-              <div role="cell" data-tone={rarity} className={cx('font-medium text-tone', WIDEST)}>
-                {rarity}
-              </div>
-              <div role="cell" className={WIDE}>
-                {element && <ElementBadge element={element} />}
-              </div>
-              <div role="cell" className={WIDER}>
-                <AmmoBadge ammo={ammo} />
-              </div>
-              <div role="cell" className={WIDEST}>
-                {slot}
-              </div>
-              <div role="cell" className={cx('truncate', WIDER)}>
-                {frame}
-              </div>
-              <div role="cell" className={cx('truncate', WIDE)}>
-                {shortReleaseName(release)}
-              </div>
-              <div role="cell" className="flex justify-end">
-                {count > 0 && (
-                  <span
-                    title={plural(count, 'roll')}
-                    className="grid h-6 min-w-6 place-items-center rounded-full bg-accent px-2 text-note font-semibold text-on-accent tabular-nums"
-                  >
-                    {count}
-                  </span>
-                )}
-              </div>
+              {columns.map(({ label, className, cell }) => (
+                <div
+                  key={label}
+                  role="cell"
+                  className={cx(
+                    'min-w-0 truncate',
+                    className?.includes('justify') && 'flex',
+                    className,
+                  )}
+                >
+                  {cell({ armory, weapon, perks, rolls })}
+                </div>
+              ))}
             </div>
           )
         })}
@@ -189,22 +264,50 @@ export function WeaponTable(props: WeaponTableProps) {
   )
 }
 
+/** Its icon travels to the top of the weapon's page, see `theme.css`. */
+function nameIcon(link: HTMLElement) {
+  const icon = link.closest('[role="row"]')?.querySelector<HTMLElement>('[data-icon]')
+  icon?.style.setProperty('view-transition-name', 'weapon')
+}
+
 interface SubtitleProps {
   armory: Armory
   weapon: CatalogWeapon
   perks: number[]
+  /** Has its own column where there is room for it. */
+  roll: Roll | undefined
   children: ReactNode
 }
 
 /** The type, and the perks that matched the search or the one that tells look-alikes apart. */
-function Subtitle({ armory, weapon, perks, children }: SubtitleProps) {
+function Subtitle({ armory, weapon, perks, roll, children }: SubtitleProps) {
   const matched = [...new Set(perks.map((perk) => armory.plug(perk)!.name))].join(', ')
   const detail = matched || armory.distinction(weapon.hash)
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-note">
-      <span className="flex shrink-0 items-center gap-1.5">{children}</span>
+      <span className={cx('flex shrink-0 items-center gap-1.5', roll && '@max-2xl:hidden')}>
+        {children}
+      </span>
       {detail && (
-        <span className={cx('truncate', matched && 'font-medium text-accent-ink')}>{detail}</span>
+        <span
+          className={cx(
+            'truncate',
+            matched && 'font-medium text-accent-ink',
+            roll && !matched && '@max-2xl:hidden',
+            // The column with the roll points them out already.
+            roll && matched && '@2xl:hidden',
+          )}
+        >
+          {detail}
+        </span>
+      )}
+      {roll && !matched && (
+        <span className="flex min-w-0 items-center gap-1.5 @2xl:hidden">
+          <VerdictThumb verdict={roll.verdict} size={14} />
+          <span className="truncate">
+            {titleOfPicks(picksOf(armory.columns(weapon.hash), roll.perks))}
+          </span>
+        </span>
       )}
     </span>
   )

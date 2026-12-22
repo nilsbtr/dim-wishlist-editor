@@ -4,7 +4,16 @@ import { expect, type Page, test } from '@playwright/test'
 /** Checks what is on screen against the WCAG rules that a program can test. */
 async function expectAccessible(page: Page) {
   // Colors are measured, so nothing may be half faded in.
-  await page.evaluate(() => Promise.all(document.getAnimations().map(({ finished }) => finished)))
+  await page.evaluate(() =>
+    // Some are canceled, for example when their element goes away.
+    Promise.allSettled(
+      document
+        .getAnimations()
+        // Those that follow the scroll position never end.
+        .filter(({ timeline }) => timeline === document.timeline)
+        .map(({ finished }) => finished),
+    ),
+  )
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze()
@@ -22,6 +31,7 @@ for (const theme of ['dark', 'light'])
     await page.addInitScript((value) => localStorage.setItem('theme', value), theme)
     await page.goto('/')
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    await expect(page.getByText('Thumbs-up in DIM')).toBeVisible()
     await expectAccessible(page)
 
     await page.goto('/lists')
@@ -42,8 +52,20 @@ for (const theme of ['dark', 'light'])
     await traits.nth(1).click()
     await expectAccessible(page)
 
+    const dock = page.getByRole('button', { name: /Show rolls, notes and stats$/ })
+    const isSmall = await dock.isVisible()
+    if (isSmall) await dock.click()
+    await page.getByRole('button', { name: 'Test a drop' }).click()
+    await expect(page.getByRole('button', { name: 'Drop again' })).toBeVisible()
+    await expect(
+      page.getByText(/Thumbs-up from roll 1|DIM leaves it unmarked/).filter({ visible: true }),
+    ).toBeVisible()
+    await expectAccessible(page)
+    if (isSmall) await page.getByRole('button', { name: 'Done' }).click()
+
     await page.getByRole('button', { name: 'Export' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Export' })).toBeVisible()
+    await page.getByText('Options', { exact: true }).click()
     await expectAccessible(page)
     await page.getByRole('button', { name: 'Link for DIM' }).click()
     await expectAccessible(page)

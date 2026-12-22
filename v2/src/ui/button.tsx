@@ -18,7 +18,7 @@ interface Look {
 
 export const buttonClass = ({ look = 'quiet', size = 'medium' }: Look = {}, className?: string) =>
   cx(
-    'inline-flex shrink-0 items-center gap-2 rounded-md text-small whitespace-nowrap select-none',
+    'inline-flex shrink-0 items-center gap-2 rounded-md text-small whitespace-nowrap select-none [&>svg]:shrink-0',
     'transition-[background-color,border-color,color,filter] duration-150 active:brightness-95',
     'disabled:pointer-events-none disabled:opacity-35',
     LOOKS[look],

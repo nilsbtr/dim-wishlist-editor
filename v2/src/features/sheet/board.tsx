@@ -1,19 +1,13 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 
-import type { PerkColumn, PerkOption } from '../../domain/armory.ts'
 import { plural, sharedStatus, STATUS_LABELS } from '../../domain/labels.ts'
 import { chosenOptions, isChosen } from '../../domain/roll.ts'
 import { Button } from '../../ui/button.tsx'
-import { cx } from '../../ui/classes.ts'
-import { PerkIcon } from '../../ui/game-icon.tsx'
+import { litAt } from '../../ui/game-icon.tsx'
+import { ColumnHead, PerkFace, perkRowClass } from '../../ui/perk-row.tsx'
 import { PerkTrigger } from './perk-details.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
-
-export const iconLook = ({ label }: PerkColumn) => ({
-  shape: label.startsWith('Catalyst') ? ('square' as const) : ('round' as const),
-  picture: label === 'Intrinsic',
-})
 
 interface BoardProps {
   editor: RollEditor
@@ -49,34 +43,22 @@ export function Board({ editor, wanted }: BoardProps) {
           const status = sharedStatus(column)
           return (
             <div key={column.socket} data-column className="min-w-0">
-              <div className="flex h-8 items-center justify-between gap-2 px-1 pb-1.5">
-                <p className="shrink-0 text-small font-semibold">{column.label}</p>
-                <span
-                  className={cx(
-                    'truncate rounded-full text-note leading-5.5 font-medium',
-                    picked.length > 0 ? 'bg-accent/14 px-2 text-accent-ink' : 'px-1 text-quiet',
-                  )}
-                >
-                  {picked.length || (status ?? 'Any')}
-                  {picked.length > 0 && (
-                    <span className={cx(column.label.length > 12 && 'sr-only')}> picked</span>
-                  )}
-                </span>
-              </div>
+              <ColumnHead label={column.label} picked={picked.length} status={status} />
               <div
                 role="group"
                 aria-label={column.label}
-                className="grid grid-cols-1 gap-0.5 rounded-lg border bg-well p-1.5 max-sm:grid-cols-2"
+                className="grid grid-cols-1 gap-0.5 tray p-1.5 max-sm:grid-cols-2"
               >
                 {column.options.map((option) => {
-                  const rank = picked.indexOf(option) + 1
-                  const lit = rank > 0
+                  const lit = litAt(picked.indexOf(option))
                   const id = `${column.socket}-${option.name}`
                   return (
                     <PerkTrigger
                       key={option.name}
+                      socket={column.socket}
                       option={option}
-                      aria-pressed={lit}
+                      data-lit={lit}
+                      aria-pressed={lit !== undefined}
                       onClick={() => {
                         setPopped(lit ? undefined : id)
                         pick(column.socket, option)
@@ -84,27 +66,20 @@ export function Board({ editor, wanted }: BoardProps) {
                       onKeyDown={moveFocus}
                       onPointerEnter={() => setHovered({ socket: column.socket, option })}
                       onPointerLeave={() => setHovered(undefined)}
-                      className={cx(
-                        'group flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors focus-visible:outline-offset-0',
-                        lit
-                          ? 'bg-accent/13 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_50%,transparent)]'
-                          : 'hover:bg-ink/7',
-                      )}
+                      onFocus={({ currentTarget }) => {
+                        if (currentTarget.matches(':focus-visible'))
+                          setHovered({ socket: column.socket, option })
+                      }}
+                      onBlur={() => setHovered(undefined)}
+                      className={perkRowClass(lit !== undefined)}
                     >
-                      <span className={cx('relative flex', popped === id && 'animate-pop')}>
-                        <PerkIcon
-                          plug={option.plug}
-                          lit={lit}
-                          {...iconLook(column)}
-                          unlikely={option.status === 'unlikely'}
-                        />
-                        {picked.length > 1 && lit && <Rank>{rank}</Rank>}
-                      </span>
-                      <PerkName
+                      <PerkFace
+                        column={column}
                         option={option}
-                        lit={lit}
+                        picked={picked}
+                        popped={popped === id}
+                        status={!status && STATUS_LABELS[option.status]?.[0]}
                         found={option.hashes.some((hash) => wanted.includes(hash))}
-                        showStatus={!status}
                       />
                     </PerkTrigger>
                   )
@@ -126,47 +101,6 @@ export function Board({ editor, wanted }: BoardProps) {
         </Button>
       )}
     </div>
-  )
-}
-
-/** Position in the order of preference. */
-export const Rank = ({ children }: { children: number }) => (
-  <span
-    aria-hidden
-    className="absolute -top-1 -left-1 grid size-4.5 place-items-center rounded-full bg-ink text-[0.6875rem] leading-none font-bold text-ground"
-  >
-    {children}
-  </span>
-)
-
-interface PerkNameProps {
-  option: PerkOption
-  lit: boolean
-  found: boolean
-  showStatus: boolean
-}
-
-function PerkName({ option, lit, found, showStatus }: PerkNameProps) {
-  const status = showStatus && STATUS_LABELS[option.status]?.[0]
-  // The dashed outline already says it, which leaves two lines for the name.
-  const isQuiet = option.status === 'unlikely'
-  return (
-    <span className="min-w-0 text-small leading-4.5 font-medium">
-      <span
-        className={cx(
-          status && !isQuiet ? 'block truncate' : 'line-clamp-2 [overflow-wrap:anywhere]',
-          !lit && 'text-ink/85 group-hover:text-ink',
-          found && 'underline decoration-accent-ink decoration-2 underline-offset-3',
-        )}
-      >
-        {option.name}
-      </span>
-      {status && (
-        <span className={isQuiet ? 'sr-only' : 'block truncate text-note font-normal text-quiet'}>
-          {` ${status}`}
-        </span>
-      )}
-    </span>
   )
 }
 

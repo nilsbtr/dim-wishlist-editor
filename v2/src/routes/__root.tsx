@@ -11,7 +11,7 @@ import { Compass } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { buttonClass } from '#/ui/button.tsx'
-import { EmptyState } from '#/ui/surfaces.tsx'
+import { MissingPage } from '#/ui/surfaces.tsx'
 import { themeScript } from '#/ui/theme-switch.tsx'
 import css from '#/ui/theme.css?url'
 
@@ -35,18 +35,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   shellComponent: Shell,
   component: Root,
   notFoundComponent: () => (
-    <main className="mx-auto max-w-xl px-6 py-16">
-      <EmptyState
-        icon={Compass}
-        title="This page does not exist"
-        className="sheen"
-        actions={
-          <Link to="/" className={buttonClass({ look: 'primary' })}>
-            Go home
-          </Link>
-        }
-      />
-    </main>
+    <MissingPage
+      icon={Compass}
+      title="This page does not exist"
+      actions={
+        <Link to="/" className={buttonClass({ look: 'primary' })}>
+          Go home
+        </Link>
+      }
+    >
+      Not even a blue dropped here. The link may be old or mistyped.
+    </MissingPage>
   ),
 })
 

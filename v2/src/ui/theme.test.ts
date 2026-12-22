@@ -41,7 +41,7 @@ function contrast(a: Oklch, b: Oklch) {
 }
 
 const THEMES = ['light', 'dark']
-const SURFACES = ['ground', 'well', 'card']
+const SURFACES = ['ground', 'well', 'card', 'float']
 
 it.each([
   ['ink', SURFACES, 7],

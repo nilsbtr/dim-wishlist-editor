@@ -32,11 +32,11 @@ export function WeaponCard({ armory, weapon, children }: WeaponCardProps) {
         icon={weapon.icon}
         watermark={armory.catalog.watermarks[weapon.watermark ?? -1]}
         rarity={rarity}
-        className="size-15 rounded-lg max-sm:size-16"
+        className="size-15 rounded-lg [view-transition-name:weapon] max-sm:size-16"
       />
       <div className="min-w-0 flex-1 basis-50 sm:max-lg:basis-100">
         <div className="flex min-w-0 items-baseline gap-x-3 max-sm:block">
-          <h1 className="flex max-w-full shrink-0 items-center gap-2 text-title font-bold tracking-tight">
+          <h1 className="flex max-w-full shrink-0 items-center gap-2 font-serif text-name font-bold tracking-tight">
             <span className="truncate max-sm:whitespace-normal">{name}</span>
             <TagIcons tags={weapon.tags} size={18} />
           </h1>
@@ -51,6 +51,11 @@ export function WeaponCard({ armory, weapon, children }: WeaponCardProps) {
           <Badge tone={rarity}>{rarity}</Badge>
           {element && <ElementBadge element={element} />}
           <AmmoBadge ammo={ammo} />
+          {frame && (
+            <Hint text={<span className="whitespace-pre-line">{frame.description}</span>}>
+              <Badge className="min-[85rem]:hidden">{frame.name}</Badge>
+            </Hint>
+          )}
           {champions && (
             <Hint text={`It works against ${champions.join(' or ')} Champions without any mods.`}>
               <Badge>Stuns {champions.join(', ')}</Badge>

@@ -52,7 +52,7 @@ function DetailsForm({ details, onCancel, onSave }: DetailsFormProps) {
   const [description, setDescription] = useState(details?.description ?? '')
   return (
     <form
-      className="mt-5"
+      className="mt-4"
       onSubmit={(event) => {
         event.preventDefault()
         onSave({ name: name.trim(), description: description.trim() })

@@ -10,8 +10,9 @@ import type { ListSession } from '../../storage/session.ts'
 import { Button, buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { CopyButton } from '../../ui/copy-button.tsx'
-import { DialogActions } from '../../ui/dialog.tsx'
-import { fieldClass } from '../../ui/popup.ts'
+import { boxClass, DialogActions } from '../../ui/dialog.tsx'
+import { Notice } from '../../ui/notice.tsx'
+import { fieldClass, textLinkClass } from '../../ui/popup.ts'
 import { DimSteps } from '../lists/dim-steps.tsx'
 import { accountQuery, isOutdated, publish, PublishError, SIGN_IN_FAILED } from './publish.ts'
 
@@ -26,9 +27,6 @@ const PROBLEMS: Record<Problem | 'sign-in' | 'other-account', string> = {
 }
 
 const time = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
-const linkClass =
-  'font-medium text-ink underline decoration-accent-ink/60 underline-offset-3 hover:decoration-accent-ink'
-
 interface LinkPanelProps {
   session: ListSession
   /** The content of both files. */
@@ -36,10 +34,12 @@ interface LinkPanelProps {
   backup: () => string
   /** The user comes back from GitHub without being signed in. */
   signInFailed: boolean
+  /** Settings that change what is published. */
+  children: ReactNode
 }
 
 /** Publishes the wishlist to GitHub, so DIM can load it from a link. */
-export function LinkPanel({ session, dim, backup, signInFailed }: LinkPanelProps) {
+export function LinkPanel({ session, dim, backup, signInFailed, children }: LinkPanelProps) {
   const { list } = useSyncExternalStore(session.subscribe, session.getState)
   const queryClient = useQueryClient()
   const { data: account } = useQuery(accountQuery)
@@ -80,7 +80,7 @@ export function LinkPanel({ session, dim, backup, signInFailed }: LinkPanelProps
     return (
       <>
         <Box>
-          <p className="font-medium">Remove the link?</p>
+          <p className="font-semibold">Remove the link?</p>
           <p className="mt-1 text-pretty text-quiet">
             The Gist is deleted from your GitHub account, so DIM can no longer load it. The wishlist
             itself stays in this browser.
@@ -100,23 +100,28 @@ export function LinkPanel({ session, dim, backup, signInFailed }: LinkPanelProps
 
   return (
     <>
-      <Box>
-        {published ? (
-          <PublishedLink published={published} outdated={outdated} />
-        ) : (
-          <>
-            <p className="font-medium">A link that never changes</p>
-            <p className="mt-1 text-pretty text-quiet">
-              The list is saved as an unlisted Gist in your GitHub account, and DIM loads it from
-              there. When you change something, publish it again and keep the same link.
-            </p>
-            <p className="mt-2 text-pretty text-quiet">
-              Anyone who has the link can read the list.
-            </p>
-          </>
-        )}
-      </Box>
       <Alert problem={problem} />
+      {published && problem === 'missing' ? (
+        <p className="mt-3 truncate text-note text-quiet">Old link: {published.url}</p>
+      ) : (
+        <Box>
+          {published ? (
+            <PublishedLink published={published} outdated={outdated} />
+          ) : (
+            <>
+              <p className="font-semibold">A link that never changes</p>
+              <p className="mt-1 text-pretty text-quiet">
+                The list is saved as an unlisted Gist in your GitHub account, and DIM loads it from
+                there. When you change something, publish it again and keep the same link.
+              </p>
+              <p className="mt-2 text-pretty text-quiet">
+                Anyone who has the link can read the list.
+              </p>
+            </>
+          )}
+        </Box>
+      )}
+      {children}
       {account && (
         <DialogActions>
           {login && (
@@ -125,7 +130,7 @@ export function LinkPanel({ session, dim, backup, signInFailed }: LinkPanelProps
               <br />
               <button
                 type="button"
-                className={linkClass}
+                className={textLinkClass}
                 onClick={() => {
                   setLogin(undefined)
                   void signOut()
@@ -167,14 +172,14 @@ function problemOf(error: Error | null, signInFailed: boolean) {
 }
 
 const Box = ({ children }: { children: ReactNode }) => (
-  <div className="mt-4 rounded-lg border bg-well p-4 text-small">{children}</div>
+  <div className={cx(boxClass, 'mt-4')}>{children}</div>
 )
 
 const Alert = ({ problem }: { problem: keyof typeof PROBLEMS | undefined }) =>
   problem && (
-    <p role="alert" className="mt-4 text-small text-pretty text-trash">
+    <Notice look="error" className="mt-4">
       {PROBLEMS[problem]}
-    </p>
+    </Notice>
   )
 
 function PublishedLink({ published, outdated }: { published: Published; outdated: boolean }) {
@@ -198,7 +203,7 @@ function PublishedLink({ published, outdated }: { published: Published; outdated
         ) : (
           <>Up to date. Published {time.format(published.at)}.</>
         )}{' '}
-        <a href={published.page} target="_blank" rel="noreferrer" className={linkClass}>
+        <a href={published.page} target="_blank" rel="noreferrer" className={textLinkClass}>
           View on GitHub
           <ExternalLink size={12} aria-hidden className="ml-1 inline align-[-1px]" />
         </a>

@@ -12,6 +12,7 @@
   --ground: light-dark(oklch(0.968 0.002 80), oklch(0.2046 0 0));
   --well: light-dark(oklch(0.978 0.002 80), oklch(0.236 0 0));
   --card: light-dark(oklch(1 0 0), oklch(0.2686 0 0));
+  --float: light-dark(oklch(1 0 0), oklch(0.252 0 0));
   --line: light-dark(oklch(0.885 0.003 80), oklch(0.3715 0 0));
   --ink: light-dark(oklch(0.2686 0 0), oklch(0.945 0 0));
   --quiet: light-dark(oklch(0.48 0.005 80), oklch(0.735 0 0));
@@ -64,6 +65,10 @@
   --tone: light-dark(oklch(0.52 0.19 2), oklch(0.77 0.13 358));
 }
 
+[data-tone='plain'] {
+  --tone: var(--quiet);
+}
+
 /* Only to tell cards and figures apart. */
 [data-tone='amber'] {
   --tone: light-dark(oklch(0.52 0.125 58), oklch(0.7886 0.1647 70.08));
@@ -94,6 +99,7 @@
   --color-ground: var(--ground);
   --color-well: var(--well);
   --color-card: var(--card);
+  --color-float: var(--float);
   --color-line: var(--line);
   --color-ink: var(--ink);
   --color-quiet: var(--quiet);
@@ -122,6 +128,8 @@
   --text-lead--line-height: 1.75rem;
   --text-title: 1.375rem;
   --text-title--line-height: 1.75rem;
+  --text-name: 1.625rem;
+  --text-name--line-height: 2rem;
   --text-page: 2.25rem;
   --text-page--line-height: 2.5rem;
   --text-hero: clamp(2.75rem, 7vw, 4.25rem);
@@ -133,11 +141,48 @@
 
   --animate-rise: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
   --animate-pop: pop 200ms ease-out;
+  --animate-drop: drop 320ms cubic-bezier(0.3, 0.9, 0.3, 1) backwards;
+  --animate-reel: reel 900ms cubic-bezier(0.16, 0.7, 0.25, 1) backwards;
+  --animate-stamp: stamp 260ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards;
+  --animate-burst: burst 700ms ease-out both;
   --animate-wait: wait 1.6s ease-in-out 400ms infinite backwards;
   @keyframes rise {
     from {
       opacity: 0;
       translate: 0 12px;
+    }
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      translate: 0 -1.75rem;
+    }
+    70% {
+      translate: 0 2px;
+    }
+  }
+  /* A strip of perks runs down behind a window until the last one stops in it. */
+  @keyframes reel {
+    from {
+      translate: 0 calc(var(--strip) * -1);
+    }
+  }
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      scale: 2.4;
+    }
+    65% {
+      opacity: 1;
+      scale: 0.9;
+    }
+  }
+  @keyframes burst {
+    from {
+      box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 65%, transparent);
+    }
+    to {
+      box-shadow: 0 0 0 1.1rem transparent;
     }
   }
   @keyframes wait {
@@ -153,6 +198,21 @@
     45% {
       scale: 1.1;
     }
+  }
+}
+
+@property --fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes fade {
+  0%,
+  70% {
+    --fade: 3.5rem;
+  }
+  100% {
+    --fade: 0px;
   }
 }
 
@@ -180,8 +240,9 @@
   [role='option'] {
     cursor: pointer;
   }
+  /* Neutral on purpose: amber already means picked. */
   :focus-visible {
-    outline: 2px solid var(--accent-ink);
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
   ::selection {
@@ -197,10 +258,22 @@
 @utility panel {
   border: 1px solid var(--line);
   border-radius: 0.75rem;
-  background: var(--card);
+  background: linear-gradient(
+      to bottom right,
+      light-dark(var(--card), oklch(0.283 0 0)),
+      light-dark(var(--card), oklch(0.24 0 0)) min(100%, 60rem)
+    )
+    var(--card);
   box-shadow:
-    inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.04)),
-    0 1px 3px rgb(0 0 0 / 0.12);
+    inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.05)),
+    0 1px 3px rgb(0 0 0 / 0.16);
+}
+/* A tray inside a panel. Its content lies one step lower. */
+@utility tray {
+  border: 1px solid color-mix(in oklab, var(--line) 85%, transparent);
+  border-radius: 0.5rem;
+  background: light-dark(var(--well), oklch(0.212 0 0));
+  box-shadow: inset 0 1px 3px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
 }
 /* A softer card for overviews, lit from the upper left. */
 @utility sheen {
@@ -212,11 +285,28 @@
     light-dark(var(--well), oklch(0.222 0 0))
   );
 }
+/* Fades out at the bottom while there is more to scroll to. */
+@utility fade-below {
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to top, transparent, black var(--fade));
+    animation: fade linear both;
+    animation-duration: auto !important;
+    animation-timeline: scroll(self);
+  }
+}
+/* Something the player has chosen. */
+@utility picked {
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 48%, transparent);
+}
 /* Text, border and fill in the color of a game term. */
 @utility toned {
   color: var(--tone, var(--ink));
   background: color-mix(in oklab, var(--tone, var(--ink)) 11%, transparent);
   border: 1px solid color-mix(in oklab, var(--tone, var(--ink)) 26%, transparent);
+}
+@utility noise {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 /* The amber square behind the logo. */
 @utility emblem {
@@ -231,7 +321,16 @@
     0 6px 18px color-mix(in oklab, var(--accent) 22%, transparent);
 }
 
-/* A perk is a round symbol that lights up when it is picked. */
+/* Perks of a trash roll light up in the color of trash, because nobody wants them. */
+[data-verdict='trash'] {
+  --accent: var(--trash);
+  --accent-ink: var(--trash);
+}
+
+/*
+ * A perk is a round symbol that lights up when it is picked. The first choice of a column shines,
+ * its alternatives only glow at the edge.
+ */
 @layer components {
   .perk {
     /* Its filtered symbol would otherwise cover the next perk in an overlapping row. */
@@ -242,15 +341,55 @@
       background-color 140ms ease-out,
       box-shadow 140ms ease-out;
   }
-  .perk[data-lit] {
-    background: var(--accent);
+  .perk[data-lit='first'] {
+    background: radial-gradient(
+      circle at 35% 22%,
+      color-mix(in oklab, var(--accent) 74%, white),
+      var(--accent) 64%
+    );
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.35),
-      0 0 0 3px color-mix(in oklab, var(--accent) 24%, transparent);
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 0 0 2px color-mix(in oklab, var(--accent) 30%, transparent),
+      0 0 16px color-mix(in oklab, var(--accent) 36%, transparent);
+  }
+  .perk[data-lit='other'] {
+    background: color-mix(in oklab, var(--accent) 20%, light-dark(white, oklch(0.24 0 0)));
+    box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 82%, transparent);
+  }
+
+  /* The row of a perk on the board. */
+  .perk-row[data-lit='first'] {
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--accent) 24%, transparent),
+      color-mix(in oklab, var(--accent) 7%, transparent)
+    );
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 46%, transparent);
+  }
+  .perk-row[data-lit='other'] {
+    background: color-mix(in oklab, var(--accent) 8%, transparent);
   }
 }
 
+/* From the table to a weapon: the icon travels, the rest fades. Nothing waits for it. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 130ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
   *,
   ::before,
   ::after {

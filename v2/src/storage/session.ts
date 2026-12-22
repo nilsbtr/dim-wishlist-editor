@@ -16,6 +16,8 @@ export interface SessionState {
 interface Change {
   before: Sheets
   after: Sheets
+  /** The weapon that was open. Undoing the change leads back to it. */
+  from: number
   /** Changes with the same key in quick succession become one step, such as typing notes. */
   key: string | undefined
   at: number
@@ -70,30 +72,33 @@ export class ListSession {
 
   readonly getState = () => this.#state
 
-  /** Replaces the rolls of some weapons. An empty array removes the weapon from the list. */
-  setRolls(changes: Iterable<[weapon: number, rolls: Roll[]]>, key?: string) {
+  /**
+   * Replaces the rolls of the open weapon and maybe of others. An empty array removes a weapon from
+   * the list.
+   */
+  setRolls(from: number, changes: Iterable<[weapon: number, rolls: Roll[]]>, key?: string) {
     const after = new Map(changes)
     const before = new Map([...after.keys()].map((weapon) => [weapon, this.rolls(weapon)]))
     const last = this.#past.at(-1)
     const at = Date.now()
     if (key !== undefined && last?.key === key && at - last.at < MERGE_MS)
       this.#past[this.#past.length - 1] = { ...last, after, at }
-    else this.#past = [...this.#past.slice(1 - HISTORY), { before, after, key, at }]
+    else this.#past = [...this.#past.slice(1 - HISTORY), { before, after, from, key, at }]
     this.#future = []
-    this.#apply(after)
+    this.#apply(after, from)
   }
 
   rolls(weapon: number): Roll[] {
     return this.#state.sheets.get(weapon) ?? []
   }
 
-  /** Returns a weapon that changed, so the editor can show it. */
+  /** Returns the weapon to show, so the player sees what happened. */
   undo(): number | undefined {
     const change = this.#past.pop()
     if (!change) return undefined
     this.#future.push(change)
-    this.#apply(change.before)
-    return change.before.keys().next().value
+    this.#apply(change.before, change.from)
+    return change.from
   }
 
   redo(): number | undefined {
@@ -101,8 +106,8 @@ export class ListSession {
     if (!change) return undefined
     // Later typing must not merge into a step that was redone.
     this.#past.push({ ...change, key: undefined })
-    this.#apply(change.after)
-    return change.after.keys().next().value
+    this.#apply(change.after, change.from)
+    return change.from
   }
 
   setDetails(details: Partial<Pick<Wishlist, 'name' | 'description' | 'options'>>) {
@@ -114,15 +119,16 @@ export class ListSession {
     this.#store({ ...this.#state.list, published }, this.#state.sheets, [])
   }
 
-  #apply(changes: Sheets) {
+  #apply(changes: Sheets, from: number) {
     const sheets = new Map(this.#state.sheets)
     for (const [weapon, rolls] of changes)
       if (rolls.length > 0) sheets.set(weapon, rolls)
       else sheets.delete(weapon)
     const { list } = this.#state
-    const edited = [...changes.keys()].filter((weapon) => sheets.has(weapon))
-    const others = (list.recent ?? []).filter((weapon) => !changes.has(weapon))
-    const recent = [...edited, ...others].slice(0, RECENT)
+    // Copying rolls to other versions is not the same as working on them.
+    const recent = [from, ...(list.recent ?? []).filter((weapon) => weapon !== from)]
+      .filter((weapon) => sheets.has(weapon) || !changes.has(weapon))
+      .slice(0, RECENT)
     this.#commit({ ...list, recent }, sheets, [...changes.keys()])
   }
 

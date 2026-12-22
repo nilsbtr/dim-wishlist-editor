@@ -9,7 +9,7 @@ import type { WeaponHit, WeaponSearch } from '../../domain/search.ts'
 import type { Sheets } from '../../storage/session.ts'
 import { TagIcons } from '../../ui/badge.tsx'
 import { cx } from '../../ui/classes.ts'
-import { backdropClass } from '../../ui/dialog.tsx'
+import { backdropClass, floatClass } from '../../ui/dialog.tsx'
 import { WeaponIcon } from '../../ui/game-icon.tsx'
 
 const LIMIT = 40
@@ -33,7 +33,12 @@ export function QuickOpen({ open, onOpenChange, ...props }: QuickOpenProps) {
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className={backdropClass} />
-        <Dialog.Popup className="fixed inset-x-3 top-1.5 z-50 mx-auto max-w-xl origin-top overflow-hidden rounded-xl border bg-ground shadow-float transition duration-150 outline-none data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0">
+        <Dialog.Popup
+          className={cx(
+            floatClass,
+            'fixed inset-x-3 top-1.5 z-50 mx-auto max-w-xl origin-top overflow-hidden rounded-xl transition duration-150 data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0',
+          )}
+        >
           <Dialog.Title className="sr-only">Open a weapon</Dialog.Title>
           <Results {...props} />
         </Dialog.Popup>
@@ -106,21 +111,22 @@ function Results({ armory, search, sheets, initialQuery, recent, onPick }: Resul
                   <span className="truncate">{weapon.name}</span>
                   <TagIcons tags={weapon.tags} size={14} />
                 </span>
-                <span
-                  className={cx(
-                    'block truncate text-note',
-                    perks.length > 0 ? 'text-accent-ink' : 'text-quiet',
+                {/* The release tells versions apart, so it stays when perks matched. */}
+                <span className="flex gap-2 text-note text-quiet">
+                  <span className="truncate">
+                    {[
+                      kindOf(weapon),
+                      shortReleaseName(weapon.release),
+                      perks.length === 0 && armory.distinction(weapon.hash),
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </span>
+                  {perks.length > 0 && (
+                    <span className="max-w-3/5 shrink-0 truncate font-medium text-accent-ink">
+                      {[...new Set(perks.map((perk) => armory.plug(perk)!.name))].join(', ')}
+                    </span>
                   )}
-                >
-                  {perks.length > 0
-                    ? [...new Set(perks.map((perk) => armory.plug(perk)!.name))].join(', ')
-                    : [
-                        kindOf(weapon),
-                        shortReleaseName(weapon.release),
-                        armory.distinction(weapon.hash),
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
                 </span>
               </span>
               {count > 0 && (

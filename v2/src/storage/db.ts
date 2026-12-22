@@ -1,7 +1,7 @@
 import { Dexie, type EntityTable, type Table } from 'dexie'
 
 import type { ExportOptions } from '../domain/dim/serialize.ts'
-import type { RollContent } from '../domain/roll.ts'
+import type { RollBody } from '../domain/roll.ts'
 import type { Publication } from '../domain/publication.ts'
 
 export interface Published extends Publication {
@@ -25,7 +25,7 @@ export interface Wishlist {
   published?: Published | undefined
 }
 
-export interface Roll extends Omit<RollContent, 'weapon'> {
+export interface Roll extends RollBody {
   id: string
 }
 

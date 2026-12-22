@@ -1,0 +1,55 @@
+import { Toast } from '@base-ui/react/toast'
+import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
+
+import { buttonClass } from './button.tsx'
+import { cx } from './classes.ts'
+import { popupClass } from './popup.ts'
+
+const toasts = Toast.createToastManager()
+
+/** Says what just happened at the bottom of the screen, with a way back. */
+export const notify = (title: string, undo: () => void) => {
+  const id = toasts.add({
+    title,
+    timeout: 6000,
+    actionProps: {
+      children: 'Undo',
+      onClick: () => {
+        undo()
+        toasts.close(id)
+      },
+    },
+  })
+}
+
+export const Toaster = ({ children }: { children: ReactNode }) => (
+  <Toast.Provider toastManager={toasts} limit={1}>
+    {children}
+    <Toast.Portal>
+      <Toast.Viewport className="fixed inset-x-0 bottom-6 z-70 mx-auto w-fit max-w-[calc(100vw-1.5rem)] max-lg:bottom-23">
+        <Messages />
+      </Toast.Viewport>
+    </Toast.Portal>
+  </Toast.Provider>
+)
+
+const Messages = () =>
+  Toast.useToastManager().toasts.map((toast) => (
+    <Toast.Root
+      key={toast.id}
+      toast={toast}
+      data-toast=""
+      className={cx(
+        popupClass,
+        'flex items-center gap-1 py-1.5 pr-1.5 pl-4 text-small duration-200 data-limited:hidden',
+        'data-ending-style:translate-y-2 data-starting-style:translate-y-3',
+      )}
+    >
+      <Toast.Title className="mr-3 font-medium" />
+      <Toast.Action className={buttonClass({ size: 'small' }, 'text-accent-ink')} />
+      <Toast.Close aria-label="Close" className={buttonClass({ look: 'icon', size: 'small' })}>
+        <X size={16} />
+      </Toast.Close>
+    </Toast.Root>
+  ))

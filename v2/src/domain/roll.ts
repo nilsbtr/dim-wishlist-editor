@@ -11,13 +11,16 @@ export type Verdict = 'good' | 'trash'
  */
 export type Perks = Record<number, number[]>
 
-export interface RollContent {
-  weapon: number
+export interface RollBody {
   verdict: Verdict
   /** "PvE", "PvP", a custom word, or empty. */
   usage: string
   notes: string
   perks: Perks
+}
+
+export interface RollContent extends RollBody {
+  weapon: number
 }
 
 /** Sockets with a choice, in the order of the weapon's columns, unmatched ones last. */
@@ -69,6 +72,29 @@ export const countLines = (perks: Perks) =>
 export const isPart = (column: PerkColumn) =>
   !/^(Trait|Origin|Intrinsic|Sword Frame|Catalyst)/.test(column.label)
 
+/** What is chosen in one column, most wanted first. */
+export interface ColumnPicks {
+  column: PerkColumn
+  options: PerkOption[]
+}
+
+export const picksOf = (columns: PerkColumn[], perks: Perks): ColumnPicks[] =>
+  columns
+    .map((column) => ({ column, options: chosenOptions(column, perks) }))
+    .filter(({ options }) => options.length > 0)
+
+/** The picks that make a roll what it is: its traits, or whatever else it asks for. */
+export function mainPicks(picks: ColumnPicks[]) {
+  const traits = picks.filter(({ column }) => !isPart(column))
+  return traits.length > 0 ? traits : picks
+}
+
+/** "Explosive Payload + Firefly" */
+export const titleOfPicks = (picks: ColumnPicks[]) =>
+  mainPicks(picks)
+    .map(({ options }) => options[0]!.name)
+    .join(' + ') || 'Any copy'
+
 /**
  * For each roll the index of an earlier roll that already matches everything it could match, or
  * -1. DIM uses the first match, so such a roll never shows up.
@@ -85,16 +111,19 @@ export function findHidden(rolls: Pick<RollContent, 'perks'>[]): number[] {
   )
 }
 
+/** "Osmosis, Firefly or Frenzy" */
+export function joinNames(all: string[]) {
+  const names = [...new Set(all)]
+  return names.length > 2
+    ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
+    : names.join(' or ')
+}
+
 /** The roll as a sentence, for newcomers and screen readers. */
 export function describeRoll(armory: Armory, weapon: number, perks: Perks): string {
-  const parts = chosenColumns(perks).map(([, hashes]) => {
-    const names = [
-      ...new Set(hashes.map((hash) => armory.plug(hash)?.name ?? `Unknown perk ${hash}`)),
-    ]
-    return names.length > 2
-      ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
-      : names.join(' or ')
-  })
+  const parts = chosenColumns(perks).map(([, hashes]) =>
+    joinNames(hashes.map((hash) => armory.plug(hash)?.name ?? `Unknown perk ${hash}`)),
+  )
   if (parts.length === 0) return `Any ${armory.weapon(weapon)?.name ?? 'copy'}`
   return parts.join(', and ')
 }

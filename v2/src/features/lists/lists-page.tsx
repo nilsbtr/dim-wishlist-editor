@@ -1,13 +1,16 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { FileText, FolderOpen, LayoutGrid, Plus, Target, Upload } from 'lucide-react'
+import { FolderOpen, Plus, Upload } from 'lucide-react'
 import { useState } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
+import { plural } from '../../domain/labels.ts'
 import type { Wishlist } from '../../storage/db.ts'
 import { useOverview } from '../../storage/overview.ts'
 import { createList, deleteList, type ListSession, openSession } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
-import { Backdrop, EmptyState, StatCard } from '../../ui/surfaces.tsx'
+import { Hint } from '../../ui/hint.tsx'
+import { Notice } from '../../ui/notice.tsx'
+import { Backdrop, EmptyState } from '../../ui/surfaces.tsx'
 import { SIGN_IN_FAILED } from '../publish/publish.ts'
 import { PageButtons } from '../shell/page-buttons.tsx'
 import { DeleteDialog } from './delete-dialog.tsx'
@@ -45,7 +48,8 @@ export function ListsPage({ armory }: { armory: Armory }) {
       params: { listId: id },
       search: mine ? { mine } : {},
     })
-  const sum = (key: 'weapons' | 'rolls') => lists?.reduce((total, list) => total + list[key], 0)
+  const sum = (key: 'weapons' | 'rolls') =>
+    (lists ?? []).reduce((total, list) => total + list[key], 0)
   const actions = (
     <>
       <Button look="outline" onClick={() => start({ kind: 'import' })}>
@@ -63,35 +67,41 @@ export function ListsPage({ armory }: { armory: Armory }) {
       <div className="mx-auto max-w-6xl px-6 py-10 max-sm:px-4 max-sm:py-7">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-5">
           <div className="flex min-w-0 flex-1 items-center gap-4 max-sm:gap-3">
-            <Link
-              to="/"
-              aria-label="Home"
-              title="Home"
-              className="group emblem grid size-12 shrink-0 place-items-center rounded-xl"
-            >
-              <span
-                aria-hidden
-                className="size-9 bg-on-accent transition-transform group-hover:rotate-12 [mask:url(/logo.svg)_center/contain_no-repeat]"
-              />
-            </Link>
+            <Hint text="Home">
+              <Link
+                to="/"
+                aria-label="Home"
+                className="group emblem grid size-12 shrink-0 place-items-center rounded-xl"
+              >
+                <span
+                  aria-hidden
+                  className="size-9 bg-on-accent transition-transform group-hover:rotate-12 [mask:url(/logo.svg)_center/contain_no-repeat]"
+                />
+              </Link>
+            </Hint>
             <div className="min-w-0">
               <h1 className="font-serif text-page font-bold tracking-tight">Wishlists</h1>
-              <p className="text-quiet max-sm:hidden">Your collections of weapon rolls</p>
+              <p className="min-h-6 text-quiet max-sm:text-small">
+                {lists?.length === 0 && 'Your collections of weapon rolls'}
+                {lists &&
+                  lists.length > 0 &&
+                  `${plural(sum('rolls'), 'roll')} on ${plural(sum('weapons'), 'weapon')}`}
+              </p>
             </div>
           </div>
-          <div className="flex gap-2.5 max-sm:order-last max-sm:w-full max-sm:*:flex-1 max-sm:*:justify-center">
-            {actions}
-          </div>
+          {/* An empty page offers them in its middle. */}
+          {lists?.length !== 0 && (
+            <div className="flex gap-2.5 max-sm:order-last max-sm:w-full max-sm:*:flex-1 max-sm:*:justify-center">
+              {actions}
+            </div>
+          )}
           <PageButtons className="max-sm:-mr-2 sm:border-l sm:pl-2.5" />
         </div>
 
         {signInFailed && (
-          <p
-            role="alert"
-            className="mt-6 rounded-lg border border-trash/40 bg-trash/10 px-4 py-3 text-small text-trash"
-          >
+          <Notice look="error" className="mt-6">
             {SIGN_IN_FAILED}
-          </p>
+          </Notice>
         )}
         {lists?.length === 0 && (
           <div className="sheen mt-9 animate-rise border-dashed">
@@ -102,34 +112,27 @@ export function ListsPage({ armory }: { armory: Armory }) {
           </div>
         )}
         {lists && lists.length > 0 && (
-          <>
-            <div className="mt-9 grid animate-rise grid-cols-3 gap-4 max-sm:mt-7 max-sm:gap-2.5">
-              <StatCard icon={LayoutGrid} tone="amber" label="Wishlists" value={lists.length} />
-              <StatCard icon={Target} tone="blue" label="Weapons" value={sum('weapons')} />
-              <StatCard icon={FileText} tone="emerald" label="Rolls" value={sum('rolls')} />
-            </div>
-            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {lists.map((list, index) => (
-                <li
-                  key={list.id}
-                  className="animate-rise"
-                  style={{ animationDelay: `${60 + Math.min(index, 9) * 45}ms` }}
-                >
-                  <ListCard
-                    armory={armory}
-                    list={list}
-                    onEdit={() => start({ kind: 'edit', list })}
-                    onExport={() =>
-                      void openSession(list.id).then(
-                        (session) => session && start({ kind: 'export', session }),
-                      )
-                    }
-                    onDelete={() => start({ kind: 'delete', list })}
-                  />
-                </li>
-              ))}
-            </ul>
-          </>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {lists.map((list, index) => (
+              <li
+                key={list.id}
+                className="animate-rise"
+                style={{ animationDelay: `${60 + Math.min(index, 9) * 45}ms` }}
+              >
+                <ListCard
+                  armory={armory}
+                  list={list}
+                  onEdit={() => start({ kind: 'edit', list })}
+                  onExport={() =>
+                    void openSession(list.id).then(
+                      (session) => session && start({ kind: 'export', session }),
+                    )
+                  }
+                  onDelete={() => start({ kind: 'delete', list })}
+                />
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 

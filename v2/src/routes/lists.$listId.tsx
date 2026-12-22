@@ -4,7 +4,8 @@ import { FileQuestion } from 'lucide-react'
 import { armoryQuery } from '#/features/armory/armory-query.ts'
 import { browserSearch } from '#/features/browser/search-params.ts'
 import { buttonClass } from '#/ui/button.tsx'
-import { EmptyState } from '#/ui/surfaces.tsx'
+import { MissingPage } from '#/ui/surfaces.tsx'
+import { Toaster } from '#/ui/toaster.tsx'
 
 /** Everything below shares the open wishlist and its undo history. */
 export const Route = createFileRoute('/lists/$listId')({
@@ -25,26 +26,31 @@ export const Route = createFileRoute('/lists/$listId')({
       { title: `${loaderData?.session.getState().list.name ?? 'Wishlist'} | DIM Wishlist Editor` },
     ],
   }),
-  component: Outlet,
+  component: OpenList,
   notFoundComponent: MissingList,
 })
 
+function OpenList() {
+  return (
+    <Toaster>
+      <Outlet />
+    </Toaster>
+  )
+}
+
 function MissingList() {
   return (
-    <main className="mx-auto max-w-xl px-6 py-16">
-      <EmptyState
-        icon={FileQuestion}
-        title="This wishlist is not in this browser"
-        className="sheen"
-        actions={
-          <Link to="/lists" className={buttonClass({ look: 'primary' })}>
-            Your wishlists
-          </Link>
-        }
-      >
-        Wishlists are saved in the browser where you made them. It may be in another one, or it was
-        deleted.
-      </EmptyState>
-    </main>
+    <MissingPage
+      icon={FileQuestion}
+      title="This wishlist is not in this browser"
+      actions={
+        <Link to="/lists" className={buttonClass({ look: 'primary' })}>
+          Your wishlists
+        </Link>
+      }
+    >
+      Wishlists are saved in the browser where you made them. It may be in another one, or it was
+      deleted.
+    </MissingPage>
   )
 }

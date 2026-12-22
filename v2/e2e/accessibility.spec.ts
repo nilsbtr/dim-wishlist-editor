@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 /** Checks what is on screen against the WCAG rules that a program can test. */
-async function expectAccessible(page: Page) {
+async function expectAccessible(page: Page, without: string[] = []) {
   // Colors are measured, so nothing may be half faded in.
   await page.evaluate(() =>
     // Some are canceled, for example when their element goes away.
@@ -16,6 +16,7 @@ async function expectAccessible(page: Page) {
   )
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .disableRules(without)
     .analyze()
   expect
     .soft(
@@ -73,6 +74,14 @@ for (const theme of ['dark', 'light'])
         await expectAccessible(page)
         await page.getByRole('button', { name: 'Stats and test' }).click()
       }
+      await page.getByRole('button', { name: 'Masterwork' }).filter({ visible: true }).click()
+      const range = page.getByRole('menuitemradio', { name: 'Range' })
+      await range.hover()
+      // Menus lie above the page, outside of its regions. Their button leads to them.
+      await expectAccessible(page, ['region'])
+      await range.click()
+      await expect(range).toHaveCount(0)
+      await expectAccessible(page)
       await page.getByRole('button', { name: 'Test a drop' }).click()
       await expect(page.getByRole('button', { name: 'Drop again' })).toBeVisible()
       await expect(

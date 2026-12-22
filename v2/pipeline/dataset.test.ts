@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import catalogFile from '../data/catalog.json' with { type: 'json' }
 import rollsFile from '../data/rolls.json' with { type: 'json' }
 import { type Catalog, PERK_STATUSES, type RollData } from '../src/domain/dataset.ts'
+import { CATALYST, masterworksOf } from '../src/domain/masterwork.ts'
 import { previewStats } from '../src/domain/stats.ts'
 
 const catalog = catalogFile as unknown as Catalog
@@ -27,12 +28,13 @@ function perks(hash: number) {
   )
 }
 
-const shown = (hash: number, chosen: number[][] = [], isEnhanced = false) =>
+const shown = (hash: number, chosen: number[][] = [], isEnhanced = false, masterwork = '') =>
   Object.fromEntries(
-    previewStats(rolls, rolls.weapons[hash]!, chosen, () => isEnhanced).map(({ name, low }) => [
-      name,
-      low,
-    ]),
+    previewStats(rolls, rolls.weapons[hash]!, chosen, {
+      isEnhanced: () => isEnhanced,
+      masterwork:
+        masterworksOf(rolls, hash, isEnhanced).find(({ name }) => name === masterwork)?.stats ?? [],
+    }).map(({ name, low }) => [name, low]),
   )
 
 /** Labels of the columns with perks that this weapon can have as enhanced versions. */
@@ -239,6 +241,80 @@ describe('enhanced perks', () => {
     expect(texts.filter((text) => /\[(Arc|Solar|Void|Stasis|Strand)\]/.test(text ?? ''))).toEqual(
       [],
     )
+  })
+})
+
+describe('masterworks', () => {
+  /** "Range" -> what a full masterwork adds to each stat. */
+  const gains = (hash: number, main: string, isEnhanced = false) => {
+    const choice = masterworksOf(rolls, hash, isEnhanced).find(({ name }) => name === main)!
+    return Object.fromEntries(choice.stats.map(([stat, value]) => [rolls.stats[stat], value]))
+  }
+
+  it.each([
+    ['a tiered drop', 877384, { Range: 15, Stability: 5, Handling: 5, 'Reload Speed': 5 }],
+    ['a shaped one', 2119346509, { Range: 15, Stability: 5, Handling: 5, 'Reload Speed': 5 }],
+    ['a raid Adept', 4219826183, { Range: 15, Stability: 7, Handling: 7, 'Reload Speed': 7 }],
+    ['an Adept', 1216319404, { Range: 10, Stability: 3, Handling: 3, 'Reload Speed': 3 }],
+    ['any other', named('Drang (Baroque)')[0]!.hash, { Range: 10 }],
+  ])('of %s', (_, hash, expected) => {
+    expect(gains(hash, 'Range')).toEqual(expected)
+  })
+
+  it('match a real copy of gear tier 5', () => {
+    // Fatebringer (Timelost) with enhanced Arrowhead Brake and Accurized Rounds, photographed for
+    // https://github.com/DestinyItemManager/DIM/issues/11866. Its mod adds 5 to reload speed.
+    const pools = rolls.weapons[4219826183]!.columns.flatMap(([, , pool]) => rolls.pools[pool]!)
+    const [barrel, magazine] = ['Arrowhead Brake', 'Accurized Rounds'].map(
+      (name) => pools.find(([plug]) => rolls.plugs[plug]!.name === name)![0],
+    )
+    expect(shown(4219826183, [[barrel!], [magazine!]], true, 'Range')).toMatchObject({
+      Range: 73,
+      Stability: 64,
+      Handling: 74,
+      'Reload Speed': 58 - 5,
+      Impact: 84,
+      'Aim Assistance': 84,
+      'Recoil Direction': 100,
+    })
+  })
+
+  it('get better when a copy without gear tiers is enhanced', () => {
+    const hash = 14929251
+    expect(weapons.get(hash)!.tags).toContain('enhanceable')
+    expect(weapons.get(hash)!.tags).not.toContain('tiered')
+    const [main] = masterworksOf(rolls, hash, false)
+    const others = (isEnhanced: boolean) =>
+      Object.values(gains(hash, main!.name, isEnhanced)).slice(1)
+    expect(others(false)).toEqual([])
+    expect(new Set(others(true))).toEqual(new Set([2]))
+  })
+
+  it('are about impact only on swords', () => {
+    const types = catalog.weapons
+      .filter(({ hash }) => masterworksOf(rolls, hash, false).some(({ name }) => name === 'Impact'))
+      .map(({ type }) => type)
+    expect(new Set(types)).toEqual(new Set(['Sword']))
+  })
+
+  it('shorten charge and draw time', () => {
+    const stat = (hash: number, name: string) => {
+      const { stats } = masterworksOf(rolls, hash, false).find((choice) => choice.name === name)!
+      return previewStats(rolls, rolls.weapons[hash]!, [], { masterwork: stats }).find(
+        (row) => row.name === name,
+      )
+    }
+    expect(stat(4046741099, 'Charge Time')).toMatchObject({ inverted: true, base: 800, start: 717 })
+    expect(stat(3849444474, 'Draw Time')).toMatchObject({ inverted: true, base: 567, start: 517 })
+  })
+
+  it('are a catalyst on Exotics, if that changes stats', () => {
+    const [catalyst, ...more] = masterworksOf(rolls, 19024058, false)
+    expect(more).toEqual([])
+    expect(catalyst).toMatchObject({ key: CATALYST, name: 'Catalyst' })
+    expect(gains(19024058, 'Catalyst')).toEqual({ Stability: 20, Handling: 20 })
+    // Edge of Intent
+    expect(masterworksOf(rolls, named('Edge of Intent')[0]!.hash, false)).toEqual([])
   })
 })
 

@@ -14,6 +14,7 @@ import {
   togglePerk,
 } from '../../domain/roll.ts'
 import { plural } from '../../domain/labels.ts'
+import { type MasterworkChoice, masterworksOf } from '../../domain/masterwork.ts'
 import { isForAll } from '../../domain/roll-filter.ts'
 import { changesBy, previewStats, type StatChange } from '../../domain/stats.ts'
 import type { Roll } from '../../storage/db.ts'
@@ -29,6 +30,15 @@ const KNOWS_ORDER = 'knows-order'
 
 /** Whether stats and texts are those of enhanced perks. The same for all weapons. */
 const ENHANCED = 'enhanced-perks'
+
+/**
+ * The masterworks to count, the last chosen first. The same for all weapons: each takes the first
+ * one that it can have.
+ */
+const MASTERWORKS = 'masterworks'
+
+const readMasterworks = () =>
+  (localStorage.getItem(MASTERWORKS) ?? '').split(',').filter(Boolean).map(Number)
 
 /** A perk that is only being looked at, and what a click on it would do. */
 export interface Trial {
@@ -85,6 +95,8 @@ export function useRollEditor(props: RollEditorOptions) {
   const [prefersEnhanced, setPrefersEnhanced] = useState(
     () => localStorage.getItem(ENHANCED) !== null,
   )
+  const [wantedMasterworks, setWantedMasterworks] = useState(readMasterworks)
+  const [seenMasterwork, setSeenMasterwork] = useState<number | null>()
   const [drawer, setDrawer] = useState<DrawerState>({ open: false, tab: 'rolls' })
   const [knowsOrder, setKnowsOrder] = useState(() => localStorage.getItem(KNOWS_ORDER) !== null)
 
@@ -109,13 +121,27 @@ export function useRollEditor(props: RollEditorOptions) {
       all.flatMap((option) => (option.enhanceable ? option.hashes : [])),
     ),
   )
-  const statsOf = (chosen: Iterable<number[]>, isEnhanced = prefersEnhanced) =>
-    previewStats(
-      armory.data,
-      armory.data.weapons[weapon.hash]!,
-      chosen,
-      (hash) => isEnhanced && enhanceable.has(hash),
-    )
+  const canEnhance = enhanceable.size > 0
+  const showsEnhanced = prefersEnhanced && canEnhance
+
+  const masterworks = masterworksOf(armory.data, weapon.hash, showsEnhanced)
+  const chosenMasterwork = wantedMasterworks.flatMap((key) =>
+    masterworks.filter((choice) => choice.key === key),
+  )[0]
+  const masterwork =
+    seenMasterwork === undefined
+      ? chosenMasterwork
+      : masterworks.find((choice) => choice.key === seenMasterwork)
+
+  const statsOf = (
+    chosen: Iterable<number[]>,
+    isEnhanced = prefersEnhanced,
+    choice: MasterworkChoice | undefined = masterwork,
+  ) =>
+    previewStats(armory.data, armory.data.weapons[weapon.hash]!, chosen, {
+      isEnhanced: (hash) => isEnhanced && enhanceable.has(hash),
+      ...(choice && { masterwork: choice.stats }),
+    })
   /** With Shift a click takes only that perk. */
   const isShiftHeld = useKeyHold('Shift')
   const lookAt = (): { trial: Trial; next: Perks } | undefined => {
@@ -179,12 +205,34 @@ export function useRollEditor(props: RollEditorOptions) {
     showsUnlikely,
     setShowsUnlikely,
     /** Whether perks count and read like their enhanced versions, where the weapon can have them. */
-    showsEnhanced: prefersEnhanced && enhanceable.size > 0,
-    canEnhance: enhanceable.size > 0,
+    showsEnhanced,
+    canEnhance,
     toggleEnhanced: () => {
       if (prefersEnhanced) localStorage.removeItem(ENHANCED)
       else localStorage.setItem(ENHANCED, 'yes')
       setPrefersEnhanced(!prefersEnhanced)
+    },
+    /** The full masterworks this weapon can have, or its catalyst. */
+    masterworks,
+    chosenMasterwork,
+    /** The one that the stats count: the chosen one, or the one that is only being looked at. */
+    masterwork,
+    /** Shows it in the stats without choosing it. `null` is none, `undefined` ends the look. */
+    lookAtMasterwork: setSeenMasterwork,
+    chooseMasterwork: (key: number | null) => {
+      const others = wantedMasterworks.filter((other) =>
+        key === null ? masterworks.every((choice) => choice.key !== other) : other !== key,
+      )
+      const next = key === null ? others : [key, ...others]
+      localStorage.setItem(MASTERWORKS, next.join())
+      setWantedMasterworks(next)
+    },
+    /** What a masterwork changes about the shown numbers, without any perk. */
+    masterworkChanges: ({ stats }: MasterworkChoice) => {
+      const [before, after] = [[], stats].map((rows) =>
+        previewStats(armory.data, armory.data.weapons[weapon.hash]!, [], { masterwork: rows }),
+      )
+      return changesBy(before!, after!)
     },
     /** Something is being dragged to another place. */
     isSorting,

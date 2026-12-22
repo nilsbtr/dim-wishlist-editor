@@ -17,6 +17,7 @@ import { DroppedWeapon } from '../drop/dropped-weapon.tsx'
 import { arrivalOf, outcomesOf, wantedFirst } from '../drop/marks.ts'
 import { Reel } from '../drop/reel.tsx'
 import { EnhancedSwitch } from './enhanced-switch.tsx'
+import { MasterworkPicker } from './masterwork-picker.tsx'
 import { Stats } from './stats.tsx'
 import type { RollEditor, Trial } from './use-roll-editor.ts'
 
@@ -25,7 +26,8 @@ export const Bench = ({ editor }: { editor: RollEditor }) =>
   editor.test.run ? <DropTest editor={editor} /> : <StatsBar editor={editor} />
 
 function StatsBar({ editor }: { editor: RollEditor }) {
-  const { stats, trial, rolls, test, canEnhance } = editor
+  const { stats, trial, rolls, test, canEnhance, masterworks, masterwork } = editor
+  const hasSwitches = canEnhance || masterworks.length > 0
   return (
     <>
       {trial && <TrialTag {...trial} />}
@@ -33,6 +35,7 @@ function StatsBar({ editor }: { editor: RollEditor }) {
         <Stats
           stats={stats}
           changed={trial?.changes.map(({ name }) => name)}
+          masterwork={masterwork?.main}
           className="min-w-0 grow grid-cols-2 gap-x-6 sm:grid-cols-4 md:grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))] md:gap-x-3 xl:gap-x-4.5"
         />
         <div className="flex flex-col gap-1.5 md:w-35 md:border-l md:pl-3 max-lg:md:w-45 max-lg:md:pl-5 xl:w-45 xl:pl-5">
@@ -46,8 +49,11 @@ function StatsBar({ editor }: { editor: RollEditor }) {
             <Dices size={16} aria-hidden /> Test a drop
             <Kbd className="-mr-1 ml-0.5 max-xl:hidden">T</Kbd>
           </Button>
-          {canEnhance ? (
-            <EnhancedSwitch editor={editor} />
+          {hasSwitches ? (
+            <div className="flex gap-1.5 *:min-w-0 *:grow md:flex-col max-md:*:basis-0">
+              {canEnhance && <EnhancedSwitch editor={editor} />}
+              <MasterworkPicker editor={editor} />
+            </div>
           ) : (
             <p className="truncate text-center text-note text-quiet max-md:hidden lg:short:hidden">
               {rolls.length > 0 ? 'See what DIM marks' : 'Pick a perk to test'}
@@ -75,10 +81,10 @@ const TrialTag = ({ option, first, replaces, rank, changes }: Trial) => (
           ? `${changes.length > 0 ? 'vs' : 'same stats as'} ${first.name}`
           : changes.length === 0 && 'no change to the stats'}
       </span>
-      {changes.map(({ name, by }) => (
+      {changes.map(({ name, by, isGain }) => (
         <span
           key={name}
-          className={cx('font-semibold tabular-nums', by > 0 ? 'text-good' : 'text-trash')}
+          className={cx('font-semibold tabular-nums', isGain ? 'text-good' : 'text-trash')}
         >
           {name} {signed(by)}
         </span>

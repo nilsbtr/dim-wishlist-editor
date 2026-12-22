@@ -9,6 +9,7 @@ import {
   perk,
   pick,
   rolls,
+  statOf,
   showDetails,
   showRolls,
   showTab,
@@ -271,20 +272,12 @@ test('stats and texts can be those of enhanced perks', async ({ page }, { projec
 
   await showRolls(page)
   await showTab(page, 'Stats and test')
-  const value = (name: string) =>
-    page
-      .locator('dl > div')
-      .filter({ hasText: name, visible: true })
-      .locator('dd')
-      .first()
-      .innerText()
-      .then(Number)
-  const [handling, reload] = [await value('Handling'), await value('Reload Speed')]
+  const [handling, reload] = [await statOf(page, 'Handling'), await statOf(page, 'Reload Speed')]
   const enhanced = page.getByRole('button', { name: 'Enhanced perks' }).filter({ visible: true })
   await enhanced.click()
   await expect(enhanced).toHaveAttribute('aria-pressed', 'true')
-  expect(await value('Handling')).toBe(handling + 2)
-  expect(await value('Reload Speed')).toBe(reload + 5)
+  expect(await statOf(page, 'Handling')).toBe(handling + 2)
+  expect(await statOf(page, 'Reload Speed')).toBe(reload + 5)
   await hideRolls(page)
 
   // DIM treats both as the same perk, so the wishlist stays as it is.
@@ -307,6 +300,58 @@ test('weapons without upgrades offer no enhanced perks', async ({ page }, { proj
   await openWeapon(page, 'Hawkmoon', 'Hawkmoon')
   await expect(page.getByRole('button', { name: 'Test a drop' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Enhanced perks' })).toHaveCount(0)
+})
+
+test('stats can count a masterwork', async ({ page }, { project }) => {
+  await openWeapon(page, 'The Martlet', 'The Martlet')
+  const showStats = async () => {
+    await showRolls(page)
+    await showTab(page, 'Stats and test')
+  }
+  await showStats()
+  const [range, stability] = [await statOf(page, 'Range'), await statOf(page, 'Stability')]
+  const button = page.getByRole('button', { name: 'Masterwork' }).filter({ visible: true })
+  const option = (name: string) => page.getByRole('menuitemradio', { name })
+  if (project.name === 'desktop') {
+    // The stats show what an option does before it is chosen.
+    await page.keyboard.press('m')
+    await option('Range').hover()
+    await expect.poll(() => statOf(page, 'Range')).toBe(range + 15)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => statOf(page, 'Range')).toBe(range)
+  }
+  await button.click()
+  await expect(option('None')).toBeChecked()
+  await expect(page.getByText('Other stats get +5.')).toBeVisible()
+  await option('Range').click()
+  await expect.poll(() => statOf(page, 'Range')).toBe(range + 15)
+  expect(await statOf(page, 'Stability')).toBe(stability + 5)
+  await expect(button).toHaveAccessibleName(/^Masterwork: Range/)
+  await hideRolls(page)
+  // The wishlist does not know about it.
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+  // The choice is for every weapon and stays.
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('The Martlet')
+  await showStats()
+  await expect(button).toHaveAccessibleName(/^Masterwork: Range/)
+  await button.click()
+  await option('None').click()
+  await expect.poll(() => statOf(page, 'Range')).toBe(range)
+})
+
+test('an Exotic has its catalyst instead of a masterwork', async ({ page }) => {
+  await openWeapon(page, 'Prometheus Lens', 'Prometheus Lens')
+  await showRolls(page)
+  await showTab(page, 'Stats and test')
+  const [range, stability] = [await statOf(page, 'Range'), await statOf(page, 'Stability')]
+  await expect(page.getByRole('button', { name: 'Masterwork' })).toHaveCount(0)
+  const catalyst = page.getByRole('button', { name: 'Catalyst' }).filter({ visible: true })
+  await catalyst.click()
+  await expect(catalyst).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => statOf(page, 'Stability')).toBe(stability + 20)
+  expect(await statOf(page, 'Range')).toBe(range)
 })
 
 test('what decided about a test drop is not cut off', async ({ page }, { project }) => {

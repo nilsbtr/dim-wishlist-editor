@@ -44,8 +44,12 @@ export interface StatPreview {
   name: string
   /** Shown as a plain number instead of a bar. */
   numeric: boolean
+  /** A lower number is better, such as for charge time. */
+  inverted: boolean
   /** Weapon and frame without any perk. */
   base: number
+  /** The same with the masterwork. */
+  start: number
   /** Lowest and highest value over all chosen alternatives. Equal if there is only one. */
   low: number
   high: number
@@ -56,14 +60,26 @@ export interface StatPreview {
 export interface StatChange {
   name: string
   by: number
+  /** Whether it is for the better. */
+  isGain: boolean
 }
 
 /** What one perk changes about the shown numbers, next to the other chosen perks. */
 export function changesBy(before: StatPreview[], after: StatPreview[]): StatChange[] {
   const old = new Map(before.map(({ hash, low }) => [hash, low]))
   return after
-    .map(({ hash, name, low }) => ({ name, by: low - old.get(hash)! }))
+    .map(({ hash, name, inverted, low }) => {
+      const by = low - old.get(hash)!
+      return { name, by, isGain: by > 0 !== inverted }
+    })
     .filter(({ by }) => by !== 0)
+}
+
+interface StatOptions {
+  /** Which perks count with their enhanced version. */
+  isEnhanced?: (hash: number) => boolean
+  /** What the masterwork adds. */
+  masterwork?: StatRow[]
 }
 
 /**
@@ -71,22 +87,22 @@ export function changesBy(before: StatPreview[], after: StatPreview[]): StatChan
  *
  * Perks in different columns add up, perks in the same column are alternatives. Everything is
  * added in investment points first and converted once at the end, because the conversion is not
- * linear. Masterwork and tier bonuses are not included.
- *
- * `isEnhanced` says which perks count with their enhanced version.
+ * linear.
  */
 export function previewStats(
   data: Pick<RollData, 'stats' | 'statGroups' | 'plugs'>,
   weapon: WeaponRolls,
   chosen: Iterable<Iterable<number>> = [],
-  isEnhanced: (hash: number) => boolean = () => false,
+  { isEnhanced = () => false, masterwork = [] }: StatOptions = {},
 ): StatPreview[] {
   const base: Totals = new Map()
   addRows(base, weapon.stats)
   addRows(base, data.plugs[weapon.frame]?.stats)
 
-  const low: Totals = new Map(base)
-  const high: Totals = new Map(base)
+  const start: Totals = new Map(base)
+  addRows(start, masterwork)
+  const low: Totals = new Map(start)
+  const high: Totals = new Map(start)
   const conditional = new Set<number>()
   for (const column of chosen) {
     const options = [...column].map((hash) => {
@@ -107,13 +123,14 @@ export function previewStats(
   return (data.statGroups[weapon.statGroup] ?? []).flatMap((scale) => {
     const name = data.stats[scale.hash]
     if (!name) return []
-    // For some stats a higher investment shows a lower number, such as charge time.
     const ends = [low, high].map((totals) => toDisplayed(scale, totals.get(scale.hash) ?? 0))
     return {
       hash: scale.hash,
       name,
       numeric: scale.numeric,
+      inverted: scale.points.at(-1)![1] < scale.points[0]![1],
       base: toDisplayed(scale, base.get(scale.hash) ?? 0),
+      start: toDisplayed(scale, start.get(scale.hash) ?? 0),
       low: Math.min(...ends),
       high: Math.max(...ends),
       conditional: conditional.has(scale.hash),

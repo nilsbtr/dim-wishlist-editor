@@ -44,6 +44,13 @@ export async function validate(subject: Subject, problems: Problems) {
     if (m.InventoryItem[hash]?.screenshot !== `/common/destiny2_content/screenshots/${hash}.jpg`)
       problems.add(`${label(hash)} has its artwork at an unusual address`)
 
+  for (const { hash, rarity } of catalog.weapons)
+    if (rarity === 'Legendary' && rolls.weapons[hash]!.masterworks === undefined)
+      problems.add(`${label(hash)} has no masterwork`)
+  for (const { stat, stats, enhanced = stats } of rolls.masterworks.flat())
+    if ([stats, enhanced].some(([main]) => main?.[0] !== stat || main[1] <= 0))
+      problems.add(`The masterwork for ${rolls.stats[stat]} does not improve that stat`)
+
   let checkedStats = 0
   for (const [hash, weapon] of Object.entries(rolls.weapons)) {
     for (const plug of [weapon.frame, ...(weapon.catalyst ?? [])])

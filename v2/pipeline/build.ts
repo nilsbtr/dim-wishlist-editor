@@ -3,11 +3,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-import type { Catalog, PoolRow, RollData } from '../src/domain/dataset.ts'
+import type { Catalog, Masterwork, PoolRow, RollData } from '../src/domain/dataset.ts'
 import { type Evidence, loadEvidence } from './evidence.ts'
 import { readColumns } from './extract/columns.ts'
-import { type Enhanced, pairEnhanced, upgradeOf } from './extract/enhanced.ts'
+import { type Enhanced, hasTiers, pairEnhanced, upgradeOf } from './extract/enhanced.ts'
 import { choosesElement, readCatalyst } from './extract/exotics.ts'
+import { learnFrames, readMasterworks } from './extract/masterworks.ts'
 import { describePlug, statRows, statScales } from './extract/plugs.ts'
 import { originOf } from './extract/release.ts'
 import {
@@ -46,9 +47,11 @@ export function buildDataset(m: Manifest, evidence: Evidence, problems: Problems
   const recipes = findRecipes(m)
   const patterns = findPatterns(m)
   const enhanced: Enhanced = pairEnhanced(m, items, problems)
+  const frames = learnFrames(m, items, recipes)
 
   const watermarks = interner<string>()
   const pools = interner<PoolRow[]>()
+  const masterworks = interner<Masterwork[]>()
   const usedPlugs = new Set<number>()
 
   const usedGroups = new Set(items.map((weapon) => weapon.stats?.statGroupHash ?? 0))
@@ -95,12 +98,22 @@ export function buildDataset(m: Manifest, evidence: Evidence, problems: Problems
         problems,
       ),
     )
+    const statGroup = weapon.stats?.statGroupHash ?? 0
+    const isTiered = hasTiers(m, weapon)
+    const shown = (statGroups[statGroup] ?? []).map(({ hash }) => hash)
+    const choices = readMasterworks(
+      m,
+      weapon,
+      { recipe, upgrade, isTiered, frames, stats: shown },
+      problems,
+    )
     weapons[weapon.hash] = {
       frame: frame?.hash ?? 0,
       ...(catalyst && { catalyst }),
-      statGroup: weapon.stats?.statGroupHash ?? 0,
+      statGroup,
       stats: statRows(weapon, knownStats),
       ...(upgrade && hasEnhanced && { upgrade }),
+      ...(choices.length > 0 && { masterworks: masterworks.id(choices) }),
       columns: columns.map((entry) => [entry.socketIndex, entry.label, pools.id(entry.pool)]),
     }
     if (frame) usedPlugs.add(frame.hash)
@@ -125,6 +138,7 @@ export function buildDataset(m: Manifest, evidence: Evidence, problems: Problems
     statGroups,
     plugs,
     pools: pools.values,
+    masterworks: masterworks.values,
     weapons,
   }
   return { catalog, rolls }

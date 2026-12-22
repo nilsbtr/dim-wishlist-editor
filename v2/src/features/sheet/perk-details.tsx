@@ -220,12 +220,12 @@ function Effects({ effects }: { effects: StatChange[] }) {
   return (
     <ul className="mt-2.5 flex flex-wrap items-center gap-1.5">
       <li className="mr-1 text-note text-quiet">On its own</li>
-      {effects.map(({ name, by }) => (
+      {effects.map(({ name, by, isGain }) => (
         <li
           key={name}
           className={cx(
             'rounded-md px-1.5 py-0.5 text-note font-medium tabular-nums',
-            by > 0 ? 'bg-good/12 text-good' : 'bg-trash/12 text-trash',
+            isGain ? 'bg-good/12 text-good' : 'bg-trash/12 text-trash',
           )}
         >
           {name} {by > 0 ? `+${by}` : `\u2212${-by}`}

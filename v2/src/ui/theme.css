@@ -25,6 +25,8 @@
   --on-accent: light-dark(oklch(0.2 0.03 70), oklch(0.17 0.02 70));
   /* Stays amber where a trash roll takes over the accent. */
   --warn: light-dark(oklch(0.45 0.11 56), oklch(0.7886 0.1647 70.08));
+  /* What the masterwork adds to a stat bar. Too light for text. */
+  --gold: light-dark(oklch(0.67 0.14 84), oklch(0.84 0.15 88));
   --good: light-dark(oklch(0.43 0.1 158), oklch(0.78 0.15 160));
   --trash-fill: light-dark(oklch(0.74 0.125 25), oklch(0.74 0.15 23));
   --trash: light-dark(oklch(0.455 0.185 27), oklch(0.74 0.15 23));
@@ -122,6 +124,7 @@
   --color-accent-line: var(--accent-line);
   --color-on-accent: var(--on-accent);
   --color-warn: var(--warn);
+  --color-gold: var(--gold);
   --color-good: var(--good);
   --color-trash: var(--trash);
   --color-tone: var(--tone, var(--ink));

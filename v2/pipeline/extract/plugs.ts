@@ -2,12 +2,17 @@ import type { Enhancement, Plug, StatRow, StatScale } from '../../src/domain/dat
 import { type Item, type Manifest, nameOf, type StatGroup } from '../manifest.ts'
 import { championOf } from './weapons.ts'
 
+/** The enhanced Envious Arsenal is flagged as conditional, but its text names no condition. */
+const ALWAYS_ACTIVE = new Set([2817499044])
+
 export function statRows(item: Item, known: Set<number>): StatRow[] {
   // Repeated rows for one stat add up, so they are kept as they are.
   return (item.investmentStats ?? [])
     .filter((row) => row.value !== 0 && known.has(row.statTypeHash))
     .map((row) =>
-      row.isConditionallyActive ? [row.statTypeHash, row.value, 1] : [row.statTypeHash, row.value],
+      row.isConditionallyActive && !ALWAYS_ACTIVE.has(item.hash)
+        ? [row.statTypeHash, row.value, 1]
+        : [row.statTypeHash, row.value],
     )
 }
 

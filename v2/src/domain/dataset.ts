@@ -89,6 +89,16 @@ export interface Plug {
   champion?: Champion
 }
 
+/** A full masterwork. On tiered weapons everything counts as on a copy of gear tier 5. */
+export interface Masterwork {
+  /** Hash of the stat it is named after. */
+  stat: number
+  /** Everything it adds, including a little to other stats. */
+  stats: StatRow[]
+  /** The same once the copy is enhanced, if that makes a difference. */
+  enhanced?: StatRow[]
+}
+
 export interface WeaponRolls {
   /** Plug hash of the frame or exotic intrinsic. */
   frame: number
@@ -98,6 +108,8 @@ export interface WeaponRolls {
   stats: StatRow[]
   /** Missing if none of its perks can be enhanced. */
   upgrade?: Upgrade
+  /** Index into `RollData.masterworks`. Exotics have their catalyst instead. */
+  masterworks?: number
   columns: [socketIndex: number, label: string, pool: number][]
 }
 
@@ -116,5 +128,7 @@ export interface RollData {
   statGroups: Record<string, StatScale[]>
   plugs: Record<string, Plug>
   pools: PoolRow[][]
+  /** What a weapon can have as its masterwork, shared by all weapons with the same choices. */
+  masterworks: Masterwork[][]
   weapons: Record<string, WeaponRolls>
 }

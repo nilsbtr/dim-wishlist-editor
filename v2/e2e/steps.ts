@@ -54,6 +54,15 @@ export async function pick(page: Page, column: string, ...names: string[]) {
 
 export const perk = (page: Page, column: string, name: string) =>
   page.getByRole('group', { name: column, exact: true }).getByRole('button', { name })
+/** The number that the open roll makes of a stat. */
+export const statOf = (page: Page, name: string) =>
+  page
+    .locator('dl > div')
+    .filter({ hasText: name, visible: true })
+    .locator('dd')
+    .first()
+    .innerText()
+    .then(Number)
 export const rolls = (page: Page) => page.getByRole('list', { name: 'Rolls' }).getByRole('listitem')
 export const choices = (page: Page) => rolls(page).getByRole('button', { name: /choice \d/ })
 export const recent = (page: Page) =>

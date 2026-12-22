@@ -24,6 +24,7 @@ const dataset = (weapons: CatalogWeapon[], pool: [number, number][]): Dataset =>
     statGroups: {},
     plugs: { 1: { name: 'Frenzy' }, 2: { name: 'Outlaw' } },
     pools: [pool],
+    masterworks: [],
     weapons: Object.fromEntries(
       weapons.map(({ hash }) => [
         hash,

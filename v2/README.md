@@ -48,6 +48,8 @@ Bungie flags every perk as available, even impossible ones. Perks that no real w
 
 Enhanced perks are not perks of their own, because DIM treats both versions as the same. The dataset only keeps what the enhanced version changes, its text and its stats, and which weapons can really have it: the shared pools list it even for weapons without any upgrades.
 
+Masterworks count in full, and on tiered weapons as on a copy of gear tier 5, where they improve several stats. The manifest does not say so in numbers, see [docs/research/masterworks.md](docs/research/masterworks.md).
+
 ## Publishing to GitHub
 
 Users can sign in and publish a wishlist as an unlisted Gist, which gives them a permanent link for DIM. The feature stays hidden until the server has these variables:

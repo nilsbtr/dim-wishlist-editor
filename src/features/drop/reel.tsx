@@ -31,6 +31,21 @@ interface ReelProps {
   onStop: () => void
 }
 
+const reelClass = cx(columnClass, 'flex h-full flex-col overflow-hidden tray')
+const perkClass =
+  'flex h-14 items-center gap-2.5 pr-2.5 pl-2 @max-[9.5rem]/column:gap-1.5 @max-[9.5rem]/column:pr-1 @max-[9.5rem]/column:pl-1.5 @max-[8rem]/column:justify-center @max-[8rem]/column:px-1 lg:max-xl:h-12 short:h-12'
+/** Two lines where the name of a perk would not fit beside "Needs". */
+const meaningClass =
+  'flex min-h-7 grow items-center border-t border-line/70 px-2.5 text-note text-quiet @max-[13rem]/column:min-h-10 @max-[13rem]/column:leading-4 @max-[9rem]/column:px-1.5 @max-[8rem]/column:tracking-tight @max-[6rem]/column:wrap-anywhere @max-[6rem]/column:hyphens-auto'
+
+/** Keeps the place of a column until the first copy drops. */
+export const EmptyReel = () => (
+  <div className={reelClass}>
+    <div className={perkClass} />
+    <div className={meaningClass} />
+  </div>
+)
+
 /** One column of a dropped copy. Its perks run by until one of them stops. */
 export function Reel(props: ReelProps) {
   const { column, dropped, index, stopped, outcome, verdict, onStop } = props
@@ -42,9 +57,9 @@ export function Reel(props: ReelProps) {
       data-verdict={verdict}
       // The light of the line above passes one column after the other.
       style={{ '--late': `${index * STEP}ms` } as CSSProperties}
-      className={cx(columnClass, 'flex h-full flex-col overflow-hidden tray')}
+      className={reelClass}
     >
-      <div className="flex h-14 items-center gap-2.5 pr-2.5 pl-2 @max-[9.5rem]/column:gap-1.5 @max-[9.5rem]/column:pr-1 @max-[9.5rem]/column:pl-1.5 @max-[8rem]/column:justify-center @max-[8rem]/column:px-1 lg:max-xl:h-12 short:h-12">
+      <div className={perkClass}>
         <div
           className={cx(
             'h-full shrink-0 py-2 lg:max-xl:py-1 short:py-1',
@@ -91,8 +106,7 @@ export function Reel(props: ReelProps) {
           )}
         </p>
       </div>
-      {/* Two lines where the name of a perk would not fit beside "Needs". */}
-      <p className="flex min-h-7 grow items-center border-t border-line/70 px-2.5 text-note text-quiet @max-[13rem]/column:min-h-10 @max-[13rem]/column:leading-4 @max-[9rem]/column:px-1.5 @max-[8rem]/column:tracking-tight @max-[6rem]/column:wrap-anywhere @max-[6rem]/column:hyphens-auto">
+      <p className={meaningClass}>
         {outcome && (
           <span className="flex min-w-0 animate-rise items-center gap-1.5 @max-[8rem]/column:gap-1 [animation-delay:var(--late)] [animation-duration:160ms]">
             <Meaning {...outcome} />

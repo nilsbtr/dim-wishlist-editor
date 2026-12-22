@@ -1,0 +1,51 @@
+{
+  "name": "dim-wishlist-editor",
+  "version": "2.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "test": "vp test run",
+    "e2e": "playwright test",
+    "data:fetch": "node pipeline/fetch.ts",
+    "data:build": "node pipeline/build.ts"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@tanstack/react-hotkeys": "^1.1.0",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "@tanstack/react-virtual": "^3.15.4",
+    "dexie": "^4.4.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "nitro": "3.0.261211-rc",
+    "oxc-transform-react": "^0.156.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.11.1"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.14.0"
+}

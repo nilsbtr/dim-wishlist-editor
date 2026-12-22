@@ -1,0 +1,14 @@
+node_modules
+.cache
+.output
+.vercel
+.nitro
+.tanstack
+.vite
+dist
+test-results
+playwright-report
+*.local
+.env
+.env.*
+!.env.example

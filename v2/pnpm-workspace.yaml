@@ -1,0 +1,9 @@
+# v2 is its own workspace root, so it never shares dependencies with the old app one folder up.
+packages:
+  - .
+
+# Vite+ ships its own Vite and Vitest. These overrides keep a single copy of each:
+# with two copies, TanStack Start answers every request with a 404.
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vitest@*: 5.1.2

@@ -2,9 +2,9 @@ import { useShortcut } from '../../ui/use-shortcut.ts'
 import { closePerkDetails } from './perk-details.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
-/** Number keys switch rolls, N starts a new one, D duplicates, Backspace deletes and T tests. */
+/** The keys for the open roll, see `shortcuts-dialog.tsx`. */
 export function useRollKeys(editor: RollEditor) {
-  const { rolls, active, select, startNew, duplicate, remove, test } = editor
+  const { rolls, active, select, startNew, duplicate, remove, update, test } = editor
   const open = (digit: string) => {
     const roll = rolls[Number(digit) - 1]
     if (roll) select(roll.id)
@@ -21,6 +21,12 @@ export function useRollKeys(editor: RollEditor) {
   useShortcut('N', startNew)
   useShortcut('D', () => active && duplicate(active))
   useShortcut('Backspace', () => active && remove(active))
+  useShortcut('G', () => active && update(active.id, { verdict: 'good' }))
+  useShortcut('X', () => active && update(active.id, { verdict: 'trash' }))
+  useShortcut('E', () =>
+    // Small screens have the notes in a drawer.
+    document.querySelector<HTMLElement>('[data-open-roll] textarea')?.focus(),
+  )
   useShortcut('T', () => {
     if (rolls.length === 0) return
     closePerkDetails()

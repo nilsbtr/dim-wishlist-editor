@@ -14,6 +14,8 @@ interface ActionMenuProps {
   children: ReactNode
 }
 
+export const menuPopupClass = cx(popupClass, 'max-w-72 min-w-48 py-1')
+
 /** Everything that is needed less often, behind three dots. */
 export const ActionMenu = ({ label, className, finalFocus, children }: ActionMenuProps) => (
   <Menu.Root>
@@ -28,10 +30,7 @@ export const ActionMenu = ({ label, className, finalFocus, children }: ActionMen
     </Menu.Trigger>
     <Menu.Portal>
       <Menu.Positioner align="end" sideOffset={4} className="z-60">
-        <Menu.Popup
-          className={cx(popupClass, 'min-w-48 py-1')}
-          finalFocus={() => finalFocus?.() ?? true}
-        >
+        <Menu.Popup className={menuPopupClass} finalFocus={() => finalFocus?.() ?? true}>
           {children}
         </Menu.Popup>
       </Menu.Positioner>
@@ -40,25 +39,32 @@ export const ActionMenu = ({ label, className, finalFocus, children }: ActionMen
 )
 
 interface ActionProps {
-  icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>
+  icon?: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>
   onClick: () => void
   disabled?: boolean
-  /** It takes something away. */
+  /** It takes something away. The first of such actions stands apart. */
   danger?: boolean
+  isRed?: boolean
   children: ReactNode
 }
 
-export const Action = ({ icon: Icon, danger, children, ...props }: ActionProps) => (
+export const Action = ({
+  icon: Icon,
+  danger = false,
+  isRed = danger,
+  children,
+  ...props
+}: ActionProps) => (
   <>
     {danger && <Menu.Separator className="my-1 h-px bg-line" />}
     <Menu.Item
       className={cx(
         'mx-1 flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-small outline-none select-none data-disabled:opacity-40 data-highlighted:bg-ink/8 pointer-coarse:min-h-11',
-        danger && 'text-trash',
+        isRed && 'text-trash',
       )}
       {...props}
     >
-      <Icon size={16} aria-hidden /> {children}
+      {Icon && <Icon size={16} aria-hidden />} {children}
     </Menu.Item>
   </>
 )

@@ -96,7 +96,7 @@ export function RollForm({ roll, onChange }: RollFormProps) {
           fieldClass,
           'field-sizing-content min-h-9 resize-none py-1.75 leading-5',
           // Long notes step back until somebody works on them.
-          'max-h-22 focus:max-h-60 not-focus:overflow-hidden not-focus:mask-b-from-3rem not-focus:mask-b-to-5.5rem',
+          'max-h-22 focus:max-h-60 not-focus:overflow-hidden not-focus:fade-lines',
         )}
       />
     </div>

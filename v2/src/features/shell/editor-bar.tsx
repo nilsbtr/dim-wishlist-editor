@@ -15,12 +15,14 @@ interface EditorBarProps {
   /** Set on the page of a weapon. */
   weapon?: CatalogWeapon
   onStep?: (weapon: number) => void
+  /** Leads to the next weapon, right beside the search it goes through. */
+  stepper?: ReactNode
   /** The search in the middle. */
   children: ReactNode
 }
 
 /** The one bar above everything inside a wishlist: where you are, search and all actions. */
-export function EditorBar({ armory, session, weapon, onStep, children }: EditorBarProps) {
+export function EditorBar({ armory, session, weapon, onStep, stepper, children }: EditorBarProps) {
   const { list } = useSyncExternalStore(session.subscribe, session.getState)
 
   return (
@@ -39,6 +41,7 @@ export function EditorBar({ armory, session, weapon, onStep, children }: EditorB
               weapon ? 'lg:flex-1' : 'sm:flex-1',
             )}
           >
+            {stepper}
             <UndoRedo armory={armory} session={session} weapon={weapon?.hash} onStep={onStep} />
             <EditorMenu session={session} />
             <ExportButton armory={armory} session={session} />

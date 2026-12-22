@@ -26,7 +26,7 @@ export const SearchBox = ({ hasText, onClear, className, children }: SearchBoxPr
         type="button"
         aria-label="Clear search"
         onClick={onClear}
-        className="absolute top-1/2 right-0.5 grid size-8 -translate-y-1/2 place-items-center rounded-md text-quiet hover:text-ink"
+        className="absolute top-1/2 right-0.5 grid size-8 -translate-y-1/2 place-items-center rounded-md text-quiet hover:text-ink pointer-coarse:size-10"
       >
         <X size={16} />
       </button>

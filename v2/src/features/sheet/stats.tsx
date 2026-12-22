@@ -1,22 +1,30 @@
 import type { StatPreview } from '../../domain/stats.ts'
 import { cx } from '../../ui/classes.ts'
-import { Hint } from '../../ui/hint.tsx'
+import { Info } from '../../ui/info.tsx'
 
 const CONDITIONAL = 'A chosen perk changes this further under some condition.'
 
 interface StatsProps {
   stats: StatPreview[]
+  /** Names of the stats that the perk under the pointer would change. The others step back. */
+  changed?: string[] | undefined
   className?: string
 }
 
 /** What the open roll does to the weapon. Gains are green, losses are red. */
-export function Stats({ stats, className }: StatsProps) {
+export function Stats({ stats, changed = [], className }: StatsProps) {
   const bars = stats.filter(({ numeric }) => !numeric)
   const numbers = stats.filter(({ numeric }) => numeric)
   return (
     <dl className={cx('grid gap-y-2.5 text-note short:gap-y-1.5', className)}>
       {[...bars, ...numbers].map((stat) => (
-        <div key={stat.hash} className="grid grid-cols-[1fr_auto] content-start gap-x-1.5">
+        <div
+          key={stat.hash}
+          className={cx(
+            'grid grid-cols-[1fr_auto] content-start gap-x-1.5 transition-opacity duration-150',
+            changed.length > 0 && !changed.includes(stat.name) && 'opacity-45',
+          )}
+        >
           <dt className="truncate text-quiet">
             <Name>{stat.name}</Name>
           </dt>
@@ -57,17 +65,15 @@ const SHORT: Record<string, string> = {
   'Swing Speed': 'Swing',
 }
 
-/** The full name follows for screen readers, and for a pointer that rests on it. */
+/** The full name is there for screen readers, and for everybody who asks for it. */
 function Name({ children: name }: { children: string }) {
   const short = SHORT[name]
   if (!short) return name
   return (
-    <Hint text={name} side="top">
-      <span className="cursor-help">
-        <span aria-hidden>{short}</span>
-        <span className="sr-only">{name}</span>
-      </span>
-    </Hint>
+    <Info about={short} text={name} side="top" className="max-w-full truncate align-top">
+      <span aria-hidden>{short}</span>
+      <span className="sr-only">{name}</span>
+    </Info>
   )
 }
 
@@ -98,11 +104,9 @@ function Value({ base, low, high, conditional }: StatPreview) {
     <dd className={cx('font-medium whitespace-nowrap tabular-nums', tone)}>
       {low === high ? low : `${low}\u2013${high}`}
       {conditional && (
-        <Hint text={CONDITIONAL} side="top">
-          <span className="cursor-help">
-            *<span className="sr-only"> {CONDITIONAL}</span>
-          </span>
-        </Hint>
+        <Info about="This number" text={CONDITIONAL} side="top">
+          *<span className="sr-only"> can change</span>
+        </Info>
       )}
     </dd>
   )

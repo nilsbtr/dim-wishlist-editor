@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Wishlist } from '../../storage/db.ts'
 import { cx } from '../../ui/classes.ts'
 
-const linkClass = 'block truncate rounded-sm text-quiet transition-colors hover:text-ink'
+const linkClass =
+  'block truncate rounded-sm text-quiet transition-colors hover:text-ink pointer-coarse:py-3'
 
 const Separator = ({ className }: { className: string }) => (
   <ChevronRight size={14} aria-hidden className={cx('shrink-0 text-quiet/70', className)} />
@@ -38,13 +39,14 @@ export function Breadcrumbs({ list, weapon }: BreadcrumbsProps) {
           </>
         ) : (
           <>
-            <li className="min-w-0">
+            {/* A long name of the list makes room for the weapon. */}
+            <li className="min-w-12 shrink-[9999]">
               {/* The search comes along, so its results are still there. */}
               <Link
                 to="/lists/$listId"
                 params={{ listId: list.id }}
                 search={(search) => search}
-                className={cx(linkClass, 'max-sm:relative max-sm:py-2 max-sm:pl-5')}
+                className={cx(linkClass, 'max-sm:relative max-sm:py-3 max-sm:pl-5')}
               >
                 {/* Phones only show this one, so it says that it leads back. */}
                 <ChevronLeft

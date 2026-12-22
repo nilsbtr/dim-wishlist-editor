@@ -1,14 +1,14 @@
-import { ChevronDown, ExternalLink } from 'lucide-react'
+import { ChevronDown, CircleHelp, ExternalLink } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import { releaseName } from '../../domain/labels.ts'
-import { AmmoBadge, Badge, ElementBadge, TagIcons } from '../../ui/badge.tsx'
+import { AmmoBadge, Badge, ElementBadge, TagBadge, TagIcons } from '../../ui/badge.tsx'
 import { Button, buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { PerkIcon, WeaponIcon } from '../../ui/game-icon.tsx'
-import { Hint } from '../../ui/hint.tsx'
+import { Info } from '../../ui/info.tsx'
 
 const SITES: [name: string, url: (weapon: number) => string][] = [
   ['light.gg', (weapon) => `https://www.light.gg/db/items/${weapon}/`],
@@ -18,12 +18,14 @@ const SITES: [name: string, url: (weapon: number) => string][] = [
 interface WeaponCardProps {
   armory: Armory
   weapon: CatalogWeapon
+  /** Leads to the next weapon. Phones have no room for it in the bar at the top. */
+  stepper: ReactNode
   /** Actions beside the links. */
   children?: ReactNode
 }
 
 /** What the weapon is, at the top of its page. Phones only show the essentials until asked. */
-export function WeaponCard({ armory, weapon, children }: WeaponCardProps) {
+export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProps) {
   const { hash, name, type, rarity, element, ammo, champions, release, event, source } = weapon
   const distinction = armory.distinction(hash)
   const frame = armory.plug(armory.data.weapons[hash]!.frame)
@@ -37,14 +39,28 @@ export function WeaponCard({ armory, weapon, children }: WeaponCardProps) {
       <Badge className="lg:max-xl:hidden">{releaseName(release)}</Badge>
       {event && <Badge>{event}</Badge>}
       {frame && (
-        <Hint text={<span className="whitespace-pre-line">{frame.description}</span>}>
-          <Badge className="min-[85rem]:hidden">{frame.name}</Badge>
-        </Hint>
+        <Info
+          about={frame.name}
+          text={frame.description}
+          className="rounded-full min-[85rem]:hidden"
+        >
+          <Badge>
+            {frame.name}
+            <Help className="lg:max-xl:hidden" />
+          </Badge>
+        </Info>
       )}
       {champions && (
-        <Hint text={`It works against ${champions.join(' or ')} Champions without any mods.`}>
-          <Badge>Stuns {champions.join(', ')}</Badge>
-        </Hint>
+        <Info
+          about="Champions"
+          text={`It works against ${champions.join(' or ')} Champions without any mods.`}
+          className="rounded-full"
+        >
+          <Badge>
+            Stuns {champions.join(', ')}
+            <Help className="lg:max-xl:hidden" />
+          </Badge>
+        </Info>
       )}
     </>
   )
@@ -61,7 +77,13 @@ export function WeaponCard({ armory, weapon, children }: WeaponCardProps) {
         <div className="flex min-w-0 items-baseline gap-x-3">
           <h1 className="flex max-w-full shrink-0 items-center gap-2 font-serif text-title font-bold tracking-tight sm:text-name">
             <span className="line-clamp-2 sm:line-clamp-1">{name}</span>
-            <TagIcons tags={weapon.tags} size={18} />
+            <span className="flex shrink-0 items-center gap-1 max-sm:hidden">
+              <TagIcons tags={weapon.tags} size={18} canOpen />
+            </span>
+            {/* Too small to press. The details have them with words. */}
+            <span className="flex shrink-0 items-center gap-1.5 sm:hidden">
+              <TagIcons tags={weapon.tags} size={18} />
+            </span>
           </h1>
           <p className="truncate text-small text-quiet max-sm:hidden">
             {kind}
@@ -97,11 +119,17 @@ export function WeaponCard({ armory, weapon, children }: WeaponCardProps) {
       </Button>
       {isOpen && (
         <div className="w-full sm:hidden">
+          {stepper}
           <p className="mb-2 text-small text-pretty text-quiet">
             {kind}
             {source && `. ${source}`}
           </p>
-          <div className="flex flex-wrap gap-1.5">{details}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {details}
+            {weapon.tags?.map((tag) => (
+              <TagBadge key={tag} tag={tag} />
+            ))}
+          </div>
         </div>
       )}
       {/* Most phones are just wide enough for all three in one row. */}
@@ -130,13 +158,21 @@ export function WeaponCard({ armory, weapon, children }: WeaponCardProps) {
         ))}
       </div>
       {frame && (
-        <Hint text={<span className="whitespace-pre-line">{frame.description}</span>}>
-          <div className="flex h-13 items-center gap-3 rounded-lg border bg-well pr-4 pl-2.5 max-[85rem]:hidden">
-            <PerkIcon plug={frame} shape="square" picture={rarity === 'Exotic'} />
-            <span className="max-w-26 text-small leading-4.5 font-medium">{frame.name}</span>
-          </div>
-        </Hint>
+        <Info
+          about={frame.name}
+          text={frame.description}
+          className="flex h-13 items-center gap-3 rounded-lg border bg-well pr-3 pl-2.5 transition-colors hover:border-ink/30 max-[85rem]:hidden"
+        >
+          <PerkIcon plug={frame} shape="square" picture={rarity === 'Exotic'} />
+          <span className="max-w-26 text-small leading-4.5 font-medium">{frame.name}</span>
+          <Help />
+        </Info>
       )}
     </header>
   )
 }
+
+/** Shows that there is more to read. */
+const Help = ({ className }: { className?: string }) => (
+  <CircleHelp size={13} aria-hidden className={cx('shrink-0 text-quiet', className)} />
+)

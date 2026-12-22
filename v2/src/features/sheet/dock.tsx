@@ -4,10 +4,12 @@ import { useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import { picksOf, titleOfPicks } from '../../domain/roll.ts'
+import { isForAll } from '../../domain/roll-filter.ts'
 import { Count, VerdictThumb } from '../../ui/badge.tsx'
 import { BottomSheet } from '../../ui/bottom-sheet.tsx'
 import { buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
+import { isSmallScreen } from '../../ui/screen.ts'
 import { Segmented } from '../../ui/segmented.tsx'
 import { Bench } from './bench.tsx'
 import { keepFocus, RollHead, RollList } from './roll-panel.tsx'
@@ -18,6 +20,15 @@ export function Dock({ editor }: { editor: RollEditor }) {
   const { active, rolls, columns, perks, problems, test } = editor
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'rolls' | 'stats'>('rolls')
+  // The key for it works here too, where the copy drops inside the drawer.
+  const [drop, setDrop] = useState(test.run?.id)
+  if (drop !== test.run?.id) {
+    setDrop(test.run?.id)
+    if (test.run && isSmallScreen()) {
+      setOpen(true)
+      setTab('stats')
+    }
+  }
   const index = active ? rolls.indexOf(active) : -1
   const problem = problems[index]
   const state =
@@ -25,7 +36,9 @@ export function Dock({ editor }: { editor: RollEditor }) {
       ? `Roll ${problem.coveredBy + 1} comes first and covers it`
       : problem
         ? 'Has a perk this weapon lacks'
-        : undefined
+        : active && isForAll(active)
+          ? `Marks every copy as ${active.verdict}`
+          : undefined
   const result = !test.settled
     ? undefined
     : !test.match
@@ -33,7 +46,14 @@ export function Dock({ editor }: { editor: RollEditor }) {
       : `Test drop: thumbs-${test.match.roll.verdict === 'good' ? 'up' : 'down'}`
 
   return (
-    <Drawer.Root open={open} onOpenChange={setOpen}>
+    <Drawer.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        // Without its reels nobody would ever learn what the copy is.
+        if (!next && test.run && !test.settled) test.close()
+      }}
+    >
       <Drawer.Trigger
         data-verdict={active?.verdict}
         className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 flex h-16 items-center gap-3 rounded-xl border bg-card px-4 text-left shadow-float lg:hidden"
@@ -49,7 +69,7 @@ export function Dock({ editor }: { editor: RollEditor }) {
           <span
             className={cx(
               'flex items-center gap-1.5 text-note',
-              state ? 'text-accent-ink' : 'text-quiet',
+              state ? 'text-warn' : 'text-quiet',
             )}
           >
             {state && <TriangleAlert size={14} aria-hidden className="shrink-0" />}

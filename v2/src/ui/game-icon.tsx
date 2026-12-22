@@ -10,7 +10,8 @@ const SIZES = {
   tiny: 'size-7',
   small: 'size-8',
   medium: 'size-9',
-  large: 'size-10 @max-[9.5rem]/column:size-9',
+  /** On the board it depends on the column. */
+  large: 'size-(--perk,2.5rem) @max-[9.5rem]/column:size-9',
 }
 
 /** The first choice of its column, or one of the others that are fine too. */

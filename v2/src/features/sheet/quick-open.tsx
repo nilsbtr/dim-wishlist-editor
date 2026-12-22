@@ -12,7 +12,9 @@ import { cx } from '../../ui/classes.ts'
 import { buttonClass } from '../../ui/button.tsx'
 import { backdropClass, floatClass } from '../../ui/dialog.tsx'
 import { WeaponIcon } from '../../ui/game-icon.tsx'
+import { textLinkClass } from '../../ui/popup.ts'
 import { Kbd } from '../../ui/surfaces.tsx'
+import { Correction } from '../browser/correction.tsx'
 
 const LIMIT = 40
 
@@ -27,6 +29,8 @@ interface QuickOpenProps {
   /** Shown before anything is typed. */
   recent: number[]
   onPick: (weapon: number, query: string) => void
+  /** Shows everything that matches in the table. */
+  onShowAll: (query: string) => void
 }
 
 /** Jumps to any weapon without leaving the page: type, press Enter. */
@@ -36,6 +40,8 @@ export function QuickOpen({ open, onOpenChange, ...props }: QuickOpenProps) {
       <Dialog.Portal>
         <Dialog.Backdrop className={backdropClass} />
         <Dialog.Popup
+          // While it fades out, keys already belong to the page again.
+          inert={!open}
           className={cx(
             floatClass,
             'fixed inset-x-3 top-1.5 z-50 mx-auto max-w-xl origin-top overflow-hidden rounded-xl transition duration-150 data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0',
@@ -51,12 +57,17 @@ export function QuickOpen({ open, onOpenChange, ...props }: QuickOpenProps) {
 
 type ResultsProps = Omit<QuickOpenProps, 'open' | 'onOpenChange'>
 
-function Results({ armory, search, sheets, initialQuery, recent, onPick }: ResultsProps) {
+function Results(props: ResultsProps) {
+  const { armory, search, sheets, initialQuery, recent, onPick, onShowAll } = props
   const [query, setQuery] = useState(initialQuery)
   // Never deferred: Enter right after the last letter must open what was typed.
-  const hits: WeaponHit[] = query.trim()
-    ? search.find(query).slice(0, LIMIT)
-    : recent.flatMap((hash) => armory.weapon(hash) ?? []).map((weapon) => ({ weapon, perks: [] }))
+  const corrected = search.correct(query)
+  const found: WeaponHit[] = query.trim()
+    ? search.find(corrected ?? query)
+    : recent
+        .flatMap((hash) => armory.weapon(hash) ?? [])
+        .map((weapon) => ({ weapon, perks: [], asked: [] }))
+  const hits = found.slice(0, LIMIT)
 
   return (
     <Autocomplete.Root
@@ -92,6 +103,14 @@ function Results({ armory, search, sheets, initialQuery, recent, onPick }: Resul
           <Kbd className="max-lg:hidden">Esc</Kbd>
         </Dialog.Close>
       </div>
+      {hits.length > 0 && corrected && (
+        <div className="border-b border-line/60 px-4.5 py-2">
+          <Correction typed={query} corrected={corrected} />
+        </div>
+      )}
+      {hits.length > 0 && !query.trim() && (
+        <p className="px-4.5 pt-3 pb-1 text-note font-medium text-quiet">Recently edited</p>
+      )}
       <Autocomplete.Empty>
         <p className="px-5 py-8 text-center text-small text-quiet empty:hidden">
           {query.trim()
@@ -107,7 +126,7 @@ function Results({ armory, search, sheets, initialQuery, recent, onPick }: Resul
               key={weapon.hash}
               value={{ weapon, perks }}
               onClick={() => onPick(weapon.hash, query)}
-              className="mx-1.5 flex items-center gap-3 rounded-md px-3 py-2 outline-none select-none data-highlighted:bg-accent/12"
+              className="mx-1.5 flex items-center gap-3 rounded-md px-3 py-2 outline-none select-none data-highlighted:bg-accent/16 data-highlighted:shadow-[inset_2px_0_0_var(--accent)]"
             >
               <WeaponIcon
                 icon={weapon.icon}
@@ -124,7 +143,7 @@ function Results({ armory, search, sheets, initialQuery, recent, onPick }: Resul
                 <span className="flex gap-2 text-note text-quiet">
                   <span className="truncate">
                     {[
-                      perks.length === 0 && kindOf(weapon),
+                      kindOf(weapon),
                       shortReleaseName(weapon.release),
                       armory.distinction(weapon.hash),
                     ]
@@ -145,6 +164,14 @@ function Results({ armory, search, sheets, initialQuery, recent, onPick }: Resul
           )
         }}
       </Autocomplete.List>
+      {found.length > LIMIT && (
+        <p className="flex items-center justify-between gap-3 border-t px-4.5 py-2 text-note text-quiet">
+          The first {LIMIT} of {found.length.toLocaleString('en')}
+          <button type="button" onClick={() => onShowAll(query)} className={textLinkClass}>
+            Show all in the table
+          </button>
+        </p>
+      )}
     </Autocomplete.Root>
   )
 }

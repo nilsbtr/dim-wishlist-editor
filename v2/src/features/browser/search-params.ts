@@ -17,6 +17,8 @@ export const browserSearch = z.object({
   mine: flag,
   /** Only weapons with such rolls. Has no effect without `mine`. */
   roll: optional(z.array(z.enum(ROLL_KINDS))),
+  /** Only weapons with a roll that has the perks of the search. Has no effect without `mine`. */
+  picked: flag,
   sort: optional(z.enum(SORT_KEYS)),
   reversed: flag,
   type: texts,

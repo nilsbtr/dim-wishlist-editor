@@ -3,22 +3,43 @@ import { useState } from 'react'
 import type { Armory, PerkColumn, PerkOption } from '../../domain/armory.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import { entriesOf, type ExportOptions } from '../../domain/dim/serialize.ts'
-import { chosenColumns, findProblems, isChosen, movePerk, togglePerk } from '../../domain/roll.ts'
-import { changesBy, previewStats } from '../../domain/stats.ts'
+import {
+  chosenColumns,
+  chosenOptions,
+  findProblems,
+  isChosen,
+  movePerk,
+  togglePerk,
+} from '../../domain/roll.ts'
+import { plural } from '../../domain/labels.ts'
+import { isForAll } from '../../domain/roll-filter.ts'
+import { changesBy, previewStats, type StatChange, type StatPreview } from '../../domain/stats.ts'
 import type { Roll } from '../../storage/db.ts'
 import { createRoll } from '../../storage/session.ts'
 import { notify } from '../../ui/toaster.tsx'
 import { marksOf } from '../drop/marks.ts'
+import { isSmallScreen } from '../../ui/screen.ts'
 import { useDropTest } from '../drop/use-drop-test.ts'
 
 const NEW = 'new'
 /** Set once the player has put perks in order, so nobody has to be told twice. */
 const KNOWS_ORDER = 'knows-order'
 
+/** A perk that is only being looked at. */
+export interface Trial {
+  option: PerkOption
+  /** The first choice of its column. */
+  instead: PerkOption | undefined
+  /** What it does to the stats in the place of that one. */
+  changes: StatChange[]
+}
+
 interface RollEditorOptions {
   armory: Armory
   weapon: CatalogWeapon
   rolls: Roll[]
+  /** The roll to open first. */
+  start: Roll | undefined
   /** Rolls of duplicates that DIM gets for this weapon too. */
   shared: Roll[]
   /** How the wishlist is exported. */
@@ -37,9 +58,12 @@ function moveItem<T>(items: T[], from: number, to: number) {
 
 /** Everything the board and the roll panel share: which roll is open and how it changes. */
 export function useRollEditor(props: RollEditorOptions) {
-  const { armory, weapon, rolls, shared, options, onChange, current } = props
-  const [activeId, setActiveId] = useState(rolls[0]?.id ?? NEW)
+  const { armory, weapon, rolls, start, shared, options, onChange, current } = props
+  const [activeId, setActiveId] = useState(start?.id ?? NEW)
   const [hovered, setHovered] = useState<{ socket: number; option: PerkOption }>()
+  const [comparedId, setCompared] = useState<string>()
+  const [isSorting, setSorting] = useState(false)
+  const [isEmptied, setEmptied] = useState(false)
   const [knowsOrder, setKnowsOrder] = useState(() => localStorage.getItem(KNOWS_ORDER) !== null)
 
   const active =
@@ -62,7 +86,27 @@ export function useRollEditor(props: RollEditorOptions) {
     if (change) chosen.set(...change)
     return previewStats(armory.data, armory.data.weapons[weapon.hash]!, chosen.values())
   }
-  const tried = hovered && !isChosen(perks, hovered.socket, hovered.option) ? hovered : undefined
+  /** The perk under the pointer instead of the first choice of its column. */
+  const lookAt = (): { trial: Trial; stats: StatPreview[] } | undefined => {
+    if (!hovered || isChosen(perks, hovered.socket, hovered.option)) return undefined
+    const { socket, option } = hovered
+    const column = columns.find((other) => other.socket === socket)!
+    const [instead] = chosenOptions(column, perks)
+    // Compared with one copy: ranges of alternatives have no difference that could be named.
+    const firsts = new Map(chosenColumns(perks).map(([key, hashes]) => [key, hashes.slice(0, 1)]))
+    const [before, after] = [firsts, new Map(firsts).set(socket, option.hashes.slice(0, 1))].map(
+      (chosen) => previewStats(armory.data, armory.data.weapons[weapon.hash]!, chosen.values()),
+    ) as [StatPreview[], StatPreview[]]
+    const changes = changesBy(before, after)
+    const isChanged = ({ name }: StatPreview) => changes.some((change) => change.name === name)
+    return {
+      trial: { option, instead, changes },
+      stats: preview().map((stat, index) =>
+        isChanged(stat) ? { ...after[index]!, base: before[index]!.low } : stat,
+      ),
+    }
+  }
+  const looked = lookAt()
 
   const update = (id: string, changes: Partial<Roll>, key?: string) =>
     onChange(
@@ -85,10 +129,17 @@ export function useRollEditor(props: RollEditorOptions) {
     perks,
     /** For each roll why DIM never shows it. */
     problems: findProblems(armory, weapon.hash, rolls),
-    /** With the perk under the pointer instead of the chosen ones in its column. */
-    stats: preview(tried && [tried.socket, tried.option.hashes]),
-    /** The perk that is only being looked at. */
-    tried: tried?.option,
+    /** What the open roll makes of the weapon, or the perk that is being looked at. */
+    stats: looked?.stats ?? preview(),
+    trial: looked?.trial,
+    /** The perk under the pointer or the focus, picked or not. */
+    hovered,
+    /** Another roll that the player looks at beside the open one. */
+    compared: rolls.find((roll) => roll.id === comparedId && roll !== active),
+    setCompared,
+    /** Something is being dragged to another place. */
+    isSorting,
+    setSorting,
     /** What a perk does to the stats, compared with none in its column. */
     effectsOf: (socket: number, option: PerkOption) =>
       changesBy(preview([socket, []]), preview([socket, option.hashes.slice(0, 1)])),
@@ -98,7 +149,13 @@ export function useRollEditor(props: RollEditorOptions) {
     startNew: () => setActiveId(NEW),
     pick: (socket: number, option: PerkOption) => {
       if (active) {
-        update(active.id, { perks: togglePerk(perks, socket, option) })
+        const next = togglePerk(perks, socket, option)
+        update(active.id, { perks: next })
+        // Large screens say so in the card of the roll.
+        if (isForAll({ perks: next }) && isSmallScreen())
+          notify(`${nameOf(active)} now marks every copy as ${active.verdict}`, () =>
+            onChange(current().map((roll) => (roll.id === active.id ? { ...roll, perks } : roll))),
+          )
         return
       }
       const roll = createRoll({ perks: togglePerk({}, socket, option) })
@@ -117,8 +174,22 @@ export function useRollEditor(props: RollEditorOptions) {
       onChange(rolls.flatMap((other) => (other.id === roll.id ? [other, copy] : [other])))
       setActiveId(copy.id)
     },
+    /** The last roll was just deleted. */
+    isEmptied,
+    removeAll: () => {
+      onChange([])
+      setActiveId(NEW)
+      setEmptied(true)
+      notify(`${plural(rolls.length, 'roll')} deleted`, () => {
+        // New ones may have been added in the meantime.
+        const added = current().filter(({ id }) => !rolls.some((roll) => roll.id === id))
+        onChange([...rolls, ...added])
+        setActiveId(rolls[0]!.id)
+      })
+    },
     remove: (roll: Roll) => {
       const index = rolls.indexOf(roll)
+      setEmptied(true)
       onChange(rolls.toSpliced(index, 1))
       if (roll === active) setActiveId((rolls[index + 1] ?? rolls[index - 1])?.id ?? NEW)
       notify(`Roll ${index + 1} deleted`, () => {

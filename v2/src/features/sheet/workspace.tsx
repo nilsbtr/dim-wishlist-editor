@@ -6,6 +6,7 @@ import { Bench } from './bench.tsx'
 import { Board } from './board.tsx'
 import { Dock } from './dock.tsx'
 import { PerkDetails } from './perk-details.tsx'
+import { RollLine } from './roll-line.tsx'
 import { RollHead, RollList } from './roll-panel.tsx'
 import { useRollEditor } from './use-roll-editor.ts'
 import { useRollKeys } from './use-roll-keys.ts'
@@ -14,6 +15,8 @@ interface WorkspaceProps {
   armory: Armory
   weapon: CatalogWeapon
   rolls: Roll[]
+  /** The roll to open first. */
+  start: Roll | undefined
   /** Rolls of duplicates that DIM gets for this weapon too. */
   shared: Roll[]
   /** How the wishlist is exported. */
@@ -35,7 +38,7 @@ export function Workspace({ wanted, ...props }: WorkspaceProps) {
   useRollKeys(editor)
   return (
     <>
-      <div className="flex min-h-0 grow gap-4 max-xl:gap-3">
+      <div className="relative flex min-h-0 grow gap-4 max-xl:gap-3">
         <div className="@container flex min-w-0 grow flex-col gap-3">
           <section
             id={PERKS}
@@ -44,13 +47,16 @@ export function Workspace({ wanted, ...props }: WorkspaceProps) {
             data-verdict={editor.active?.verdict}
             className="flex min-h-0 flex-col outline-none lg:panel"
           >
-            <div className="min-h-0 lg:fade-below lg:overflow-y-auto lg:p-3 xl:p-4">
-              <Board editor={editor} wanted={wanted} />
+            <div data-scroller className="min-h-0 lg:fade-below lg:overflow-y-auto lg:p-3 xl:p-4">
+              {/* Its size tells the line to the roll when something in it moves. */}
+              <div>
+                <Board editor={editor} wanted={wanted} />
+              </div>
             </div>
           </section>
           <section
             aria-label="Stats and test"
-            className="panel shrink-0 px-3.5 py-3 max-lg:hidden xl:px-4.5 xl:not-short:py-3.5"
+            className="relative panel shrink-0 px-3 py-3 max-lg:hidden xl:px-4 xl:not-short:py-3.5"
           >
             <Bench editor={editor} />
           </section>
@@ -63,10 +69,14 @@ export function Workspace({ wanted, ...props }: WorkspaceProps) {
         >
           <RollHead editor={editor} className="px-3 py-3 xl:px-4" />
           {/* The room at the top is for the tag on the edge of the first card. */}
-          <div className="-mt-2 min-h-0 fade-below overflow-y-auto px-3 pt-2 pb-4 xl:px-4">
+          <div
+            data-scroller
+            className="-mt-2 min-h-0 fade-below overflow-y-auto px-3 pt-2 pb-4 xl:px-4"
+          >
             <RollList editor={editor} />
           </div>
         </section>
+        <RollLine editor={editor} />
       </div>
       <Dock editor={editor} />
       <PerkDetails editor={editor} />

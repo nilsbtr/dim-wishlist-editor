@@ -47,6 +47,7 @@ it.each([
   ['ink', SURFACES, 7],
   ['quiet', SURFACES, 4.5],
   ['accent-ink', SURFACES, 4.5],
+  ['warn', SURFACES, 4.5],
   ['good', SURFACES, 4.5],
   ['trash', SURFACES, 4.5],
   ['on-accent', ['accent'], 7],

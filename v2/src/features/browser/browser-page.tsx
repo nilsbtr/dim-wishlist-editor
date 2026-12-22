@@ -5,8 +5,9 @@ import { useDeferredValue, useRef, useState, useSyncExternalStore } from 'react'
 import type { Armory } from '../../domain/armory.ts'
 import { plural } from '../../domain/labels.ts'
 import { findProblems } from '../../domain/roll.ts'
-import { filterRolls } from '../../domain/roll-filter.ts'
+import { isForAll } from '../../domain/roll-filter.ts'
 import type { WeaponSearch } from '../../domain/search.ts'
+import type { Roll } from '../../storage/db.ts'
 import type { ListSession } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
@@ -16,8 +17,9 @@ import { SkipLinks } from '../../ui/skip-links.tsx'
 import { EmptyState } from '../../ui/surfaces.tsx'
 import { EditorBar } from '../shell/editor-bar.tsx'
 import { SearchBox } from '../shell/search-box.tsx'
+import { Correction } from './correction.tsx'
 import { FilterDrawer, Filters } from './filters.tsx'
-import { sortHits } from './order.ts'
+import { kindsOf, resultsFor, sortingOf } from './results.ts'
 import { type BrowserSearch, filtersOf, toSearch } from './search-params.ts'
 import { WeaponTable } from './weapon-table.tsx'
 import { useShortcut } from '../../ui/use-shortcut.ts'
@@ -62,19 +64,12 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
   const wanted = useDeferredValue(query)
   const isSearching = wanted !== query
   const filters = filtersOf(params)
-  const { sort, reversed = false, mine = false } = params
-  const kinds = mine ? (params.roll ?? []) : []
-  const resultsOf = (text: string) => {
-    const found = search.find(text, { filters })
-    const own = found.filter(({ weapon: { hash } }) => {
-      const rolls = sheets.get(hash)
-      return rolls && filterRolls(armory, hash, rolls, kinds).length > 0
-    })
-    const inView = mine ? own : found
-    return { found, own, hits: sort ? sortHits(inView, sort, reversed, sheets) : inView }
-  }
-  const { found, own, hits } = resultsOf(wanted)
-  const view = JSON.stringify([list.id, wanted, filters, mine, kinds, sort, reversed])
+  const { mine = false, picked = false } = params
+  const kinds = kindsOf(params)
+  const sorting = sortingOf(params)
+  const resultsOf = (text: string) => resultsFor({ armory, search, sheets }, { ...params, q: text })
+  const { corrected, found, own, withPicks, asksForPerks, hits } = resultsOf(wanted)
+  const view = JSON.stringify([list.id, wanted, filters, mine, picked, kinds, sorting])
   const isNew = sheets.size === 0 && !mine && query === '' && Object.keys(filters).length === 0
   const open = (weapon: number) =>
     void navigate({
@@ -83,17 +78,21 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
       search: { ...params, q: query || undefined },
     })
 
+  const count = (isMeant: (sheet: [number, Roll[]]) => boolean) =>
+    [...sheets].filter(isMeant).length
   const filterProps = {
     armory,
     filters,
     onChange: (next: typeof filters) => update(toSearch(next)),
     kinds: mine ? kinds : undefined,
-    problems: [...sheets].filter(([hash, rolls]) => findProblems(armory, hash, rolls).some(Boolean))
-      .length,
+    special: {
+      problem: count(([hash, rolls]) => findProblems(armory, hash, rolls).some(Boolean)),
+      any: count(([, rolls]) => rolls.some(isForAll)),
+    },
     onKindsChange: (next: typeof kinds) => update({ roll: next.length > 0 ? next : undefined }),
     onReset: () => update({ ...toSearch({}), roll: undefined }),
   }
-  const showAll = () => update({ mine: undefined, roll: undefined })
+  const showAll = () => update({ mine: undefined, roll: undefined, picked: undefined })
   const scope = (
     <Segmented
       label="Show"
@@ -176,6 +175,29 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
               ))}
             </p>
           )}
+          {(corrected || (mine && asksForPerks)) && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
+              {corrected && <Correction typed={wanted} corrected={corrected} />}
+              {mine && asksForPerks && (
+                <Segmented
+                  label="Perks of the search"
+                  value={picked ? 'picked' : 'possible'}
+                  options={[
+                    {
+                      value: 'possible',
+                      label: <ScopeLabel name="Can have it" count={own.length} />,
+                    },
+                    {
+                      value: 'picked',
+                      label: <ScopeLabel name="Picked in a roll" count={withPicks.length} />,
+                    },
+                  ]}
+                  onChange={(value) => update({ picked: value === 'picked' ? true : undefined })}
+                  className="-mx-1 max-sm:w-[calc(100%+0.5rem)] sm:w-88"
+                />
+              )}
+            </div>
+          )}
           <p aria-live="polite" className="sr-only">
             {plural(hits.length, 'weapon')}
           </p>
@@ -189,10 +211,10 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
               listId={list.id}
               hits={hits}
               sheets={sheets}
-              sorting={{ key: sort, reversed }}
+              sorting={sorting}
               isOwn={mine}
               kinds={kinds}
-              isNewestFirst={wanted.trim() === ''}
+              isSearching={wanted.trim() !== ''}
               onSort={(next) =>
                 update({ sort: next.key, reversed: next.reversed ? true : undefined })
               }
@@ -201,6 +223,8 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
             <NoHits
               isEmpty={mine && sheets.size === 0}
               elsewhere={mine ? found.length : 0}
+              possible={mine && picked ? own.length : 0}
+              onShowPossible={() => update({ picked: undefined })}
               onShowAll={showAll}
               onReset={() => {
                 setQuery('')
@@ -227,11 +251,15 @@ interface NoHitsProps {
   isEmpty: boolean
   /** Weapons that match but are not in the list. */
   elsewhere: number
+  /** Weapons of the list that could have the perks, although no roll asks for them. */
+  possible: number
+  onShowPossible: () => void
   onShowAll: () => void
   onReset: () => void
 }
 
-function NoHits({ isEmpty, elsewhere, onShowAll, onReset }: NoHitsProps) {
+function NoHits(props: NoHitsProps) {
+  const { isEmpty, elsewhere, possible, onShowPossible, onShowAll, onReset } = props
   const showAll = elsewhere > 0 && (
     <Button look="primary" onClick={onShowAll}>
       Show {plural(elsewhere, 'weapon')} from the whole game
@@ -246,17 +274,25 @@ function NoHits({ isEmpty, elsewhere, onShowAll, onReset }: NoHitsProps) {
       ) : (
         <EmptyState
           icon={SearchX}
-          title="Nothing matches"
+          title={possible > 0 ? 'No roll asks for it' : 'Nothing matches'}
           actions={
             <>
-              {showAll}
+              {possible > 0 ? (
+                <Button look="primary" onClick={onShowPossible}>
+                  Show {plural(possible, 'weapon')} that can have it
+                </Button>
+              ) : (
+                showAll
+              )}
               <Button look="outline" onClick={onReset}>
                 Clear search and filters
               </Button>
             </>
           }
         >
-          Search for a name, a type, or perks such as “Outlaw + Kill Clip”.
+          {possible > 0
+            ? 'None of your rolls has these perks picked.'
+            : 'Search for a name, a type, or perks such as “Outlaw + Kill Clip”.'}
         </EmptyState>
       )}
     </div>

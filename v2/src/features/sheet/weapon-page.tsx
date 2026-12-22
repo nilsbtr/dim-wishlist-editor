@@ -1,15 +1,20 @@
 import { useNavigate } from '@tanstack/react-router'
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import { rollsFromDuplicates } from '../../domain/dim/serialize.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
+import { rollFor } from '../../domain/roll-filter.ts'
 import type { WeaponSearch } from '../../domain/search.ts'
 import type { ListSession } from '../../storage/session.ts'
 import { cx } from '../../ui/classes.ts'
 import { fieldClass } from '../../ui/popup.ts'
+import { kindsOf, resultsFor } from '../browser/results.ts'
+import type { BrowserSearch } from '../browser/search-params.ts'
+import { comeBackTo } from '../browser/weapon-table.tsx'
 import { EditorBar } from '../shell/editor-bar.tsx'
 import { SearchBox } from '../shell/search-box.tsx'
+import { Stepper, useStepKeys } from '../shell/stepper.tsx'
 import { QuickOpen } from './quick-open.tsx'
 import { RecentBar } from './recent-bar.tsx'
 import { Versions } from './versions.tsx'
@@ -23,12 +28,12 @@ interface WeaponPageProps {
   search: WeaponSearch
   session: ListSession
   weapon: CatalogWeapon
-  /** The search that led here. The perks it asks for are pointed out. */
-  query: string | undefined
+  /** The table that led here. The perks its search asks for are pointed out. */
+  params: BrowserSearch
 }
 
 /** One weapon of a wishlist and its rolls. */
-export function WeaponPage({ armory, search, session, weapon, query }: WeaponPageProps) {
+export function WeaponPage({ armory, search, session, weapon, params }: WeaponPageProps) {
   const { list, sheets } = useSyncExternalStore(session.subscribe, session.getState)
   const navigate = useNavigate({ from: '/lists/$listId/weapons/$weapon' })
   const [searching, setSearching] = useState(false)
@@ -36,16 +41,44 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
   const rolls = sheets.get(hash) ?? []
   const versions = armory.versionsOf(hash)
   const recent = list.recent ?? []
+  const { q: query } = params
+
+  /** The table as it was, so that changes of a roll do not shuffle the weapons that follow. */
+  const look = () => {
+    const { hits, found } = resultsFor({ armory, search, sheets }, params)
+    const own = armory.catalog.weapons
+      .filter((other) => sheets.has(other.hash))
+      .toSorted((a, b) => a.name.localeCompare(b.name, 'en'))
+    return {
+      address: JSON.stringify(params),
+      order: hits.map((hit) => hit.weapon.hash),
+      own: own.map((other) => other.hash),
+      asked: new Map(found.map((hit) => [hit.weapon.hash, hit.asked])),
+    }
+  }
+  const [table, setTable] = useState(look)
+  if (table.address !== JSON.stringify(params)) setTable(look())
+  const order = table.order.includes(hash) ? table.order : table.own
 
   const open = (next: number, q?: string) => {
     // Opening the same weapon with another search still points out other perks.
     if (next === hash && q === undefined) return
     void navigate({
       to: '.',
-      params: (params) => ({ ...params, weapon: next }),
+      params: (previous) => ({ ...previous, weapon: next }),
       search: (previous) => (q === undefined ? previous : { ...previous, q: q || undefined }),
     })
   }
+  /** The way back still leads to the table, however many weapons are in between. */
+  const step = (next: number) =>
+    void navigate({
+      to: '.',
+      params: (previous) => ({ ...previous, weapon: next }),
+      search: true,
+      replace: true,
+    })
+  useStepKeys(order, hash, step)
+  useEffect(() => comeBackTo(hash), [hash])
   useShortcut('/', () => setSearching(true))
   useShortcut('Mod+K', () => setSearching(true), {})
 
@@ -58,7 +91,15 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
           [ROLLS, 'the rolls', 'max-lg:hidden'],
         ]}
       />
-      <EditorBar armory={armory} session={session} weapon={weapon} onStep={open}>
+      <EditorBar
+        armory={armory}
+        session={session}
+        weapon={weapon}
+        onStep={open}
+        stepper={
+          <Stepper order={order} weapon={hash} onStep={step} className="mr-auto max-sm:hidden" />
+        }
+      >
         <SearchBox
           hasText={query !== undefined}
           onClear={() =>
@@ -94,7 +135,11 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
           selected={hash}
         />
         <main className="flex min-h-0 min-w-0 grow flex-col gap-3 p-4 max-lg:pb-24 max-sm:p-3 max-sm:pb-24 lg:max-xl:p-3">
-          <WeaponCard armory={armory} weapon={weapon}>
+          <WeaponCard
+            armory={armory}
+            weapon={weapon}
+            stepper={<Stepper order={order} weapon={hash} onStep={step} />}
+          >
             {versions.length > 0 && (
               <Versions
                 armory={armory}
@@ -113,6 +158,9 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
             armory={armory}
             weapon={weapon}
             rolls={rolls}
+            start={
+              rollFor(armory, hash, rolls, kindsOf(params), table.asked.get(hash) ?? []) ?? rolls[0]
+            }
             shared={list.options.duplicates ? rollsFromDuplicates(armory, sheets, hash) : []}
             options={list.options}
             wanted={query ? search.perksIn(hash, query) : []}
@@ -133,6 +181,12 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
           setSearching(false)
           open(next, q)
         }}
+        onShowAll={(q) =>
+          void navigate({
+            to: '/lists/$listId',
+            search: { q },
+          })
+        }
       />
     </div>
   )

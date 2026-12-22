@@ -1,7 +1,6 @@
 import { Dices, RotateCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { compare } from '../../domain/drop.ts'
 import {
   chosenColumns,
   chosenOptions,
@@ -14,16 +13,28 @@ import { AmmoBadge, ElementBadge } from '../../ui/badge.tsx'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { litAt, WeaponIcon } from '../../ui/game-icon.tsx'
-import { columnClass, ColumnHead, PerkFace, perkRowClass } from '../../ui/perk-row.tsx'
+import {
+  columnClass,
+  ColumnHead,
+  gridOf,
+  PerkFace,
+  perkRowClass,
+  sizeOf,
+} from '../../ui/perk-row.tsx'
 import { Trace } from '../../ui/trace.tsx'
 import { DroppedWeapon } from '../drop/dropped-weapon.tsx'
-import { marksOf } from '../drop/marks.ts'
-import { noteOn, Reel } from '../drop/reel.tsx'
+import { arrivalOf, marksOf, outcomesOf } from '../drop/marks.ts'
+import { Reel } from '../drop/reel.tsx'
 import { useDropTest } from '../drop/use-drop-test.ts'
 import { EXAMPLE, EXAMPLE_COLUMNS, EXAMPLE_ROLL } from './example-data.ts'
+import { KeepRoll } from './keep-roll.tsx'
+
+const grid = gridOf(EXAMPLE_COLUMNS)
+const gridClass =
+  'mt-3.5 grid grid-cols-(--widths) gap-3 max-sm:grid-cols-2 max-sm:gap-2 lg:max-xl:grid-cols-2'
 
 /** The first column does not matter for the roll, so small screens leave it out. */
-const onlyWide = (index: number) => index === 0 && 'max-sm:hidden'
+const onlyWide = (index: number) => index === 0 && 'max-sm:hidden lg:max-xl:hidden'
 
 /** A small version of the editor. The first copy drops by itself, everything else is up to you. */
 export function Example({ className }: { className?: string }) {
@@ -42,7 +53,7 @@ export function Example({ className }: { className?: string }) {
     return () => clearTimeout(timer)
   }, [start])
 
-  const fits = run && compare(perks, run.drop)
+  const outcomes = outcomesOf(EXAMPLE_COLUMNS, test)
   const marks = marksOf(EXAMPLE_COLUMNS, test, () => ({ name: 'Your roll', verdict: 'good' }))
   const stops = EXAMPLE_COLUMNS.map(({ socket, options }) => {
     const drop = marks.get(socket)
@@ -69,11 +80,16 @@ export function Example({ className }: { className?: string }) {
         </p>
       </div>
 
-      <div className="relative mt-3.5 grid grid-cols-3 gap-3 max-sm:grid-cols-2 max-sm:gap-2">
+      <div className={cx('relative', gridClass)} style={grid.style}>
         {EXAMPLE_COLUMNS.map((column, index) => {
           const picked = chosenOptions(column, perks)
           return (
-            <div key={column.socket} data-column className={cx(columnClass, onlyWide(index))}>
+            <div
+              key={column.socket}
+              data-column
+              data-size={sizeOf(column, EXAMPLE_COLUMNS)}
+              className={cx(columnClass, 'perk-column', onlyWide(index))}
+            >
               <ColumnHead label={column.label} picked={picked.length} />
               <div
                 role="group"
@@ -117,13 +133,17 @@ export function Example({ className }: { className?: string }) {
           key={run?.id}
           stops={stops}
           brokenAt={missing < 0 ? undefined : missing}
+          isRunning={settled}
           className={run ? (settled && match ? 'text-good' : 'text-ink') : 'text-accent'}
         />
       </div>
 
-      <p className="mt-3 min-h-10 px-1 text-small text-pretty text-quiet">
-        DIM looks for <b className="font-medium text-ink">{sentenceOf(perks)}</b>.
-      </p>
+      <div className="mt-3 flex min-h-10 items-center justify-between gap-x-4 gap-y-2.5 px-1 max-sm:flex-col max-sm:items-start">
+        <p className="text-small text-pretty text-quiet">
+          DIM looks for <b className="font-medium text-ink">{sentenceOf(perks)}</b>.
+        </p>
+        <KeepRoll perks={perks} />
+      </div>
 
       <div className="mt-3 border-t border-line/70 pt-4">
         <div className="flex items-center gap-4.5 px-1">
@@ -132,6 +152,7 @@ export function Example({ className }: { className?: string }) {
               key={run.id}
               {...EXAMPLE}
               verdict={settled && match ? 'good' : undefined}
+              delay={arrivalOf(EXAMPLE_COLUMNS)}
               className="size-13"
             />
           ) : (
@@ -170,10 +191,7 @@ export function Example({ className }: { className?: string }) {
             {run ? 'Drop again' : 'Test a drop'}
           </Button>
         </div>
-        <div
-          key={run?.id}
-          className="mt-3.5 grid grid-cols-3 gap-3 max-sm:grid-cols-2 max-sm:gap-2"
-        >
+        <div key={run?.id} className={gridClass} style={grid.style}>
           {EXAMPLE_COLUMNS.map((column, index) =>
             run ? (
               <div key={column.socket} className={cx('min-w-0', onlyWide(index))}>
@@ -182,14 +200,16 @@ export function Example({ className }: { className?: string }) {
                   dropped={run.drop.get(column.socket)!}
                   index={index}
                   stopped={index < run.stopped}
-                  lit={fits?.get(column.socket) ? 'first' : undefined}
+                  outcome={outcomes.get(column.socket)}
                   verdict="good"
-                  note={settled ? noteOn(fits?.get(column.socket)) : undefined}
                   onStop={() => stop(index)}
                 />
               </div>
             ) : (
-              <div key={column.socket} className={cx('h-15 tray', onlyWide(index))} />
+              <div
+                key={column.socket}
+                className={cx('h-[5.3125rem] tray short:h-[4.8125rem]', onlyWide(index))}
+              />
             ),
           )}
         </div>

@@ -18,9 +18,9 @@ export const Route = createFileRoute('/lists/$listId/weapons/$weapon')({
 function Weapon() {
   const data = list.useLoaderData()
   const weapon = data.armory.weapon(Route.useParams().weapon)
-  const { q } = list.useSearch()
+  const params = list.useSearch()
   if (!weapon) return <MissingWeapon />
-  return <WeaponPage {...data} weapon={weapon} query={q} />
+  return <WeaponPage {...data} weapon={weapon} params={params} />
 }
 
 function MissingWeapon() {

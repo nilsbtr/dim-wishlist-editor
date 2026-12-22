@@ -10,6 +10,8 @@ const toasts = Toast.createToastManager()
 
 /** Says what just happened at the bottom of the screen, maybe with a way back. */
 export const notify = (title: string, undo?: () => void) => {
+  // Otherwise the older one would come back once this one is gone.
+  toasts.close()
   const id = toasts.add({
     title,
     timeout: undo ? 6000 : 3500,

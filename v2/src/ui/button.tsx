@@ -8,9 +8,9 @@ const LOOKS = {
   quiet: 'font-medium text-quiet hover:bg-ink/7 hover:text-ink',
   accent: 'font-semibold text-accent-ink hover:bg-ink/7',
   danger: 'bg-trash font-semibold text-ground hover:brightness-110',
-  icon: 'aspect-square justify-center px-0! text-quiet hover:bg-ink/7 hover:text-ink',
+  icon: 'aspect-square justify-center px-0! text-quiet pointer-coarse:aspect-auto pointer-coarse:w-10 hover:bg-ink/7 hover:text-ink',
 }
-const SIZES = { medium: 'h-10 px-4', small: 'h-9 px-3', tight: 'px-2' }
+const SIZES = { medium: 'h-10 px-4', small: 'h-9 px-3 pointer-coarse:h-11', tight: 'px-2' }
 
 interface Look {
   look?: keyof typeof LOOKS

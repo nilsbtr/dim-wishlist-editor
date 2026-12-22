@@ -29,6 +29,8 @@ export const SORT_KEYS = [
   'rolls',
 ] as const
 export type SortKey = (typeof SORT_KEYS)[number]
+/** The table of a wishlist has fewer columns. */
+export const OWN_SORT_KEYS: SortKey[] = ['name', 'element', 'ammo', 'rolls']
 
 /** Sorts by one column. Weapons with the same value stay in the order they came in. */
 export function sortHits(hits: WeaponHit[], key: SortKey, reversed: boolean, sheets: Sheets) {

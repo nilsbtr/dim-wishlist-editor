@@ -14,6 +14,7 @@ import {
   openSession,
 } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
+import { cx } from '../../ui/classes.ts'
 import { Hint } from '../../ui/hint.tsx'
 import { Notice } from '../../ui/notice.tsx'
 import { Backdrop, EmptyState } from '../../ui/surfaces.tsx'
@@ -31,6 +32,9 @@ type Task =
   | { kind: 'create' | 'import' }
   | { kind: 'edit' | 'delete'; list: Wishlist }
   | { kind: 'export'; session: ListSession }
+
+/** The home page can lead right to the first wishlist. */
+const HASHES: Record<string, Task['kind']> = { new: 'create', import: 'import' }
 
 const notSaved = (error: unknown) => {
   console.error('Could not save', error)
@@ -52,11 +56,10 @@ export function ListsPage({ armory }: { armory: Armory }) {
     setIsOpen(true)
   }
   const openFor = (kind: Task['kind']) => ({
-    // The home page can lead right to the first wishlist.
-    open: (isOpen && task?.kind === kind) || (hash === 'new' && kind === 'create'),
+    open: (isOpen && task?.kind === kind) || HASHES[hash] === kind,
     onOpenChange: (next: boolean) => {
       setIsOpen(next)
-      if (hash === 'new') void navigate({ to: '.', hash: '', replace: true })
+      if (HASHES[hash]) void navigate({ to: '.', hash: '', replace: true })
     },
   })
 
@@ -105,9 +108,12 @@ export function ListsPage({ armory }: { armory: Armory }) {
                 <h1 className="font-serif text-page font-bold tracking-tight">Wishlists</h1>
                 <p className="min-h-6 text-quiet max-sm:text-small">
                   {lists?.length === 0 && 'Your collections of weapon rolls'}
-                  {lists &&
-                    lists.length > 0 &&
-                    `${plural(sum('rolls'), 'roll')} on ${plural(sum('weapons'), 'weapon')}`}
+                  {lists && lists.length > 0 && (
+                    <>
+                      {plural(sum('rolls'), 'roll')}
+                      <span className="max-sm:sr-only"> on {plural(sum('weapons'), 'weapon')}</span>
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -117,7 +123,9 @@ export function ListsPage({ armory }: { armory: Armory }) {
                 {actions}
               </div>
             )}
-            <PageButtons className="max-sm:-mr-2 sm:border-l sm:pl-2.5" />
+            <PageButtons
+              className={cx('max-sm:-mr-2', lists?.length !== 0 && 'sm:border-l sm:pl-2.5')}
+            />
           </div>
 
           {signInFailed && (

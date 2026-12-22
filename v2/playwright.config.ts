@@ -11,7 +11,12 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure', actionTimeout: 10_000 },
+  use: {
+    baseURL: `http://localhost:${port}`,
+    // Recording takes a fifth of the time. To look into a failure, run its test with "--trace on".
+    trace: process.env.CI ? 'on-first-retry' : 'off',
+    actionTimeout: 10_000,
+  },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', use: { ...devices['Pixel 7'] } },

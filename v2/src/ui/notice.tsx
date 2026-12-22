@@ -2,12 +2,13 @@ import { CircleAlert, Info, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { cx } from './classes.ts'
+import { reachClass } from './popup.ts'
 
 const LOOKS = {
   /** Something went wrong. Read out at once. */
   error: [CircleAlert, 'border-trash/35 bg-trash/9 text-trash'],
   /** It works, but probably not as intended. */
-  warning: [TriangleAlert, 'border-accent-ink/30 bg-accent/9 text-accent-ink'],
+  warning: [TriangleAlert, 'border-warn/35 bg-warn/9 text-warn'],
   info: [Info, 'bg-ink/4 text-quiet'],
 } as const
 
@@ -38,4 +39,5 @@ export function Notice({ look, children, actions, className }: NoticeProps) {
 
 /** A small action inside a notice. */
 export const noticeActionClass =
+  `${reachClass} ` +
   'rounded-sm font-semibold underline decoration-current/40 underline-offset-3 hover:decoration-current'

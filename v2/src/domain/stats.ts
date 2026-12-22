@@ -27,6 +27,18 @@ function addRows(totals: Totals, rows: StatRow[] = []) {
     if (!conditional) totals.set(stat, (totals.get(stat) ?? 0) + value)
 }
 
+const RPM = 4284893193
+
+/** "140" is how players call a hand cannon that fires 140 rounds per minute. */
+export function rateOfFire(data: Pick<RollData, 'statGroups' | 'plugs'>, weapon: WeaponRolls) {
+  const scale = data.statGroups[weapon.statGroup]?.find(({ hash }) => hash === RPM)
+  if (!scale) return undefined
+  const totals: Totals = new Map()
+  addRows(totals, weapon.stats)
+  addRows(totals, data.plugs[weapon.frame]?.stats)
+  return toDisplayed(scale, totals.get(RPM) ?? 0)
+}
+
 export interface StatPreview {
   hash: number
   name: string

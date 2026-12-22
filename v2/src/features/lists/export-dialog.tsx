@@ -1,6 +1,7 @@
 import { Toggle } from '@base-ui/react/toggle'
 import { ToggleGroup } from '@base-ui/react/toggle-group'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { ChevronDown, Download, SlidersHorizontal } from 'lucide-react'
 import { useId, useState, useSyncExternalStore } from 'react'
 
@@ -14,13 +15,13 @@ import { cx } from '../../ui/classes.ts'
 import { CopyButton } from '../../ui/copy-button.tsx'
 import { boxClass, Dialog, DialogActions } from '../../ui/dialog.tsx'
 import { DoneButton } from '../../ui/done-button.tsx'
-import { Notice } from '../../ui/notice.tsx'
+import { Notice, noticeActionClass } from '../../ui/notice.tsx'
 import { Select } from '../../ui/select.tsx'
 import { LinkPanel } from '../publish/link-panel.tsx'
 import { accountQuery } from '../publish/publish.ts'
 import { DimSteps } from './dim-steps.tsx'
 import { downloadText } from './download.ts'
-import { IgnoredRolls } from './ignored-rolls.tsx'
+import { RollNotices } from './roll-notices.tsx'
 
 interface ExportDialogProps {
   open: boolean
@@ -93,12 +94,25 @@ function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
       </ToggleGroup>
 
       {isEmpty ? (
-        <Notice look="info" className="mt-4">
+        <Notice
+          look="info"
+          className="mt-4"
+          actions={
+            <Link
+              to="/lists/$listId"
+              params={{ listId: list.id }}
+              onClick={onClose}
+              className={noticeActionClass}
+            >
+              Choose a weapon
+            </Link>
+          }
+        >
           This list has no rolls yet. Pick a perk on any weapon to add the first one.
         </Notice>
       ) : (
         !isBackup && (
-          <IgnoredRolls armory={armory} listId={list.id} sheets={sheets} onOpen={onClose} />
+          <RollNotices armory={armory} listId={list.id} sheets={sheets} onOpen={onClose} />
         )
       )}
 
@@ -190,10 +204,12 @@ function Settings({ options, onChange, duplicates }: SettingsProps) {
           />
         </div>
         <Option
-          label="Start notes with “PvE” or “PvP”"
+          label="Say in the notes what a roll is for"
           checked={options.usageInNotes}
           onChange={(usageInNotes) => onChange({ usageInNotes })}
-        />
+        >
+          DIM only shows the notes of a roll. They then start with “PvE”, “PvP” or your own word.
+        </Option>
         <Option
           label="Include duplicate weapons"
           checked={options.duplicates}

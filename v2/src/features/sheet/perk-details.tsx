@@ -61,14 +61,14 @@ export const PerkDetails = ({ editor }: { editor: RollEditor }) => (
 function PerkSheet({ editor, socket, option }: Payload & { editor: RollEditor }) {
   const isPicked = isChosen(editor.perks, socket, option)
   return (
-    <div className="flex items-start gap-3.5">
+    <div data-verdict={editor.active?.verdict} className="flex items-start gap-3.5">
       <PerkIcon plug={option.plug} lit={isPicked ? 'first' : undefined} className="mt-0.5" />
       <div className="min-w-0 grow text-small">
         <Explanation option={option} effects={editor.effectsOf(socket, option)} />
         <div className="mt-5 flex justify-end gap-2.5">
-          <Drawer.Close className={buttonClass({ look: 'outline' }, 'h-11')}>Close</Drawer.Close>
+          <Drawer.Close className={buttonClass({ look: 'quiet' }, 'h-11')}>Close</Drawer.Close>
           <Drawer.Close
-            render={<Button look="primary" className="h-11" />}
+            render={<Button look={isPicked ? 'outline' : 'primary'} className="h-11" />}
             onClick={() => editor.pick(socket, option)}
           >
             {isPicked ? <Minus size={17} aria-hidden /> : <Plus size={17} aria-hidden />}

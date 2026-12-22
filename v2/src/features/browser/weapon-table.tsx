@@ -1,13 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ArrowDown, ArrowUp, ChevronsUpDown, TriangleAlert } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useRef } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import { plural, shortReleaseName } from '../../domain/labels.ts'
 import { findProblems, picksOf } from '../../domain/roll.ts'
-import { filterRolls, type RollKind } from '../../domain/roll-filter.ts'
+import { hasPicked, rollFor, type RollKind } from '../../domain/roll-filter.ts'
 import type { WeaponHit } from '../../domain/search.ts'
 import type { Roll } from '../../storage/db.ts'
 import type { Sheets } from '../../storage/session.ts'
@@ -15,8 +15,9 @@ import { AmmoBadge, Count, ElementBadge, TagIcons, VerdictThumb } from '../../ui
 import { cx } from '../../ui/classes.ts'
 import { ElementIcon, WeaponIcon } from '../../ui/game-icon.tsx'
 import { Hint } from '../../ui/hint.tsx'
-import { FirstRoll, RollNames } from './first-roll.tsx'
+import { CanHave, FirstRoll, RollNames } from './first-roll.tsx'
 import type { SortKey } from './order.ts'
+import type { Sorting } from './results.ts'
 
 const ROW = 64
 
@@ -32,7 +33,7 @@ interface Column {
 interface Row extends WeaponHit {
   armory: Armory
   rolls: Roll[]
-  /** The first of them that fits the filters. */
+  /** The one that stands for the weapon. Missing while the whole game is on screen. */
   shown: Roll | undefined
 }
 
@@ -62,7 +63,7 @@ const ROLLS: Column = {
       <span className="flex items-center gap-1.5">
         {warning && (
           <Hint text={warning} side="top">
-            <span className="relative text-accent-ink">
+            <span className="relative text-warn">
               <TriangleAlert size={15} aria-hidden />
               <span className="sr-only">{warning}</span>
             </span>
@@ -111,13 +112,26 @@ const ownColumns = (label: string): Column[] => [
   {
     label,
     className: WIDE,
-    cell: ({ armory, weapon, shown, perks }) =>
-      shown && <FirstRoll columns={armory.columns(weapon.hash)} roll={shown} wanted={perks} />,
+    cell: ({ armory, weapon, rolls, shown, perks, asked }) =>
+      shown &&
+      (asked.length === 0 || hasPicked(shown, asked) ? (
+        <FirstRoll
+          columns={armory.columns(weapon.hash)}
+          roll={shown}
+          number={rolls.indexOf(shown) + 1}
+          wanted={perks}
+        />
+      ) : (
+        <span className="block truncate">
+          <CanHave armory={armory} perks={perks} />
+        </span>
+      )),
   },
   ROLLS,
 ]
 const OWN_COLUMNS = ownColumns('First roll')
 const FILTERED_COLUMNS = ownColumns('First roll that fits')
+const SEARCHED_COLUMNS = ownColumns('Roll with these perks')
 const OWN_GRID =
   'grid-cols-[minmax(0,1fr)_4rem] ' +
   '@2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_4rem] ' +
@@ -126,10 +140,18 @@ const OWN_GRID =
 
 /** Where the player was in each view, so coming back from a weapon continues there. */
 const positions = new Map<string, number>()
+/** The weapon whose page was open last. It may be far away from where the player left. */
+let lastOpen: number | undefined
+export function comeBackTo(weapon: number) {
+  lastOpen = weapon
+}
 
-export interface Sorting {
-  key: SortKey | undefined
-  reversed: boolean
+/** Where a view starts: as it was left, but with the last weapon on screen. */
+function startOf(view: string, hits: WeaponHit[]) {
+  const saved = positions.get(view) ?? 0
+  const top = hits.findIndex(({ weapon }) => weapon.hash === lastOpen) * ROW
+  const isInView = top >= saved && top < saved + window.innerHeight - 4 * ROW
+  return top < 0 || isInView ? saved : Math.max(top - 3 * ROW, 0)
 }
 
 interface WeaponTableProps {
@@ -143,8 +165,8 @@ interface WeaponTableProps {
   isOwn: boolean
   /** The rolls the player is looking for. */
   kinds: RollKind[]
-  /** Without a search the newest weapons come first. */
-  isNewestFirst: boolean
+  /** Without a search the newest weapons come first, and those of a wishlist by name. */
+  isSearching: boolean
   /** Names the current search and filters. */
   view: string
 }
@@ -152,12 +174,15 @@ interface WeaponTableProps {
 /** Every weapon that matches. Only the rows on screen are rendered. */
 export function WeaponTable(props: WeaponTableProps) {
   'use no memo' // The virtualizer changes in place, which the React Compiler cannot see.
-  const { armory, listId, hits, sheets, sorting, onSort, isOwn, kinds, isNewestFirst, view } = props
-  const ownView = kinds.length > 0 ? FILTERED_COLUMNS : OWN_COLUMNS
+  const { armory, listId, hits, sheets, sorting, onSort, isOwn, kinds, isSearching, view } = props
+  const asksForPerks = hits.some(({ asked }) => asked.length > 0)
+  const fittingView = kinds.length > 0 ? FILTERED_COLUMNS : OWN_COLUMNS
+  const ownView = asksForPerks ? SEARCHED_COLUMNS : fittingView
   const columns = isOwn ? ownView : ALL_COLUMNS
   const grid = cx('grid items-center gap-x-4 px-4', isOwn ? OWN_GRID : ALL_GRID)
-  const shownSorting =
-    sorting.key || !isNewestFirst ? sorting : { key: 'release' as const, reversed: false }
+  const usual: SortKey = isOwn ? 'name' : 'release'
+  const shownSorting: Sorting =
+    sorting.key || isSearching ? sorting : { key: usual, reversed: false }
   const scroller = useRef<HTMLDivElement>(null)
   // oxlint-disable-next-line react/incompatible-library -- see above
   const rows = useVirtualizer({
@@ -165,8 +190,12 @@ export function WeaponTable(props: WeaponTableProps) {
     getScrollElement: () => scroller.current,
     estimateSize: () => ROW,
     overscan: 8,
-    initialOffset: () => positions.get(view) ?? 0,
+    initialOffset: () => startOf(view, hits),
   })
+  useEffect(() => {
+    // Another search starts at the top.
+    lastOpen = undefined
+  }, [])
 
   const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
@@ -216,10 +245,10 @@ export function WeaponTable(props: WeaponTableProps) {
       </div>
       <div role="rowgroup" className="relative" style={{ height: rows.getTotalSize() }}>
         {rows.getVirtualItems().map(({ index, start }) => {
-          const { weapon, perks } = hits[index]!
+          const { weapon, perks, asked } = hits[index]!
           const { hash, name, type, rarity, element } = weapon
           const rolls = sheets.get(hash) ?? []
-          const [shown] = isOwn ? filterRolls(armory, hash, rolls, kinds) : []
+          const shown = isOwn ? rollFor(armory, hash, rolls, kinds, asked) : undefined
           return (
             <div
               key={hash}
@@ -258,7 +287,13 @@ export function WeaponTable(props: WeaponTableProps) {
                       <TagIcons tags={weapon.tags} size={14} />
                     </span>
                   </span>
-                  <Subtitle armory={armory} weapon={weapon} perks={perks} roll={shown}>
+                  <Subtitle
+                    armory={armory}
+                    weapon={weapon}
+                    perks={perks}
+                    roll={shown}
+                    isPicked={shown !== undefined && hasPicked(shown, asked)}
+                  >
                     {element && <ElementIcon element={element} className="size-3.5 @2xl:hidden" />}
                     <span className={cx('shrink-0', armory.distinction(hash) && '@max-2xl:hidden')}>
                       {type}
@@ -276,7 +311,7 @@ export function WeaponTable(props: WeaponTableProps) {
                     className,
                   )}
                 >
-                  {cell({ armory, weapon, perks, rolls, shown })}
+                  {cell({ armory, weapon, perks, asked, rolls, shown })}
                 </div>
               ))}
             </div>
@@ -299,22 +334,22 @@ interface SubtitleProps {
   perks: number[]
   /** Has its own column where there is room for it. */
   roll: Roll | undefined
+  /** That roll has the perks. */
+  isPicked: boolean
   children: ReactNode
 }
 
 /** The type, what tells look-alikes apart, and the perks that matched the search. */
-function Subtitle({ armory, weapon, perks, roll, children }: SubtitleProps) {
+function Subtitle({ armory, weapon, perks, roll, isPicked, children }: SubtitleProps) {
   const distinction = armory.distinction(weapon.hash)
   const matched = [...new Set(perks.map((perk) => armory.plug(perk)!.name))].join(', ')
-  const picked = roll && Object.values(roll.perks).flat()
-  /** The roll beside it points them out already. */
-  const isShown = perks.some((perk) => picked?.includes(perk))
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-note">
       <span className={cx('flex min-w-0 items-center gap-1.5', roll && '@max-2xl:hidden')}>
         {children}
         {distinction && <span className="truncate">{distinction}</span>}
-        {matched && !isShown && (
+        {/* In a wishlist the column with the rolls says it. */}
+        {matched && !roll && (
           <span
             className={cx(
               'truncate font-medium text-accent-ink',
@@ -328,10 +363,21 @@ function Subtitle({ armory, weapon, perks, roll, children }: SubtitleProps) {
       </span>
       {roll && (
         <span className="flex min-w-0 items-center gap-1.5 @2xl:hidden">
-          <VerdictThumb verdict={roll.verdict} size={14} />
-          <span className="truncate">
-            <RollNames picks={picksOf(armory.columns(weapon.hash), roll.perks)} wanted={perks} />
-          </span>
+          {matched && !isPicked ? (
+            <span className="truncate">
+              <CanHave armory={armory} perks={perks} />
+            </span>
+          ) : (
+            <>
+              <VerdictThumb verdict={roll.verdict} size={14} />
+              <span className="truncate">
+                <RollNames
+                  picks={picksOf(armory.columns(weapon.hash), roll.perks)}
+                  wanted={perks}
+                />
+              </span>
+            </>
+          )}
         </span>
       )}
     </span>
@@ -366,7 +412,7 @@ function SortHeader({ column, sorting, onSort, className, children }: SortHeader
         type="button"
         onClick={() => onSort(next)}
         className={cx(
-          'group/sort -mx-1.5 flex h-8 items-center gap-1 rounded-md px-1.5 transition-colors hover:text-ink',
+          'group/sort -mx-1.5 flex h-8 items-center gap-1 rounded-md px-1.5 transition-colors hover:text-ink pointer-coarse:h-11',
           active && 'text-accent-ink hover:text-accent-ink',
         )}
       >

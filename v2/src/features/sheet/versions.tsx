@@ -56,7 +56,9 @@ export function Versions(props: VersionsProps) {
       const lacks = result.missing.length > 0 && `Does not have ${result.missing.join(', ')}.`
       const copied =
         result.copied > 0
-          ? `Copied ${plural(result.copied, 'roll')}.`
+          ? result.copied < rolls.length
+            ? `Copied ${result.copied} of ${rolls.length} rolls.`
+            : `Copied ${plural(result.copied, 'roll')}.`
           : !lacks && 'Already has these rolls.'
       messages[hash] = [copied, lacks].filter(Boolean).join(' ')
       return result.copied > 0 ? [[hash, result.rolls]] : []
@@ -81,7 +83,10 @@ export function Versions(props: VersionsProps) {
             </Popover.Description>
             <ul className="-mx-1 max-h-80 overflow-y-auto">
               {versions.map((version) => (
-                <li key={version.hash} className="flex items-center gap-2.5 px-1 py-1.5">
+                <li
+                  key={version.hash}
+                  className="group relative flex items-center gap-2.5 rounded-md px-1 py-1.5 transition-colors hover:bg-ink/6"
+                >
                   <WeaponIcon
                     icon={version.icon}
                     watermark={armory.catalog.watermarks[version.watermark ?? -1]}
@@ -92,7 +97,7 @@ export function Versions(props: VersionsProps) {
                     <button
                       type="button"
                       onClick={() => onOpen(version.hash)}
-                      className="block max-w-full truncate text-left text-small font-medium text-ink hover:text-accent-ink"
+                      className="block max-w-full truncate text-left text-small font-medium text-ink outline-none group-hover:text-accent-ink after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-ink"
                     >
                       {version.name}
                     </button>
@@ -109,6 +114,7 @@ export function Versions(props: VersionsProps) {
                     <Button
                       look="outline"
                       size="small"
+                      className="relative bg-float"
                       aria-label={`Copy to ${version.name}, ${releaseName(version.release)}`}
                       onClick={() => copyTo([version])}
                     >

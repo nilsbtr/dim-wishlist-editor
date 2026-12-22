@@ -89,6 +89,33 @@ describe('perks', () => {
   })
 })
 
+describe('the words of players', () => {
+  it('knows short forms, places and rates of fire', () => {
+    const vault = search.find('vog hc')
+    expect(vault.length).toBeGreaterThan(0)
+    for (const { weapon } of vault) expect(weapon.name).toMatch(/Fatebringer/)
+    const fast = search.find('140 hc')
+    expect(fast.length).toBeGreaterThan(20)
+    for (const { weapon } of fast) expect(weapon.type).toBe('Hand Cannon')
+    expect(names('dungeon sniper').length).toBeGreaterThan(0)
+  })
+
+  it('takes a short form for a perk and tells which perks were asked for', () => {
+    const [hit] = search.find('outlaw kc')
+    expect(hit!.asked).toHaveLength(2)
+    const asked = hit!.asked.map((hashes) => armory.plug(hashes[0]!)!.name)
+    expect(asked.toSorted()).toEqual(['Kill Clip', 'Outlaw'])
+    expect(search.find('void hc')[0]!.asked).toEqual([])
+  })
+
+  it('corrects only what finds nothing', () => {
+    expect(search.correct('fatebrnger')).toBe('fatebringer')
+    expect(search.correct('explosve payload')).toBe('explosive payload')
+    for (const { name } of armory.catalog.weapons)
+      expect(search.correct(name), name).toBeUndefined()
+  })
+})
+
 it('combines filters with "and", values within one with "or"', () => {
   const hits = search.find('', {
     filters: { element: ['Arc', 'Void'], tags: ['craftable'], frame: [] },

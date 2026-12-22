@@ -163,6 +163,7 @@ function DropZone({ onFile }: { onFile: (file: File | undefined) => void }) {
         type="file"
         accept=".txt,.json,text/plain,application/json"
         aria-label="Wishlist file"
+        data-start
         onDragEnter={() => setOver(true)}
         onDragLeave={() => setOver(false)}
         onChange={({ target }) => onFile(target.files?.[0])}
@@ -214,10 +215,12 @@ function Review({ armory, list, title, onBack, onImported }: ReviewProps) {
       <WeaponStrip armory={armory} weapons={[...byWeapon.keys()]} total={byWeapon.size} />
       <ul className="mt-3.5 space-y-1.5 text-small text-quiet empty:hidden">
         {skipped.weapon > 0 && (
-          <Left count={skipped.weapon}>for items that are not weapons or no longer exist</Left>
+          <Left count={skipped.weapon}>The game has no such weapon, or no longer.</Left>
         )}
-        {skipped.wildcard > 0 && <Left count={skipped.wildcard}>that apply to every weapon</Left>}
-        {skipped.format > 0 && <Left count={skipped.format}>in a format DIM does not know</Left>}
+        {skipped.wildcard > 0 && (
+          <Left count={skipped.wildcard}>This editor has no rolls for every weapon at once.</Left>
+        )}
+        {skipped.format > 0 && <Left count={skipped.format}>DIM cannot read them either.</Left>}
         {unmatched > 0 && (
           <li>
             {plural(unmatched, 'roll')} with perks the weapon does not have. They are kept and
@@ -254,6 +257,6 @@ function Review({ armory, list, title, onBack, onImported }: ReviewProps) {
 
 const Left = ({ count, children }: { count: number; children: ReactNode }) => (
   <li>
-    {plural(count, 'line')} left out, {children}.
+    <span className="font-medium text-ink">{plural(count, 'line')} left out.</span> {children}
   </li>
 )

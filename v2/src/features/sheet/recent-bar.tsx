@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import type { KeyboardEvent } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import { plural } from '../../domain/labels.ts'
@@ -14,6 +15,16 @@ interface RecentBarProps {
   recent: number[]
   sheets: Sheets
   selected: number
+}
+
+const STEPS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
+
+function moveFocus(event: KeyboardEvent<HTMLElement>) {
+  const step = STEPS[event.key]
+  if (!step) return
+  event.preventDefault()
+  const links = [...event.currentTarget.closest('ul')!.querySelectorAll('a')]
+  links[links.findIndex((link) => link === event.currentTarget) + step]?.focus()
 }
 
 /**
@@ -48,6 +59,9 @@ export function RecentBar({ armory, listId, recent, sheets, selected }: RecentBa
                   params={{ listId, weapon: hash }}
                   search={(search) => search}
                   aria-current={isOpen ? 'page' : undefined}
+                  // One stop for the Tab key. The arrow keys go on from there.
+                  tabIndex={isOpen ? 0 : -1}
+                  onKeyDown={moveFocus}
                   className={cx(
                     'group relative flex items-center gap-3 rounded-lg -outline-offset-2 transition-colors lg:px-2 lg:py-1.5 xl:px-4 2xl:px-2 2xl:py-2',
                     isOpen ? 'lg:bg-accent/11' : 'lg:hover:bg-ink/6',

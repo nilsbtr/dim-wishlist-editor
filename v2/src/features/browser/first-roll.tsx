@@ -1,4 +1,4 @@
-import type { PerkColumn } from '../../domain/armory.ts'
+import type { Armory, PerkColumn } from '../../domain/armory.ts'
 import { type ColumnPicks, mainPicks, picksOf, titleOfPicks } from '../../domain/roll.ts'
 import type { Roll } from '../../storage/db.ts'
 import { UsageBadge, VerdictThumb } from '../../ui/badge.tsx'
@@ -30,14 +30,31 @@ export const RollNames = ({ picks, wanted }: RollNamesProps) =>
         </span>
       ))
 
+interface CanHaveProps {
+  armory: Armory
+  perks: number[]
+}
+
+/** For weapons that could have the perks of a search, but no roll asks for them. */
+export const CanHave = ({ armory, perks }: CanHaveProps) => (
+  <>
+    Can have{' '}
+    <span className="font-medium text-accent-ink">
+      {[...new Set(perks.map((perk) => armory.plug(perk)!.name))].join(', ')}
+    </span>
+  </>
+)
+
 interface FirstRollProps {
   columns: PerkColumn[]
   roll: Roll
+  /** Its place among the rolls of the weapon. */
+  number: number
   wanted: number[]
 }
 
 /** The roll that stands for a weapon in the table: its traits, then the rest. */
-export function FirstRoll({ columns, roll, wanted }: FirstRollProps) {
+export function FirstRoll({ columns, roll, number, wanted }: FirstRollProps) {
   const picks = picksOf(columns, roll.perks)
   const main = leadOf(picks, wanted)
   const others = picks.filter(({ column }) => !main.some((pick) => pick.column === column))
@@ -56,8 +73,9 @@ export function FirstRoll({ columns, roll, wanted }: FirstRollProps) {
         <span className="block truncate font-medium text-ink">
           <RollNames picks={picks} wanted={wanted} />
         </span>
-        {others.length > 0 && (
+        {(others.length > 0 || number > 1) && (
           <span className="block truncate text-note">
+            {number > 1 && <b className="mr-2 font-semibold text-ink/85">Roll {number}</b>}
             {others.map(({ column, options }, index) => (
               <span key={column.socket}>
                 {index > 0 && ', '}

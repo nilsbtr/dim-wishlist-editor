@@ -1,12 +1,12 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, CopyPlus, Download, Link2, Pencil, Trash2 } from 'lucide-react'
+import { ArrowRight, CopyPlus, Download, Link2, Pencil, Plus, Trash2 } from 'lucide-react'
 
 import type { Armory } from '../../domain/armory.ts'
 import { plural } from '../../domain/labels.ts'
 import type { ListSummary } from '../../storage/overview.ts'
 import { Action, ActionMenu } from '../../ui/action-menu.tsx'
 import { Badge } from '../../ui/badge.tsx'
-import { Hint } from '../../ui/hint.tsx'
+import { Info } from '../../ui/info.tsx'
 import { isOutdated } from '../publish/publish.ts'
 import { WeaponStrip } from './weapon-strip.tsx'
 
@@ -77,7 +77,16 @@ export function ListCard(props: ListCardProps) {
 
       {/* At the end of the card, so the weapons of all cards in a row line up. */}
       <div className="mt-auto pt-4.5">
-        <WeaponStrip armory={armory} weapons={preview} total={weapons} />
+        {weapons > 0 ? (
+          <WeaponStrip armory={armory} weapons={preview} total={weapons} />
+        ) : (
+          <p className="flex items-center gap-2.5 text-small font-medium text-quiet transition-colors group-hover:text-ink">
+            <span className="grid size-10 place-items-center rounded-md border border-dashed">
+              <Plus size={18} aria-hidden />
+            </span>
+            Choose your first weapon
+          </p>
+        )}
       </div>
       <p className="mt-4 flex items-center justify-between gap-3 text-note whitespace-nowrap text-quiet">
         <span className="truncate">
@@ -106,12 +115,16 @@ function LinkState({ outdated }: { outdated: boolean }) {
     ? 'DIM still loads the list without your last changes.'
     : 'DIM can load the newest version from the link.'
   return (
-    <Hint text={text} side="top">
-      <Badge tone={outdated ? 'amber' : 'emerald'} className="relative z-2 mt-2.5 self-start">
+    <Info
+      about="The link of this wishlist"
+      text={text}
+      side="top"
+      className="relative z-2 mt-2.5 flex self-start rounded-full"
+    >
+      <Badge tone={outdated ? 'amber' : 'emerald'}>
         <Link2 size={14} aria-hidden />
         {outdated ? 'Link outdated' : 'Linked'}
-        <span className="sr-only">. {text}</span>
       </Badge>
-    </Hint>
+    </Info>
   )
 }

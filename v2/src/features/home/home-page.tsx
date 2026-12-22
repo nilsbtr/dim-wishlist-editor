@@ -36,6 +36,7 @@ export function HomePage() {
   useQuery(armoryQuery)
   const lists = useOverview()
   const last = lists?.[0]
+  const isNew = lists?.length === 0
 
   return (
     <main className="relative isolate">
@@ -52,15 +53,19 @@ export function HomePage() {
               them, so you never miss a god roll again.
             </p>
             <div className="mt-8 flex flex-wrap gap-3 max-lg:justify-center">
-              <Link to="/lists" className={buttonClass({ look: 'primary' }, 'group h-11 px-5')}>
-                View wishlists
+              <Link
+                to="/lists"
+                {...(isNew && { hash: 'new' })}
+                className={buttonClass({ look: 'primary' }, 'group h-11 px-5 max-sm:px-4')}
+              >
+                {isNew ? 'Create your first wishlist' : 'View wishlists'}
                 <ArrowRight
                   size={17}
                   aria-hidden
                   className="transition-transform group-hover:translate-x-0.5"
                 />
               </Link>
-              <a href="#how" className={buttonClass({ look: 'outline' }, 'h-11 px-5')}>
+              <a href="#how" className={buttonClass({ look: 'outline' }, 'h-11 px-5 max-sm:px-4')}>
                 How it works
               </a>
             </div>
@@ -78,11 +83,11 @@ export function HomePage() {
                   </Link>
                 </span>
               )}
-              {lists && !last && (
+              {isNew && (
                 <span className="animate-rise">
-                  New here?{' '}
-                  <Link to="/lists" hash="new" className={textLinkClass}>
-                    Create your first wishlist
+                  Already have one for DIM?{' '}
+                  <Link to="/lists" hash="import" className={textLinkClass}>
+                    Import it
                   </Link>
                 </span>
               )}

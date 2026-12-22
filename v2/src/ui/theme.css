@@ -12,7 +12,7 @@
   --ground: light-dark(oklch(0.968 0.002 80), oklch(0.2046 0 0));
   --well: light-dark(oklch(0.978 0.002 80), oklch(0.236 0 0));
   --card: light-dark(oklch(1 0 0), oklch(0.2686 0 0));
-  --float: light-dark(oklch(1 0 0), oklch(0.252 0 0));
+  --float: light-dark(oklch(1 0 0), oklch(0.292 0 0));
   --line: light-dark(oklch(0.885 0.003 80), oklch(0.3715 0 0));
   --ink: light-dark(oklch(0.2686 0 0), oklch(0.945 0 0));
   --quiet: light-dark(oklch(0.48 0.005 80), oklch(0.735 0 0));
@@ -20,6 +20,8 @@
   --accent: light-dark(oklch(0.79 0.16 72), oklch(0.7686 0.1647 70.08));
   --accent-ink: light-dark(oklch(0.5 0.12 58), oklch(0.7886 0.1647 70.08));
   --on-accent: light-dark(oklch(0.2 0.03 70), oklch(0.17 0.02 70));
+  /* Stays amber where a trash roll takes over the accent. */
+  --warn: light-dark(oklch(0.5 0.12 58), oklch(0.7886 0.1647 70.08));
   --good: light-dark(oklch(0.48 0.115 158), oklch(0.78 0.15 160));
   --trash: light-dark(oklch(0.53 0.2 26), oklch(0.74 0.15 23));
 }
@@ -62,7 +64,7 @@
   --tone: light-dark(oklch(0.5 0.11 232), oklch(0.79 0.11 230));
 }
 [data-tone='PvP'] {
-  --tone: light-dark(oklch(0.52 0.19 2), oklch(0.77 0.13 358));
+  --tone: light-dark(oklch(0.51 0.2 345), oklch(0.76 0.15 344));
 }
 
 /* What a roll is. */
@@ -102,6 +104,7 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn);
   --color-good: var(--good);
   --color-trash: var(--trash);
   --color-tone: var(--tone, var(--ink));
@@ -118,6 +121,8 @@
   --text-note--line-height: 1.125rem;
   --text-small: 0.875rem;
   --text-small--line-height: 1.25rem;
+  --text-perk: 0.9375rem;
+  --text-perk--line-height: 1.1875rem;
   --text-base: 1rem;
   --text-base--line-height: 1.5rem;
   --text-lead: 1.125rem;
@@ -141,13 +146,35 @@
   --animate-reel: reel 900ms cubic-bezier(0.16, 0.7, 0.25, 1) backwards;
   --animate-stamp: stamp 260ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards;
   --animate-burst: burst 700ms ease-out both;
-  --animate-wait: wait 1.6s ease-in-out 400ms infinite backwards;
+  --animate-seek: seek 1.8s cubic-bezier(0.5, 0.1, 0.4, 1) 400ms infinite backwards;
+  --animate-reach: reach 1.8s ease-out infinite backwards;
   --animate-draw: draw 240ms cubic-bezier(0.3, 0.6, 0.3, 1) backwards;
   --animate-tag: tag 200ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  --animate-run: run 200ms linear both;
+  /* Waits a moment, so nothing flashes up below a pointer that only passes by. */
+  --animate-appear: appear 120ms ease-out 80ms backwards;
   /* A line grows from its start to its end. */
   @keyframes draw {
     from {
       stroke-dashoffset: 1;
+    }
+  }
+  /* A light enters a line at its start and leaves it at its end. */
+  @keyframes run {
+    from {
+      stroke-dashoffset: 0.45;
+    }
+    99% {
+      opacity: 1;
+    }
+    to {
+      stroke-dashoffset: -1;
+      opacity: 0;
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
     }
   }
   @keyframes tag {
@@ -196,13 +223,24 @@
       box-shadow: 0 0 0 1.1rem transparent;
     }
   }
-  @keyframes wait {
-    0%,
-    100% {
-      opacity: 0;
+  /* A line finds its way from perk to perk, and leaves the same way. */
+  @keyframes seek {
+    from {
+      stroke-dashoffset: 1;
     }
-    50% {
-      opacity: 0.7;
+    55%,
+    70% {
+      stroke-dashoffset: 0;
+    }
+    to {
+      stroke-dashoffset: -1;
+    }
+  }
+  @keyframes reach {
+    10%,
+    55% {
+      fill: var(--accent);
+      stroke: var(--accent);
     }
   }
   @keyframes pop {
@@ -307,6 +345,15 @@
     animation-timeline: scroll(self);
   }
 }
+/* A text field that is not in use fades out below its first lines, but its frame stays. */
+@utility fade-lines {
+  --all: linear-gradient(black, black);
+  mask:
+    linear-gradient(black 3rem, transparent 5.5rem) padding-box,
+    var(--all) padding-box,
+    var(--all);
+  mask-composite: add, exclude;
+}
 /* Something the player has chosen. */
 @utility picked {
   background: color-mix(in oklab, var(--accent) 14%, transparent);
@@ -370,6 +417,56 @@
     box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 82%, transparent);
   }
 
+  /* How large the perks of a column are, see `sizeOf`. */
+  .perk-column {
+    --perk: 2.5rem;
+    --row: 3rem;
+  }
+  .perk-name {
+    font-size: var(--text-small);
+    line-height: 1.125rem;
+    font-weight: 500;
+  }
+  .column-name {
+    font-size: var(--text-small);
+  }
+  @container column (width < 9.5rem) {
+    .perk-name {
+      font-size: var(--text-note);
+      line-height: 1.0625rem;
+    }
+  }
+  @media (width >= 64rem) {
+    .perk-column {
+      --row: 2.5rem;
+    }
+  }
+  @media (width >= 80rem) and (height >= 52rem) {
+    .perk-column {
+      --row: 2.75rem;
+    }
+    .perk-column[data-size='large'] {
+      --perk: 3rem;
+      --row: 3.25rem;
+      .perk-name {
+        font-size: var(--text-perk);
+        line-height: var(--text-perk--line-height);
+        font-weight: 600;
+      }
+      .column-name {
+        font-size: var(--text-perk);
+      }
+    }
+    .perk-column[data-size='small'] {
+      --perk: 2.25rem;
+      --row: 2.5rem;
+      .perk-name {
+        font-size: var(--text-note);
+        line-height: 1.0625rem;
+      }
+    }
+  }
+
   /* The row of a perk on the board. */
   .perk-row[data-lit='first'] {
     background: linear-gradient(
@@ -380,7 +477,20 @@
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 46%, transparent);
   }
   .perk-row[data-lit='other'] {
-    background: color-mix(in oklab, var(--accent) 8%, transparent);
+    --base: light-dark(color-mix(in oklab, var(--accent), var(--accent-ink) 25%), var(--accent));
+    background: color-mix(in oklab, var(--base) 11%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--base) 30%, transparent);
+  }
+  /* What another roll asks for, while the pointer is on its card. */
+  .perk-row[data-compared]:not(:focus-visible) {
+    outline: 1.5px solid color-mix(in oklab, var(--ink) 55%, transparent);
+    outline-offset: -1px;
+    animation: compare 120ms ease-out 80ms backwards;
+  }
+  @keyframes compare {
+    from {
+      outline-color: transparent;
+    }
   }
 
   /* What a test copy has. Four corners, because a whole frame already means picked. */

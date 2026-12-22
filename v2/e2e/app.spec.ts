@@ -1,100 +1,28 @@
-import { readFile } from 'node:fs/promises'
+import { expect, type Locator, test } from '@playwright/test'
 
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import {
+  choices,
+  createList,
+  crumb,
+  exportList,
+  hideRolls,
+  openWeapon,
+  perk,
+  pick,
+  recent,
+  rolls,
+  showDetails,
+  showRolls,
+  showTab,
+  stored,
+  weaponLink,
+} from './steps.ts'
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', (error) => {
     throw error
   })
 })
-
-/** Creates a wishlist through the interface. */
-async function createList(page: Page, name: string) {
-  await page.goto('/lists')
-  await page.getByRole('button', { name: 'New wishlist' }).first().click()
-  await page.getByRole('textbox', { name: 'Name' }).fill(name)
-  await page.getByRole('button', { name: 'Create wishlist' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
-}
-
-/** Creates a wishlist and opens a weapon by searching for it. */
-async function openWeapon(page: Page, query: string, name: string) {
-  await createList(page, 'My wishlist')
-  await page.getByRole('searchbox').fill(query)
-  await weaponLink(page, name).first().click()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(name)
-}
-
-const weaponLink = (page: Page, name: string) =>
-  page.getByRole('table', { name: 'Weapons' }).getByRole('link', { name, exact: true })
-
-const crumb = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name })
-
-/** Small screens keep the rolls in a drawer. */
-const dock = (page: Page) => page.getByRole('button', { name: /Rolls and stats$/ })
-async function showRolls(page: Page) {
-  if (await dock(page).isVisible()) await dock(page).click()
-}
-async function hideRolls(page: Page) {
-  if (await page.getByRole('dialog', { name: 'Rolls' }).isVisible())
-    await page.keyboard.press('Escape')
-}
-
-/** In the drawer they are behind their own tab, elsewhere they are always there. */
-async function showTab(page: Page, name: string | RegExp) {
-  const tab = page.getByRole('dialog', { name: 'Rolls' }).getByRole('button', { name })
-  if (await tab.isVisible()) await tab.click()
-}
-
-/** Small screens keep the links and the versions of a weapon behind a button. */
-async function showDetails(page: Page) {
-  const details = page.getByRole('button', { name: 'Details' })
-  if (await details.isVisible()) await details.click()
-}
-
-async function pick(page: Page, column: string, ...names: string[]) {
-  await hideRolls(page)
-  for (const name of names) await perk(page, column, name).click()
-}
-
-const perk = (page: Page, column: string, name: string) =>
-  page.getByRole('group', { name: column, exact: true }).getByRole('button', { name })
-const rolls = (page: Page) => page.getByRole('list', { name: 'Rolls' }).getByRole('listitem')
-const choices = (page: Page) => rolls(page).getByRole('button', { name: /choice \d/ })
-const recent = (page: Page) =>
-  page.getByRole('navigation', { name: 'Recently edited weapons' }).getByRole('link')
-
-/** What the browser has stored. A test that reloads has to wait for it. */
-const stored = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const opening = indexedDB.open('dim-wishlist-editor')
-        opening.addEventListener('error', () => reject(opening.error))
-        opening.addEventListener('success', () => {
-          const all = opening.result.transaction(['lists', 'sheets'])
-          const lists = all.objectStore('lists').getAll()
-          const sheets = all.objectStore('sheets').getAll()
-          all.addEventListener('complete', () => {
-            opening.result.close()
-            resolve({ list: lists.result[0], sheets: sheets.result })
-          })
-        })
-      }),
-  )
-
-async function exportList(page: Page, format: 'File for DIM' | 'Backup' = 'File for DIM') {
-  await page.getByRole('button', { name: 'Export' }).click()
-  await page.getByRole('button', { name: format }).click()
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download' }).click()
-  await expect(page.getByRole('button', { name: 'Downloaded' })).toBeVisible()
-  const file = await (await download).path()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  return readFile(file, 'utf8')
-}
 
 test('the static home page shows how it works and leads to the wishlists', async ({ page }) => {
   await page.goto('/')
@@ -110,7 +38,9 @@ test('the static home page shows how it works and leads to the wishlists', async
   await expect(example).toContainText('and Frenzy.')
   await expect(example).toContainText('DIM leaves it unmarked')
 
-  await page.getByRole('link', { name: 'View wishlists' }).click()
+  await page.getByRole('link', { name: 'Create your first wishlist' }).click()
+  await expect(page.getByRole('dialog', { name: 'New wishlist' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page).toHaveURL('/lists')
   await expect(page.getByRole('heading', { name: 'No wishlists yet' })).toBeVisible()
 })
@@ -333,7 +263,7 @@ test('wishlists of the first editor are copied once', async ({ page }) => {
 
   await page.goto('/lists')
   await page.getByRole('button', { name: 'Actions for Old favourites' }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await page.getByRole('button', { name: 'Delete wishlist' }).click()
   await expect(page.getByRole('heading', { name: 'No wishlists yet' })).toBeVisible()
   await page.reload()
@@ -424,7 +354,7 @@ test('a wishlist can be renamed, exported, deleted and imported again', async ({
   await expect(card).toContainText('Raids')
 
   await card.getByRole('button', { name: 'Actions for Raids' }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await page.getByRole('button', { name: 'Delete wishlist' }).click()
   await expect(page.getByRole('heading', { name: 'No wishlists yet' })).toBeVisible()
 
@@ -456,7 +386,7 @@ test('a deleted roll can be brought back, and its neighbour opens', async ({ pag
   }
   await page.getByRole('button', { name: /^Roll 2, good/ }).click()
   await page.getByRole('button', { name: 'Actions for roll 2' }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await expect(rolls(page)).toHaveCount(2)
   await expect(page.getByRole('button', { name: /^Roll 1, good.+Osmosis/ })).toBeVisible()
 
@@ -468,7 +398,7 @@ test('a deleted roll can be brought back, and its neighbour opens', async ({ pag
   // Undoing it another way must not leave a second way back.
   await expect(page.locator('[data-toast]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Actions for roll 2' }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await expect(page.getByText('Roll 2 deleted')).toBeVisible()
   await hideRolls(page)
   await expect(page.getByRole('dialog', { name: 'Rolls' })).toHaveCount(0)
@@ -684,6 +614,7 @@ test('unknown addresses say so', async ({ page }) => {
 })
 
 test('changes that could not be saved are kept and saved later', async ({ page }) => {
+  await page.clock.install()
   await openWeapon(page, 'Fatebringer', 'Fatebringer')
   const setBroken = (isBroken: boolean) =>
     page.evaluate((value) => {
@@ -718,7 +649,8 @@ test('changes that could not be saved are kept and saved later', async ({ page }
   await expect(warning).toBeVisible()
   await setBroken(false)
   // It also tries again by itself, every five seconds.
-  await expect(warning).toHaveCount(0, { timeout: 9000 })
+  await page.clock.fastForward(5000)
+  await expect(warning).toHaveCount(0)
   await expect(page.getByText('Everything is saved again')).toBeVisible()
   await page.reload()
   for (const [column, name] of [
@@ -738,8 +670,10 @@ test('a wishlist can be duplicated, and a deleted one comes back', async ({ page
   const copy = page.getByRole('article').filter({ hasText: 'My wishlist copy' })
   await expect(copy).toContainText('1 roll on 1 weapon')
 
+  // The menu before has to be gone.
+  await expect(page.getByRole('menu')).toHaveCount(0)
   await page.getByRole('button', { name: 'Actions for My wishlist copy' }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await page.getByRole('button', { name: 'Delete wishlist' }).click()
   await expect(copy).toHaveCount(0)
   await page.locator('[data-toast]').getByRole('button', { name: 'Undo' }).click()
@@ -831,7 +765,7 @@ test('the focus stays with the rolls', async ({ page }, { project }) => {
       .evaluate((card) => card.contains(document.activeElement))
   await expect.poll(() => isInside(0)).toBe(true)
   await page.getByRole('button', { name: 'Actions for roll 1' }).click()
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await expect(rolls(page)).toHaveCount(1)
   await expect.poll(() => isInside(0)).toBe(true)
 })

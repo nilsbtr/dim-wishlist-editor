@@ -1,8 +1,11 @@
 import { type RegisterableHotkey, useHotkey, type UseHotkeyOptions } from '@tanstack/react-hotkeys'
 
-/** Windows, drawers, menus and open select boxes, but not the messages at the bottom. */
+/**
+ * Windows, drawers, menus and open select boxes, but neither messages nor explanations. One that is
+ * closed and only fades out does not count, or quick fingers would type into nothing.
+ */
 const LAYERS =
-  '[role="dialog"]:not([data-toast]), [role="alertdialog"], [role="menu"], [role="listbox"]'
+  ':is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]):not([data-toast], [data-info], [data-closed], [data-closed] *)'
 
 /**
  * A key that works on the page itself. It rests while anything lies above the page, so nothing

@@ -1,7 +1,7 @@
 import { Accessibility } from '@dnd-kit/dom'
 import { DragDropProvider } from '@dnd-kit/react'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
-import { ArrowDown, ArrowUp, CopyPlus, GripVertical, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronUp, CopyPlus, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { PerkColumn, PerkOption } from '../../domain/armory.ts'
@@ -26,6 +26,7 @@ import { Hint } from '../../ui/hint.tsx'
 import { Notice, noticeActionClass } from '../../ui/notice.tsx'
 import { scrollTo } from '../../ui/scroll.ts'
 import { Kbd } from '../../ui/surfaces.tsx'
+import { arrivalOf } from '../drop/marks.ts'
 import { RollForm, VerdictSwitch } from './roll-form.tsx'
 import { announce, passedMiddle, sortableKind } from './sorting.ts'
 import type { RollEditor } from './use-roll-editor.ts'
@@ -75,7 +76,7 @@ export function keepFocus() {
 
 /** The rolls of this weapon in the order DIM tries them. */
 export function RollList({ editor }: { editor: RollEditor }) {
-  const { rolls, columns, active, move, reorderPerks } = editor
+  const { rolls, columns, active, move, reorderPerks, setSorting } = editor
   const opened = useRef(active?.id)
   useEffect(() => {
     if (opened.current === active?.id) return
@@ -88,7 +89,9 @@ export function RollList({ editor }: { editor: RollEditor }) {
         ...defaults.filter((plugin) => plugin !== Accessibility),
         Accessibility.configure(announce),
       ]}
+      onDragStart={() => setSorting(true)}
       onDragEnd={({ operation: { source }, canceled }) => {
+        setSorting(false)
         if (canceled || !isSortable(source)) return
         const { initialIndex: from, index: to } = source.sortable
         if (from === to) return
@@ -102,13 +105,14 @@ export function RollList({ editor }: { editor: RollEditor }) {
           <RollCard key={roll.id} editor={editor} roll={roll} index={index} />
         ))}
       </ol>
-      {!active && <NewRoll number={rolls.length + 1} />}
+      {!active && <NewRoll number={rolls.length + 1} isEmptied={editor.isEmptied} />}
     </DragDropProvider>
   )
 }
 
 /** Waits for the first perk of a new roll. */
-function NewRoll({ number }: { number: number }) {
+function NewRoll({ number, isEmptied }: { number: number; isEmptied: boolean }) {
+  const isFirst = number === 1
   const card = useRef<HTMLDivElement>(null)
   useEffect(() => scrollTo(card.current, 'nearest'), [])
   return (
@@ -118,11 +122,13 @@ function NewRoll({ number }: { number: number }) {
       tabIndex={-1}
       className="scroll-mt-4 scroll-mb-4 lg:scroll-mt-1 rounded-lg border border-dashed border-accent-ink/70 bg-accent/7 p-4 not-first:mt-2 [ol:empty+&]:mt-0"
     >
-      <p className="font-semibold">{number > 1 ? `Roll ${number}` : 'Your first roll'}</p>
+      <p className="font-semibold">
+        {!isFirst ? `Roll ${number}` : isEmptied ? 'No rolls left' : 'Your first roll'}
+      </p>
       <p className="mt-0.5 text-small text-pretty text-quiet">
-        {number > 1
-          ? 'Pick a perk to start it.'
-          : 'Pick the perks you want. Several in one column mean that any of them is fine, an empty column means it does not matter.'}
+        {isFirst && !isEmptied
+          ? 'Pick the perks you want. Several in one column mean that any of them is fine, an empty column means it does not matter.'
+          : `Pick a perk to start ${isFirst ? 'a new one' : 'it'}.`}
       </p>
     </div>
   )
@@ -140,13 +146,13 @@ interface RollCardProps {
 }
 
 function RollCard({ editor, roll, index }: RollCardProps) {
-  const { armory, weapon, active, rolls, select, update, test } = editor
+  const { armory, weapon, active, compared, rolls, select, setCompared, update, test } = editor
   const isActive = roll === active
   /** It is what DIM shows for the copy that was dropped. */
   const isMatch = test.settled && test.match?.roll === roll
   const { closest } = test
   const isClosest = test.settled && !test.match && closest?.entry.roll === roll && closest.fits > 0
-  const mark = isMatch ? roll.verdict : isClosest ? 'fits' : undefined
+  const mark = isMatch ? roll.verdict : isClosest ? 'closest' : undefined
   const { ref, handleRef, isDragging } = useSortable({
     id: roll.id,
     index,
@@ -155,6 +161,7 @@ function RollCard({ editor, roll, index }: RollCardProps) {
     collisionDetector: passedMiddle,
   })
   const number = index + 1
+  const arrival = arrivalOf(editor.columns)
   const change = (changes: Partial<Roll>, key?: string) => update(roll.id, changes, key)
 
   const card = useRef<HTMLLIElement>(null)
@@ -172,7 +179,13 @@ function RollCard({ editor, roll, index }: RollCardProps) {
       data-verdict={roll.verdict}
       data-mark={mark}
       data-open-roll={isActive || undefined}
+      data-compared-roll={roll === compared || undefined}
+      onPointerEnter={({ pointerType }) => {
+        if (pointerType === 'mouse') setCompared(roll.id)
+      }}
+      onPointerLeave={() => setCompared(undefined)}
       tabIndex={-1}
+      style={{ transitionDelay: mark && `${arrival}ms` }}
       className={cx(
         'relative scroll-mt-4 scroll-mb-4 rounded-lg border bg-well transition-[border-color,background-color,box-shadow]',
         isActive && 'border-accent-ink/60 shadow-[inset_2px_0_0_var(--accent)]',
@@ -182,20 +195,21 @@ function RollCard({ editor, roll, index }: RollCardProps) {
       )}
     >
       {mark && (
-        <MarkTag mark={mark} className="left-3">
+        <MarkTag mark={mark} delay={arrival} className="left-3">
           {isMatch ? 'Decides' : 'Closest'}
         </MarkTag>
       )}
       {isMatch && (
         <span
           aria-hidden
+          style={{ animationDelay: `${arrival}ms` }}
           className={cx(
             'pointer-events-none absolute inset-0 animate-burst rounded-[inherit]',
             roll.verdict === 'good' ? 'text-good' : 'text-trash',
           )}
         />
       )}
-      <div className="flex items-center pr-1">
+      <div data-number className="flex items-center pr-1">
         <button
           type="button"
           ref={handleRef}
@@ -212,8 +226,12 @@ function RollCard({ editor, roll, index }: RollCardProps) {
         ) : (
           <button
             type="button"
-            aria-label={`Roll ${number}, ${roll.verdict} ${roll.usage}: ${describeRoll(armory, weapon.hash, roll.perks)}`}
+            aria-label={`Roll ${[number, roll.verdict, roll.usage].filter(Boolean).join(', ')}: ${describeRoll(armory, weapon.hash, roll.perks)}`}
             onClick={() => select(roll.id)}
+            onFocus={({ currentTarget }) => {
+              if (currentTarget.matches(':focus-visible')) setCompared(roll.id)
+            }}
+            onBlur={() => setCompared(undefined)}
             className="flex h-11 min-w-0 grow items-center gap-2.5 text-left after:absolute after:inset-0 after:rounded-lg outline-none focus-visible:after:outline-2 focus-visible:after:outline-ink"
           >
             <span className={numberClass}>{number}</span>
@@ -227,7 +245,7 @@ function RollCard({ editor, roll, index }: RollCardProps) {
       {isActive ? (
         <div className="relative flex flex-col gap-3 px-3 pb-3">
           <Problems editor={editor} roll={roll} index={index} />
-          <ChosenPerks editor={editor} roll={roll} />
+          <ChosenPerks editor={editor} roll={roll} index={index} />
           <RollForm roll={roll} onChange={change} />
         </div>
       ) : (
@@ -350,15 +368,14 @@ function withoutMissing({ armory, columns }: RollEditor, roll: Roll) {
 }
 
 /** The open roll, column by column. Alternatives can be dragged into the order of preference. */
-function ChosenPerks({ editor, roll }: { editor: RollEditor; roll: Roll }) {
+function ChosenPerks({ editor, roll, index }: RollCardProps) {
   const picks = picksOf(editor.columns, roll.perks)
   const lines = countLines(roll.perks)
   if (picks.length === 0)
     return (
-      <Notice look={roll.verdict === 'trash' ? 'warning' : 'info'}>
-        {roll.verdict === 'trash'
-          ? 'Every copy of this weapon counts as trash, unless a roll above matches it.'
-          : 'Every copy of this weapon counts as good.'}
+      <Notice look="warning">
+        Without a perk, DIM marks every copy of this weapon as {roll.verdict}
+        {index > 0 && ', unless a roll above matches it'}.
       </Notice>
     )
   return (
@@ -422,7 +439,7 @@ function Choices({ column, options }: ColumnPicks) {
             onClick={() => setExpanded(!expanded)}
             className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed text-note font-semibold text-quiet transition-colors hover:border-ink/40 hover:text-ink"
           >
-            {expanded ? <ArrowUp size={15} /> : `+${rest}`}
+            {expanded ? <ChevronUp size={15} /> : `+${rest}`}
           </button>
         )}
       </dd>
@@ -463,7 +480,7 @@ function SortablePerk({ column, option, index }: SortablePerkProps) {
 }
 
 function RollMenu({ editor, roll, index, count }: RollCardProps & { count: number }) {
-  const { duplicate, move, remove } = editor
+  const { duplicate, move, remove, removeAll } = editor
   return (
     <ActionMenu label={`Actions for roll ${index + 1}`} className="relative" finalFocus={openCard}>
       <Action icon={CopyPlus} onClick={() => duplicate(roll)}>
@@ -482,6 +499,11 @@ function RollMenu({ editor, roll, index, count }: RollCardProps & { count: numbe
       <Action icon={Trash2} danger onClick={() => remove(roll)}>
         Delete
       </Action>
+      {count > 1 && (
+        <Action icon={Trash2} isRed onClick={removeAll}>
+          Delete all {count} rolls
+        </Action>
+      )}
     </ActionMenu>
   )
 }

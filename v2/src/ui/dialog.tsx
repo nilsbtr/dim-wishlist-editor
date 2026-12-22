@@ -15,7 +15,8 @@ export const floatClass =
   'border bg-float shadow-float outline-none inset-shadow-[0_1px_0_light-dark(transparent,rgb(255_255_255/0.06))]'
 
 /** Where typing or the arrow keys should start: a text field, or the choice that is on. */
-const START = 'input:not([type="file"], [type="checkbox"], [readonly]), [aria-pressed="true"]'
+const START =
+  'input:not([type="file"]:not([data-start]), [type="checkbox"], [readonly]), [aria-pressed="true"]'
 
 interface DialogProps {
   open: boolean

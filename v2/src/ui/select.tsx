@@ -22,7 +22,11 @@ export function Select<T extends string>(props: SelectProps<T>) {
     >
       <Base.Trigger
         aria-label={label}
-        className={cx(fieldClass, 'flex h-9 items-center justify-between gap-2', className)}
+        className={cx(
+          fieldClass,
+          'flex h-9 items-center justify-between gap-2 pointer-coarse:h-11',
+          className,
+        )}
       >
         <Base.Value className="truncate" />
         <Base.Icon className="text-quiet">
@@ -39,7 +43,7 @@ export function Select<T extends string>(props: SelectProps<T>) {
                 <Base.Item
                   key={option.value}
                   value={option.value}
-                  className="mx-1 grid min-h-8.5 grid-cols-[1fr_auto] items-center gap-3 rounded-md pr-2 pl-2.5 text-small outline-none select-none data-highlighted:bg-ink/8 data-selected:font-medium data-selected:text-accent-ink"
+                  className="mx-1 grid min-h-8.5 pointer-coarse:min-h-11 grid-cols-[1fr_auto] items-center gap-3 rounded-md pr-2 pl-2.5 text-small outline-none select-none data-highlighted:bg-ink/8 data-selected:font-medium data-selected:text-accent-ink"
                 >
                   <Base.ItemText>{option.label}</Base.ItemText>
                   <Base.ItemIndicator>

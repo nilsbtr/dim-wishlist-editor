@@ -172,8 +172,16 @@ export class WeaponSearch {
       if (words.length === 0) return []
       const whole = this.#term(words)
       if (isKnown(whole) || words.length > MAX_WORDS) return whole
+      // The same few groups come back in many of the splits.
+      const known = new Map<string, Term>()
+      const termOf = (group: string[]) => {
+        const key = group.join(' ')
+        const term = known.get(key) ?? this.#term(group)
+        known.set(key, term)
+        return term
+      }
       for (const groups of splits(words)) {
-        const terms = groups.map((group) => this.#term(group))
+        const terms = groups.map(termOf)
         if (terms.every(isKnown)) return terms
       }
       return whole

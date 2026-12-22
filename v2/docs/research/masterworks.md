@@ -27,12 +27,12 @@ The sources are the manifest, the code of [Destiny Item Manager](https://github.
 
 ## Compared with destiny.report
 
-Its stat formula was run on its own data for every weapon that both sides know and every masterwork: 8,086 combinations, of which 7,360 give the same number for every stat. Drops of gear tier 5 agree in 2,243 of 2,251 cases, and all 45 catalysts agree.
+Its stat formula was run on its own data for every weapon that both sides know and every masterwork: 8,086 combinations, of which 7,358 give the same number for every stat. Drops of gear tier 5 agree in 2,243 of 2,251 cases, and all 45 catalysts agree.
 
 | Differences | Here | There | Why |
 |---|---|---|---|
 | 331 | Enhanced Adepts get +4 | +7 | The enhanced frame replaces the masterwork, so its 3 does not count on top. DIM does the same. |
-| 249 | All other stats of enhanced copies get +2 | One is left out | It takes the list of one enhanced frame for all masterworks, and that frame does not name its own main stat. |
+| 251 | All other stats of enhanced copies get +2 | One is left out | It takes the list of one enhanced frame for all masterworks, and that frame does not name its own main stat. |
 | 117 | Shaped swords and fusion rifles use the list of their frame | List of the masterwork | See the rules. For fusion rifles this is also why charge time costs impact. |
 | 16 | Raid glaives get all other stats | Only the main stat | Their masterworks have no tiered version in its data. |
 | 8 | Charge time stops at the end of its table | It runs on | The manifest caps the value at 100. |
@@ -40,7 +40,14 @@ Its stat formula was run on its own data for every weapon that both sides know a
 
 It has no masterworks for the 271 weapons of the first year.
 
-The same with four random rolls for each of them, half with enhanced perks: 30,580 rolls, of which 30,036 agree. What is left are stats that run past the end of their table and two magazines whose enhanced version is missing there (Drop Mag and Concussion Grenades).
+## Perks and base stats
+
+Checked against the same data, whose manifest is from June 2026.
+
+- **Base stats with the frame:** 2,204 of 2,207 weapons agree in every stat. The other three are heat weapons whose frame gives less impact in the current manifest: Modified B-7 Pistol (two versions) and Conspiracy Honed. Legend of Acrius from the first year is missing there.
+- **What a perk adds:** all 793 perks that weapons here can have agree, and 421 of 423 enhanced ones. Two magazines have no enhanced version there, Drop Mag and Concussion Grenades.
+- **Every perk on every weapon:** of 86,721 shown results, 86,341 are the same. 267 differ because of those two magazines. In the other 113 a stat runs past the end of its table there, for example a rate of fire of 780 for Arctic Haze with Assault Mag instead of 720. The manifest caps the value at 100, and DIM does so too.
+- **Whole rolls:** four random ones for each weapon and masterwork, half with enhanced perks. Of 30,580 rolls 30,036 agree, and the rest have the causes above.
 
 ## Not proven
 

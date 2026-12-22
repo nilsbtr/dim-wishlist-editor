@@ -97,7 +97,7 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
             setQuery('')
             field.current?.focus()
           }}
-          className="max-lg:w-80 max-sm:order-last max-sm:w-full max-sm:px-1"
+          className="max-lg:w-80 max-sm:order-last max-sm:w-full"
         >
           <input
             ref={field}

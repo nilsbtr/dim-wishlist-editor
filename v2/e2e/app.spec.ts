@@ -28,6 +28,9 @@ async function openWeapon(page: Page, query: string, name: string) {
 const weaponLink = (page: Page, name: string) =>
   page.getByRole('table', { name: 'Weapons' }).getByRole('link', { name, exact: true })
 
+const crumb = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name })
+
 /** Small screens keep the rolls in a drawer. */
 const dock = (page: Page) => page.getByRole('button', { name: /notes, stats|Pick its first perk/ })
 async function showRolls(page: Page) {
@@ -263,7 +266,7 @@ test('filters, sorting and search stay when coming back from a weapon', async ({
   const name = await first.innerText()
   await first.click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText(name)
-  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('My wishlist').click()
+  await crumb(page, 'My wishlist').click()
   await expect(table.getByRole('link').first()).toHaveText(name)
   await expect(page.getByRole('searchbox')).toHaveValue('hand cannon')
 })
@@ -284,8 +287,8 @@ test('a wishlist can be renamed, exported, deleted and imported again', async ({
   await pick(page, 'Trait 1', 'Osmosis')
   const backup = await exportList(page, 'Backup')
 
-  await page.getByRole('link', { name: 'Back to My wishlist' }).click()
-  await page.getByRole('link', { name: 'Back to your wishlists' }).click()
+  await crumb(page, 'My wishlist').click()
+  await crumb(page, 'Wishlists').click()
   const card = page.getByRole('article')
   await expect(card).toContainText('1 roll')
   await card.getByRole('button', { name: 'Actions for My wishlist' }).click()
@@ -342,7 +345,7 @@ test('everything works with the keyboard', async ({ page }, { project }) => {
   await page.keyboard.press('?')
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.getByRole('link', { name: 'Back to My wishlist' }).click()
+  await crumb(page, 'My wishlist').click()
   await page.keyboard.press('/')
   await page.keyboard.type('hand cannon')
   await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'false')

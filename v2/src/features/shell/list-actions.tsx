@@ -47,7 +47,7 @@ export function ExportButton({ armory, session }: { armory: Armory; session: Lis
       <Button
         look="primary"
         size="small"
-        className="mx-1.5 max-sm:mx-0.5 max-sm:px-2.5"
+        className="ml-2 max-sm:ml-1 max-sm:px-2.5"
         onClick={() => setOpen(true)}
       >
         <Download size={16} />

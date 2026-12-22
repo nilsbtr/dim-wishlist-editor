@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 import type { Wishlist } from '../../storage/db.ts'
 import { cx } from '../../ui/classes.ts'
@@ -16,17 +16,18 @@ interface BreadcrumbsProps {
   weapon?: string | undefined
 }
 
-/** Where the player is. Small screens leave out what the back button already says. */
+/** Where the player is, and the way back. A weapon leaves out what does not fit beside its name. */
 export function Breadcrumbs({ list, weapon }: BreadcrumbsProps) {
+  const top = weapon === undefined ? '' : 'max-sm:hidden lg:max-xl:hidden'
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex min-w-0 items-center gap-1.5 text-small whitespace-nowrap">
-        <li className="shrink-0 max-xl:hidden">
+        <li className={cx('shrink-0', top)}>
           <Link to="/lists" className={linkClass}>
             Wishlists
           </Link>
         </li>
-        <Separator className="max-xl:hidden" />
+        <Separator className={top} />
         {weapon === undefined ? (
           <>
             <li aria-current="page" className="min-w-0">
@@ -43,8 +44,14 @@ export function Breadcrumbs({ list, weapon }: BreadcrumbsProps) {
                 to="/lists/$listId"
                 params={{ listId: list.id }}
                 search={(search) => search}
-                className={linkClass}
+                className={cx(linkClass, 'max-sm:relative max-sm:py-2 max-sm:pl-5')}
               >
+                {/* Phones only show this one, so it says that it leads back. */}
+                <ChevronLeft
+                  size={16}
+                  aria-hidden
+                  className="absolute top-1/2 left-0 -translate-y-1/2 sm:hidden"
+                />
                 {list.name}
               </Link>
             </li>

@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib'
 import type { Catalog, PoolRow, RollData } from '../src/domain/dataset.ts'
 import { type Evidence, loadEvidence } from './evidence.ts'
 import { readColumns } from './extract/columns.ts'
-import { type Enhanced, pairEnhanced } from './extract/enhanced.ts'
+import { type Enhanced, pairEnhanced, upgradeOf } from './extract/enhanced.ts'
 import { choosesElement, readCatalyst } from './extract/exotics.ts'
 import { describePlug, statRows, statScales } from './extract/plugs.ts'
 import {
@@ -65,6 +65,8 @@ export function buildDataset(m: Manifest, evidence: Evidence, problems: Problems
   for (const weapon of items) {
     const recipe = recipes.get(weapon.hash)
     const columns = readColumns(m, weapon, recipe, enhanced, evidence, problems)
+    const isEnhanceable = columns.some(({ pool }) => pool.some(([, , enhanceable]) => enhanceable))
+    const upgrade = isEnhanceable && upgradeOf(m, weapon, recipe)
     const { column, catalyst } = readCatalyst(m, weapon)
     if (column) columns.push(column)
 
@@ -88,6 +90,7 @@ export function buildDataset(m: Manifest, evidence: Evidence, problems: Problems
       ...(catalyst && { catalyst }),
       statGroup: weapon.stats?.statGroupHash ?? 0,
       stats: statRows(weapon, knownStats),
+      ...(upgrade && { upgrade }),
       columns: columns.map((entry) => [entry.socketIndex, entry.label, pools.id(entry.pool)]),
     }
     if (frame) usedPlugs.add(frame.hash)

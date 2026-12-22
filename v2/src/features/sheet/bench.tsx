@@ -16,6 +16,7 @@ import { Kbd } from '../../ui/surfaces.tsx'
 import { DroppedWeapon } from '../drop/dropped-weapon.tsx'
 import { arrivalOf, outcomesOf, wantedFirst } from '../drop/marks.ts'
 import { Reel } from '../drop/reel.tsx'
+import { EnhancedSwitch } from './enhanced-switch.tsx'
 import { Stats } from './stats.tsx'
 import type { RollEditor, Trial } from './use-roll-editor.ts'
 
@@ -24,7 +25,7 @@ export const Bench = ({ editor }: { editor: RollEditor }) =>
   editor.test.run ? <DropTest editor={editor} /> : <StatsBar editor={editor} />
 
 function StatsBar({ editor }: { editor: RollEditor }) {
-  const { stats, trial, rolls, test } = editor
+  const { stats, trial, rolls, test, canEnhance } = editor
   return (
     <>
       {trial && <TrialTag {...trial} />}
@@ -45,9 +46,13 @@ function StatsBar({ editor }: { editor: RollEditor }) {
             <Dices size={16} aria-hidden /> Test a drop
             <Kbd className="-mr-1 ml-0.5 max-xl:hidden">T</Kbd>
           </Button>
-          <p className="truncate text-center text-note text-quiet max-md:hidden lg:short:hidden">
-            {rolls.length > 0 ? 'See what DIM marks' : 'Pick a perk to test'}
-          </p>
+          {canEnhance ? (
+            <EnhancedSwitch editor={editor} />
+          ) : (
+            <p className="truncate text-center text-note text-quiet max-md:hidden lg:short:hidden">
+              {rolls.length > 0 ? 'See what DIM marks' : 'Pick a perk to test'}
+            </p>
+          )}
         </div>
       </div>
     </>

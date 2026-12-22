@@ -117,7 +117,7 @@ describe('export', () => {
 
   it('matches enhanced copies through the base perk', () => {
     const { text } = exported([roll({ 2: [0] })])
-    const enhanced = armory.plug(hash(2, 0))!.enhanced!
+    const enhanced = armory.plug(hash(2, 0))!.enhanced!.hash
     expect(dimVerdict(text, createDrop(FATEBRINGER, [[enhanced]]))?.verdict).toBe('good')
   })
 })

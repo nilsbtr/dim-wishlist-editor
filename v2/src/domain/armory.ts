@@ -16,7 +16,7 @@ export interface PerkOption {
   hashes: number[]
   name: string
   status: PerkStatus
-  /** This weapon also has the enhanced version. DIM treats it as the same perk. */
+  /** This weapon can have the enhanced version. DIM treats it as the same perk. */
   enhanceable: boolean
   plug: Plug
 }
@@ -45,7 +45,7 @@ export class Armory {
     this.#families = Map.groupBy(catalog.weapons, (weapon) => familyOf(weapon))
     this.#bases = new Map(
       Object.entries(data.plugs).flatMap(([hash, plug]) =>
-        plug.enhanced === undefined ? [] : [[plug.enhanced, Number(hash)]],
+        plug.enhanced === undefined ? [] : [[plug.enhanced.hash, Number(hash)]],
       ),
     )
   }

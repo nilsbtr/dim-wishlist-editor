@@ -27,6 +27,9 @@ const NEW = 'new'
 /** Set once the player has put perks in order, so nobody has to be told twice. */
 const KNOWS_ORDER = 'knows-order'
 
+/** Whether stats and texts are those of enhanced perks. The same for all weapons. */
+const ENHANCED = 'enhanced-perks'
+
 /** A perk that is only being looked at, and what a click on it would do. */
 export interface Trial {
   option: PerkOption
@@ -79,6 +82,9 @@ export function useRollEditor(props: RollEditorOptions) {
   const [isSorting, setSorting] = useState(false)
   const [isEmptied, setEmptied] = useState(false)
   const [showsUnlikely, setShowsUnlikely] = useState(false)
+  const [prefersEnhanced, setPrefersEnhanced] = useState(
+    () => localStorage.getItem(ENHANCED) !== null,
+  )
   const [drawer, setDrawer] = useState<DrawerState>({ open: false, tab: 'rolls' })
   const [knowsOrder, setKnowsOrder] = useState(() => localStorage.getItem(KNOWS_ORDER) !== null)
 
@@ -97,13 +103,19 @@ export function useRollEditor(props: RollEditorOptions) {
     verdict: roll.verdict,
   }))
 
-  const statsOf = (chosen: Iterable<number[]>) =>
-    previewStats(armory.data, armory.data.weapons[weapon.hash]!, chosen)
-  const preview = (change?: [socket: number, hashes: number[]]) => {
-    const chosen = new Map(chosenColumns(perks))
-    if (change) chosen.set(...change)
-    return statsOf(chosen.values())
-  }
+  /** The perks of this weapon that have an enhanced version. */
+  const enhanceable = new Set(
+    columns.flatMap(({ options: all }) =>
+      all.flatMap((option) => (option.enhanceable ? option.hashes : [])),
+    ),
+  )
+  const statsOf = (chosen: Iterable<number[]>, isEnhanced = prefersEnhanced) =>
+    previewStats(
+      armory.data,
+      armory.data.weapons[weapon.hash]!,
+      chosen,
+      (hash) => isEnhanced && enhanceable.has(hash),
+    )
   /** With Shift a click takes only that perk. */
   const isShiftHeld = useKeyHold('Shift')
   const lookAt = (): { trial: Trial; next: Perks } | undefined => {
@@ -156,7 +168,7 @@ export function useRollEditor(props: RollEditorOptions) {
     /** For each roll why DIM never shows it. */
     problems: findProblems(armory, weapon.hash, rolls),
     /** What the open roll makes of the weapon, or would after a click on the perk below. */
-    stats: looked ? statsOf(chosenColumns(looked.next).map(([, hashes]) => hashes)) : preview(),
+    stats: statsOf(chosenColumns(looked?.next ?? perks).map(([, hashes]) => hashes)),
     trial: looked?.trial,
     /** The perk under the pointer or the focus, picked or not. */
     hovered,
@@ -166,12 +178,23 @@ export function useRollEditor(props: RollEditorOptions) {
     /** Whether the board also has perks that most likely never drop. */
     showsUnlikely,
     setShowsUnlikely,
+    /** Whether perks count and read like their enhanced versions, where the weapon can have them. */
+    showsEnhanced: prefersEnhanced && enhanceable.size > 0,
+    canEnhance: enhanceable.size > 0,
+    toggleEnhanced: () => {
+      if (prefersEnhanced) localStorage.removeItem(ENHANCED)
+      else localStorage.setItem(ENHANCED, 'yes')
+      setPrefersEnhanced(!prefersEnhanced)
+    },
     /** Something is being dragged to another place. */
     isSorting,
     setSorting,
-    /** What a perk does to the stats, compared with none in its column. */
-    effectsOf: (socket: number, option: PerkOption) =>
-      changesBy(preview([socket, []]), preview([socket, option.hashes.slice(0, 1)])),
+    /** What a perk or its enhanced version does to the stats, compared with none in its column. */
+    effectsOf: (socket: number, option: PerkOption, isEnhanced: boolean) => {
+      const others = new Map(chosenColumns(perks)).set(socket, [])
+      const chosen = new Map(others).set(socket, option.hashes.slice(0, 1))
+      return changesBy(statsOf(others.values(), isEnhanced), statsOf(chosen.values(), isEnhanced))
+    },
     setHovered,
     drawer,
     setDrawer,

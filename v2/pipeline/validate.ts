@@ -97,12 +97,13 @@ async function compareEnhanced(rolls: RollData, problems: Problems) {
   const dim = JSON.parse(text) as Record<string, number>
   let ahead = 0
   for (const [base, plug] of Object.entries(rolls.plugs)) {
-    if (plug.enhanced === dim[base]) continue
+    const enhanced = plug.enhanced?.hash
+    if (enhanced === dim[base]) continue
     // DIM updates its table by hand, so brand-new pairs can be missing there for a while.
     if (dim[base] === undefined) ahead++
     else
       problems.add(
-        `${plug.name} (${base}): enhanced version is ${plug.enhanced ?? 'missing'}, DIM has ${dim[base]}`,
+        `${plug.name} (${base}): enhanced version is ${enhanced ?? 'missing'}, DIM has ${dim[base]}`,
       )
   }
   if (ahead > 0) console.warn(`${ahead} enhanced perks are not in DIM's table yet`)

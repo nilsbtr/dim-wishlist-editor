@@ -87,6 +87,8 @@ export function describeChanges(before: Dataset, after: Dataset): string {
       JSON.stringify(after.rolls.weapons[weapon.hash]!.stats)
     )
       facts.push(`${title(weapon)}: base stats`)
+    if (before.rolls.weapons[weapon.hash]!.upgrade !== after.rolls.weapons[weapon.hash]!.upgrade)
+      facts.push(`${title(weapon)}: how its perks are enhanced`)
   }
 
   return (

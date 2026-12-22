@@ -1,4 +1,4 @@
-import type { Plug, RollData, StatRow, StatScale, WeaponRolls } from './dataset.ts'
+import type { RollData, StatRow, StatScale, WeaponRolls } from './dataset.ts'
 
 const MAGAZINE = 3871231066
 
@@ -72,11 +72,14 @@ export function changesBy(before: StatPreview[], after: StatPreview[]): StatChan
  * Perks in different columns add up, perks in the same column are alternatives. Everything is
  * added in investment points first and converted once at the end, because the conversion is not
  * linear. Masterwork and tier bonuses are not included.
+ *
+ * `isEnhanced` says which perks count with their enhanced version.
  */
 export function previewStats(
   data: Pick<RollData, 'stats' | 'statGroups' | 'plugs'>,
   weapon: WeaponRolls,
   chosen: Iterable<Iterable<number>> = [],
+  isEnhanced: (hash: number) => boolean = () => false,
 ): StatPreview[] {
   const base: Totals = new Map()
   addRows(base, weapon.stats)
@@ -88,10 +91,10 @@ export function previewStats(
   for (const column of chosen) {
     const options = [...column].map((hash) => {
       const totals: Totals = new Map()
-      const plug: Plug | undefined = data.plugs[hash]
-      addRows(totals, plug?.stats)
-      for (const [stat, , isConditional] of plug?.stats ?? [])
-        if (isConditional) conditional.add(stat)
+      const plug = data.plugs[hash]
+      const rows = (isEnhanced(hash) ? plug?.enhanced?.stats : undefined) ?? plug?.stats ?? []
+      addRows(totals, rows)
+      for (const [stat, , isConditional] of rows) if (isConditional) conditional.add(stat)
       return totals
     })
     for (const stat of new Set(options.flatMap((totals) => [...totals.keys()]))) {

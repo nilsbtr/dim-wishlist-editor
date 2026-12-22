@@ -10,7 +10,7 @@ import {
 } from '../manifest.ts'
 import { PLACEHOLDER_PERKS } from '../overrides.ts'
 import type { Problems } from '../problems.ts'
-import type { Enhanced } from './enhanced.ts'
+import { canEnhance, type Enhanced, upgradeOf } from './enhanced.ts'
 import { intrinsicSocketIndex, isExotic } from './weapons.ts'
 
 const PERK_CATEGORY = 4241085061
@@ -146,6 +146,7 @@ export function readColumns(
   const perkIndexes =
     socketCategories.find((row) => row.socketCategoryHash === PERK_CATEGORY)?.socketIndexes ?? []
   const seen = evidence.get(weapon.hash)?.perks
+  const upgrade = upgradeOf(m, weapon, recipe)
   const columns: Column[] = []
 
   for (const socketIndex of new Set([frameIndex, ...perkIndexes])) {
@@ -176,9 +177,11 @@ export function readColumns(
     const pool = bases.map((hash): PoolRow => {
       const plug = m.InventoryItem[hash]!
       const enhanced = pairs.get(hash)
-      const flags = (found.get(hash) ?? 0) | (found.get(enhanced ?? 0) ?? 0)
+      const enhancedFlags = found.get(enhanced ?? 0) ?? 0
+      const flags = (found.get(hash) ?? 0) | enhancedFlags
+      const kind = categoryOf(plug)
       const status = statusOf({
-        kind: categoryOf(plug),
+        kind,
         name: nameOf(plug),
         flags,
         appended:
@@ -188,7 +191,12 @@ export function readColumns(
         seen: seen?.has(nameOf(plug)) ?? false,
       })
       const row: PoolRow = [hash, PERK_STATUSES.indexOf(status)]
-      if (enhanced !== undefined && found.has(enhanced)) row.push(1)
+      const place = {
+        kind,
+        isListed: enhancedFlags > 0,
+        isInRecipe: Boolean(enhancedFlags & RECIPE),
+      }
+      if (canEnhance(upgrade, place)) row.push(1)
       return row
     })
     columns.push({

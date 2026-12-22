@@ -31,6 +31,7 @@ const groups = (): [title: string, shortcuts: Shortcut[]][] => [
       ['Move a roll', 'Space', '↑', '↓'],
       ['Move a choice of the open roll', 'Space', '←', '→'],
       ['Test the rolls on a drop', 'T'],
+      ['Show stats and texts of enhanced perks', 'H'],
     ],
   ],
 ]

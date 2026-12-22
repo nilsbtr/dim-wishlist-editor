@@ -1,5 +1,5 @@
 import type { PerkColumn } from './armory.ts'
-import type { CatalogWeapon, PerkStatus, WeaponTag } from './dataset.ts'
+import type { CatalogWeapon, PerkStatus, Upgrade, WeaponTag } from './dataset.ts'
 import { RELEASES } from './releases.ts'
 
 /** Perks that do not simply drop at random: a word for the grid and a sentence for the details. */
@@ -16,6 +16,13 @@ export function sharedStatus({ options }: PerkColumn): string | undefined {
   const [first] = options
   const same = options.every(({ status }) => status === first?.status)
   return same && first ? STATUS_LABELS[first.status]?.[0] : undefined
+}
+
+/** How a copy gets the enhanced version of a perk, to go on after "Enhanced". */
+export function enhancedBy(upgrade: Upgrade, { label }: Pick<PerkColumn, 'label'>): string {
+  if (upgrade === 'shape') return 'by shaping, at a higher weapon level'
+  if (upgrade === 'enhance') return 'once the weapon is enhanced'
+  return `from gear tier ${label.startsWith('Trait') ? 2 : label.startsWith('Origin') ? 5 : 4}`
 }
 
 export const TAG_LABELS: Record<WeaponTag, string> = {

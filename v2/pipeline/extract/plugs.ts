@@ -1,4 +1,4 @@
-import type { Plug, StatRow, StatScale } from '../../src/domain/dataset.ts'
+import type { Enhancement, Plug, StatRow, StatScale } from '../../src/domain/dataset.ts'
 import { type Item, type Manifest, nameOf, type StatGroup } from '../manifest.ts'
 import { championOf } from './weapons.ts'
 
@@ -19,17 +19,44 @@ export const statScales = (group: StatGroup): StatScale[] =>
     points: scale.displayInterpolation.map((point) => [point.value, point.weight]),
   }))
 
+/** Stands for the symbol of an element. Where a name follows, that says it already. */
+const ELEMENT_SYMBOL = /\[(Arc|Solar|Void|Stasis|Strand)\]( ?[A-Z])?/g
+
+function descriptionOf(m: Manifest, plug: Item) {
+  // Catalysts are named after their weapon. What they do is written on the perk they grant.
+  const effects = (plug.perks ?? [])
+    .map((row) => m.SandboxPerk[row.perkHash]?.displayProperties)
+    .filter((effect) => effect?.name && effect.description)
+  const text = plug.displayProperties.description || effects[0]?.description
+  return text?.replace(ELEMENT_SYMBOL, (_, element: string, next?: string) =>
+    next ? next.trim() : element,
+  )
+}
+
+function describeEnhanced(
+  m: Manifest,
+  plug: Item,
+  hash: number,
+  knownStats: Set<number>,
+): Enhancement {
+  const enhanced = m.InventoryItem[hash]!
+  const description = descriptionOf(m, enhanced)
+  const stats = statRows(enhanced, knownStats)
+  const isSame = JSON.stringify(stats) === JSON.stringify(statRows(plug, knownStats))
+  return {
+    hash,
+    ...(description && description !== descriptionOf(m, plug) && { description }),
+    ...(!isSame && { stats }),
+  }
+}
+
 export function describePlug(
   m: Manifest,
   plug: Item,
   enhanced: number | undefined,
   knownStats: Set<number>,
 ): Plug {
-  // Catalysts are named after their weapon. What they do is written on the perk they grant.
-  const effects = (plug.perks ?? [])
-    .map((row) => m.SandboxPerk[row.perkHash]?.displayProperties)
-    .filter((effect) => effect?.name && effect.description)
-  const description = plug.displayProperties.description || effects[0]?.description
+  const description = descriptionOf(m, plug)
   const stats = statRows(plug, knownStats)
   const champion = championOf(m, plug)
   return {
@@ -37,7 +64,7 @@ export function describePlug(
     ...(description && { description }),
     ...(plug.displayProperties.icon && { icon: plug.displayProperties.icon }),
     ...(stats.length > 0 && { stats }),
-    ...(enhanced !== undefined && { enhanced }),
+    ...(enhanced !== undefined && { enhanced: describeEnhanced(m, plug, enhanced, knownStats) }),
     ...(champion && { champion }),
   }
 }

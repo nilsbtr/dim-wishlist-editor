@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import {
   createList,
   dock,
+  exportList,
   hideRolls,
   openWeapon,
   perk,
@@ -10,6 +11,7 @@ import {
   rolls,
   showDetails,
   showRolls,
+  showTab,
   stored,
   weaponLink,
 } from './steps.ts'
@@ -252,6 +254,59 @@ test('a click adds a choice, and with Shift it replaces the others', async ({ pa
   await page.keyboard.press('Shift+Space')
   await expect(first!).toHaveAttribute('aria-pressed', 'true')
   await expect(second!).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('stats and texts can be those of enhanced perks', async ({ page }, { project }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Barrel', 'Arrowhead Brake')
+  const payload = perk(page, 'Trait 1', 'Explosive Payload')
+  const news = page.getByText('Improves reload.')
+  if (project.name === 'desktop') {
+    // Both versions are explained, and what is new stands out.
+    await payload.hover()
+    await expect(page.getByText('Projectiles create an area-of-effect')).toHaveCount(2)
+    await expect(news).toHaveText('Improves reload.')
+  }
+  await payload.click()
+
+  await showRolls(page)
+  await showTab(page, 'Stats and test')
+  const value = (name: string) =>
+    page
+      .locator('dl > div')
+      .filter({ hasText: name, visible: true })
+      .locator('dd')
+      .first()
+      .innerText()
+      .then(Number)
+  const [handling, reload] = [await value('Handling'), await value('Reload Speed')]
+  const enhanced = page.getByRole('button', { name: 'Enhanced perks' }).filter({ visible: true })
+  await enhanced.click()
+  await expect(enhanced).toHaveAttribute('aria-pressed', 'true')
+  expect(await value('Handling')).toBe(handling + 2)
+  expect(await value('Reload Speed')).toBe(reload + 5)
+  await hideRolls(page)
+
+  // DIM treats both as the same perk, so the wishlist stays as it is.
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
+  expect(await exportList(page)).toContain('perks=839105230,3038247973')
+
+  // The choice is for every weapon and stays.
+  await page.reload()
+  if (project.name === 'desktop') {
+    await payload.hover()
+    await expect(page.getByText('Projectiles create an area-of-effect')).toHaveCount(1)
+    await expect(news).toBeVisible()
+    await page.keyboard.press('h')
+    await expect(page.getByText('Projectiles create an area-of-effect')).toHaveCount(2)
+  }
+})
+
+test('weapons without upgrades offer no enhanced perks', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'The stats are in a drawer there')
+  await openWeapon(page, 'Hawkmoon', 'Hawkmoon')
+  await expect(page.getByRole('button', { name: 'Test a drop' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enhanced perks' })).toHaveCount(0)
 })
 
 test('what decided about a test drop is not cut off', async ({ page }, { project }) => {

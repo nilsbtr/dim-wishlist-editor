@@ -82,7 +82,7 @@ test('the explanation of a perk never blocks the rolls beside it', async ({ page
 }) => {
   test.skip(project.name === 'phone', 'Phones have no pointer that hovers')
   await openWeapon(page, 'Fatebringer', 'Fatebringer')
-  const explanation = page.getByText('Can be enhanced.')
+  const explanation = page.getByText('Enhanced', { exact: true })
   await perk(page, 'Trait 2', 'Firefly').hover()
   await expect(explanation).toBeVisible()
   // It covers the next column, so it makes room as soon as the perk is picked.

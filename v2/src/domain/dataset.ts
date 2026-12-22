@@ -55,19 +55,34 @@ export interface Catalog {
 export const PERK_STATUSES = ['random', 'always', 'craftable', 'older', 'unlikely'] as const
 export type PerkStatus = (typeof PERK_STATUSES)[number]
 
-/** `[plug hash, index into PERK_STATUSES, 1 if this weapon also has the enhanced version]` */
+/**
+ * How a weapon gets the enhanced versions of its perks.
+ * - `tier`: copies of a higher gear tier have them
+ * - `shape`: chosen when shaping the weapon, once its level is high enough
+ * - `enhance`: the player enhances a copy
+ */
+export type Upgrade = 'tier' | 'shape' | 'enhance'
+
+/** `[plug hash, index into PERK_STATUSES, 1 if this weapon can have the enhanced version]` */
 export type PoolRow = [hash: number, status: number, enhanceable?: 1]
 
 /** `[stat hash, investment value, 1 if it only applies under some condition]` */
 export type StatRow = [hash: number, value: number, conditional?: 1]
+
+/** The enhanced version of a perk. What it does not name is the same as on the perk itself. */
+export interface Enhancement {
+  hash: number
+  description?: string
+  stats?: StatRow[]
+}
 
 export interface Plug {
   name: string
   description?: string
   icon?: string
   stats?: StatRow[]
-  /** Hash of the enhanced version. DIM treats both as the same perk. */
-  enhanced?: number
+  /** Not every weapon with the perk can have it, see `PoolRow`. DIM treats both as the same perk. */
+  enhanced?: Enhancement
   champion?: Champion
 }
 
@@ -78,6 +93,8 @@ export interface WeaponRolls {
   catalyst?: number[]
   statGroup: number
   stats: StatRow[]
+  /** Missing if none of its perks can be enhanced. */
+  upgrade?: Upgrade
   columns: [socketIndex: number, label: string, pool: number][]
 }
 

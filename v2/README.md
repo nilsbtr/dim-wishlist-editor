@@ -46,6 +46,8 @@ The dataset is built from Bungie's manifest and committed, so the app never depe
 
 Bungie flags every perk as available, even impossible ones. Perks that no real weapon has are therefore marked as unlikely and hidden until asked for, based on [observed rolls](https://github.com/devinamar/d2-perk-popularity). [docs/research](docs/research/README.md) explains how the data was checked.
 
+Enhanced perks are not perks of their own, because DIM treats both versions as the same. The dataset only keeps what the enhanced version changes, its text and its stats, and which weapons can really have it: the shared pools list it even for weapons without any upgrades.
+
 ## Publishing to GitHub
 
 Users can sign in and publish a wishlist as an unlisted Gist, which gives them a permanent link for DIM. The feature stays hidden until the server has these variables:

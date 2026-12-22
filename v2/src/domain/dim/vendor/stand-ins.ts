@@ -3,8 +3,8 @@ import rolls from '../../../../data/rolls.json' with { type: 'json' }
 
 // Our links are checked against DIM's own table whenever the dataset is built.
 const toEnhanced = new Map(
-  Object.entries(rolls.plugs as Record<string, { enhanced?: number }>).flatMap(([hash, plug]) =>
-    plug.enhanced ? [[Number(hash), plug.enhanced] as const] : [],
+  Object.entries(rolls.plugs as Record<string, { enhanced?: { hash: number } }>).flatMap(
+    ([hash, plug]) => (plug.enhanced ? [[Number(hash), plug.enhanced.hash] as const] : []),
   ),
 )
 const toBase = new Map([...toEnhanced].map(([base, enhanced]) => [enhanced, base]))

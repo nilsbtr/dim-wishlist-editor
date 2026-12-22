@@ -27,10 +27,22 @@ function perks(hash: number) {
   )
 }
 
-const shown = (hash: number, chosen: number[][] = []) =>
+const shown = (hash: number, chosen: number[][] = [], isEnhanced = false) =>
   Object.fromEntries(
-    previewStats(rolls, rolls.weapons[hash]!, chosen).map(({ name, low }) => [name, low]),
+    previewStats(rolls, rolls.weapons[hash]!, chosen, () => isEnhanced).map(({ name, low }) => [
+      name,
+      low,
+    ]),
   )
+
+/** Labels of the columns with perks that this weapon can have as enhanced versions. */
+const enhanceable = (hash: number) =>
+  rolls.weapons[hash]!.columns.filter(([, , pool]) =>
+    rolls.pools[pool]!.some(([, , canEnhance]) => canEnhance),
+  ).map(([, label]) => label)
+
+const plugNamed = (name: string) =>
+  Object.values(rolls.plugs).find((plug) => plug.name === name && plug.enhanced)!
 
 describe('reference weapons', () => {
   it('Ammit AR2 is craftable and has no shotgun barrel', () => {
@@ -100,6 +112,64 @@ describe('reference weapons', () => {
       expect(Object.keys(perks(weapon.hash)['Trait 1'] ?? perks(weapon.hash).Trait!)).not.toContain(
         'Transformative',
       )
+  })
+})
+
+describe('enhanced perks', () => {
+  it.each([
+    ['Bad Omens of 2018', 991314988, undefined, []],
+    ['Hawkmoon', 3856705927, undefined, []],
+    ['Long Arm of Heresy', 14929251, 'enhance', ['Trait 1', 'Trait 2']],
+    [
+      'Bad Omens with gear tiers',
+      1996201272,
+      'tier',
+      ['Launcher Barrel', 'Magazine', 'Trait 1', 'Trait 2', 'Origin Trait'],
+    ],
+    [
+      'Ammit AR2',
+      2119346509,
+      'shape',
+      ['Barrel', 'Magazine', 'Trait 1', 'Trait 2', 'Origin Trait'],
+    ],
+    // Raid Adepts get their traits by enhancing and the rest by reshaping.
+    [
+      'Fatebringer (Timelost)',
+      4219826183,
+      'enhance',
+      ['Barrel', 'Magazine', 'Trait 1', 'Trait 2', 'Origin Trait'],
+    ],
+    ['Edge of Action', 2535142413, 'shape', ['Haft', 'Magazine']],
+  ])('%s', (_, hash, upgrade, columns) => {
+    expect(rolls.weapons[hash]!.upgrade).toBe(upgrade)
+    expect(enhanceable(hash)).toEqual(columns)
+  })
+
+  it('have their own text and stats where those differ', () => {
+    const quickdraw = plugNamed('Quickdraw')
+    expect(quickdraw.stats).toBeUndefined()
+    expect(quickdraw.enhanced!.description).toContain('Reload is improved')
+    expect(plugNamed('Loss').enhanced).toEqual({ hash: expect.any(Number) })
+  })
+
+  it('count with their own stats instead of those of the perk', () => {
+    const [arrowhead, payload] = [839105230, 3038247973]
+    const [plain, enhanced] = [false, true].map((isEnhanced) =>
+      shown(4184168210, [[arrowhead], [payload]], isEnhanced),
+    )
+    expect(enhanced!['Handling']! - plain!['Handling']!).toBe(2)
+    expect(enhanced!['Reload Speed']! - plain!['Reload Speed']!).toBe(5)
+    expect(enhanced!['Range']).toBe(plain!['Range'])
+  })
+
+  it('no text shows the placeholder for an element symbol', () => {
+    const texts = Object.values(rolls.plugs).flatMap((plug) => [
+      plug.description,
+      plug.enhanced?.description,
+    ])
+    expect(texts.filter((text) => /\[(Arc|Solar|Void|Stasis|Strand)\]/.test(text ?? ''))).toEqual(
+      [],
+    )
   })
 })
 

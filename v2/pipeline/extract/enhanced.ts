@@ -1,3 +1,4 @@
+import type { Upgrade } from '../../src/domain/dataset.ts'
 import { categoryOf, type Item, type Manifest, nameOf, type PlugRow, tierOf } from '../manifest.ts'
 import { ENHANCED } from '../overrides.ts'
 import type { Problems } from '../problems.ts'
@@ -58,3 +59,41 @@ export function pairEnhanced(m: Manifest, weapons: Item[], problems: Problems) {
   }
 }
 export type Enhanced = ReturnType<typeof pairEnhanced>
+
+/**
+ * How a weapon's perks get enhanced, if at all. The game says so on the upgrades themselves:
+ * gear tier 2 enhances traits, tier 4 the parts and tier 5 the origin trait.
+ */
+export function upgradeOf(
+  m: Manifest,
+  weapon: Item,
+  recipe: Item | undefined,
+): Upgrade | undefined {
+  const kinds = new Set(
+    weapon
+      .sockets!.socketEntries.flatMap((socket) => m.SocketType[socket.socketTypeHash] ?? [])
+      .flatMap((type) => type.plugWhitelist.map((row) => row.categoryIdentifier)),
+  )
+  if (kinds.has('weapon_tiering.plugs.mods.enhancers')) return 'tier'
+  if (kinds.has('crafting.plugs.weapons.mods.enhancers')) return 'enhance'
+  return recipe && 'shape'
+}
+
+interface EnhancedPlace {
+  /** Plug category, such as `barrels`. */
+  kind: string
+  /** The enhanced version is in the pool. Shared pools have it for weapons that never get it. */
+  isListed: boolean
+  isInRecipe: boolean
+}
+
+/** Whether a copy of a weapon can really have the enhanced version of a perk. */
+export function canEnhance(
+  upgrade: Upgrade | undefined,
+  { kind, isListed, isInRecipe }: EnhancedPlace,
+) {
+  if (upgrade === 'tier') return isListed
+  // Enhancing a copy only changes its traits. Everything else has to be shaped.
+  if (upgrade === 'enhance' && kind === 'frames') return isListed
+  return upgrade !== undefined && isInRecipe
+}

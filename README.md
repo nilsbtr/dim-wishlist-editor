@@ -1,3 +1,5 @@
+<img src="public/icon-192.png" width="88" alt="">
+
 # DIM Wishlist Editor
 
 Create weapon wishlists for [Destiny Item Manager](https://destinyitemmanager.com) in the browser: pick the perks you want on a weapon, order them, mark rolls as good or trash, and load the result in DIM. Drop a random copy of a weapon to see what DIM will make of it.
@@ -22,20 +24,22 @@ pnpm install
 pnpm dev        # http://localhost:3100
 ```
 
-| Command           | What it does                                                                                       |
-| ----------------- | -------------------------------------------------------------------------------------------------- |
-| `pnpm check`      | Formatting, lint and types. `pnpm fix` repairs what it can                                         |
-| `pnpm test`       | Unit tests, including the dataset and DIM's own parser                                             |
-| `pnpm build`      | Production build                                                                                   |
-| `pnpm e2e`        | Browser tests against that build, on desktop and phone. A stand-in for GitHub runs along with them |
-| `pnpm data:fetch` | Downloads Bungie's manifest if there is a new one                                                  |
-| `pnpm data:build` | Builds and validates the weapon dataset                                                            |
+| Command            | What it does                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| `pnpm check`       | Formatting, lint and types. `pnpm fix` repairs what it can                                         |
+| `pnpm test`        | Unit tests, including the dataset and DIM's own parser                                             |
+| `pnpm build`       | Production build                                                                                   |
+| `pnpm e2e`         | Browser tests against that build, on desktop and phone. A stand-in for GitHub runs along with them |
+| `pnpm data:fetch`  | Downloads Bungie's manifest if there is a new one                                                  |
+| `pnpm data:build`  | Builds and validates the weapon dataset                                                            |
+| `pnpm brand:build` | Builds the icon files and the picture for shared links from the logo                               |
 
 ## Structure
 
 ```
 data/         generated weapon dataset, committed
 pipeline/     builds it from Bungie's manifest
+brand/        builds the icon files
 src/
   domain/     rolls, stats, search, test drops and DIM's file format, without any framework
   storage/    wishlists in IndexedDB, undo history
@@ -44,7 +48,7 @@ src/
   ui/         theme and shared components
   routes/     addresses
 e2e/          browser tests
-docs/         where the weapon data comes from, how stats are calculated, settings of the repository
+docs/         where the weapon data comes from, how stats are calculated, logo, settings of the repository
 ```
 
 ## Weapon data

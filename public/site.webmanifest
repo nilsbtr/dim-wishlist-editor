@@ -1,0 +1,14 @@
+{
+  "name": "DIM Wishlist Editor",
+  "short_name": "DIM Wishlist",
+  "description": "Create and edit weapon wishlists for Destiny Item Manager, right in your browser.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#171717",
+  "theme_color": "#171717",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

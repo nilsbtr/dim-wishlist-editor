@@ -22,6 +22,7 @@ import { cx } from '../../ui/classes.ts'
 import { PerkIcon, WeaponIcon } from '../../ui/game-icon.tsx'
 import { Backdrop, StatCard } from '../../ui/surfaces.tsx'
 import { armoryQuery } from '../armory/armory-query.ts'
+import { PageButtons } from '../shell/page-buttons.tsx'
 
 const ICONS = '/common/destiny2_content/icons'
 
@@ -52,7 +53,8 @@ export function HomePage() {
   return (
     <main className="relative isolate">
       <Backdrop />
-      <div className="mx-auto max-w-5xl px-6 pt-14 pb-16 max-sm:px-4 max-sm:pt-10">
+      <PageButtons className="absolute top-4 right-4 z-10 sm:right-5" />
+      <div className="mx-auto max-w-5xl px-6 pt-18 pb-16 max-sm:px-4">
         <div className="animate-rise text-center">
           <p className="inline-flex items-center gap-2 rounded-full border border-accent-ink/25 bg-accent/10 px-4 py-1.5 text-small font-medium text-accent-ink">
             <Sparkles size={16} aria-hidden />
@@ -95,8 +97,8 @@ export function HomePage() {
           <StatCard icon={FileText} tone="emerald" label="Your rolls" value={sum('rolls')} />
         </div>
 
-        <section aria-labelledby="how" className="mt-16 scroll-mt-20">
-          <h2 id="how" className="scroll-mt-24 font-serif text-title font-bold tracking-tight">
+        <section aria-labelledby="how" className="mt-16">
+          <h2 id="how" className="scroll-mt-8 font-serif text-title font-bold tracking-tight">
             How it works
           </h2>
           <ol className="mt-5 grid gap-4 md:grid-cols-3">

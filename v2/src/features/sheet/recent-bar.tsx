@@ -1,12 +1,10 @@
 import { Link } from '@tanstack/react-router'
-import { Search } from 'lucide-react'
 
 import type { Armory } from '../../domain/armory.ts'
 import { plural } from '../../domain/labels.ts'
 import type { Sheets } from '../../storage/session.ts'
 import { cx } from '../../ui/classes.ts'
 import { WeaponIcon } from '../../ui/game-icon.tsx'
-import { Kbd } from '../../ui/surfaces.tsx'
 
 interface RecentBarProps {
   armory: Armory
@@ -15,34 +13,23 @@ interface RecentBarProps {
   recent: number[]
   sheets: Sheets
   selected: number
-  onSearch: () => void
 }
 
 /**
  * Works like the tabs of a text editor, but takes care of itself: every weapon that gets edited
  * shows up on top, the oldest ones leave. A weapon that was only opened is there while it is open.
  */
-export function RecentBar({ armory, listId, recent, sheets, selected, onSearch }: RecentBarProps) {
+export function RecentBar({ armory, listId, recent, sheets, selected }: RecentBarProps) {
   const shown = recent.includes(selected) ? recent : [selected, ...recent]
   return (
     <nav
       aria-label="Recently edited weapons"
-      className="flex shrink-0 border-line/60 max-lg:items-center max-lg:gap-1.5 max-lg:overflow-x-auto max-lg:border-b max-lg:px-4 max-lg:py-2 max-lg:[scrollbar-width:none] lg:w-19 lg:flex-col lg:border-r lg:py-4 2xl:w-64 2xl:px-3"
+      className="flex shrink-0 border-line/60 max-lg:items-center max-lg:gap-1.5 max-lg:overflow-x-auto max-lg:border-b max-lg:px-3 max-lg:py-2 max-lg:[scrollbar-width:none] lg:w-19 lg:flex-col lg:border-r lg:py-3 2xl:w-64 2xl:px-3"
     >
-      <button
-        type="button"
-        onClick={onSearch}
-        title="Open another weapon"
-        className="group flex shrink-0 items-center gap-2.5 rounded-md text-small text-quiet transition-colors hover:text-ink max-2xl:size-11 max-2xl:justify-center max-2xl:border max-2xl:border-dashed max-2xl:hover:border-accent-ink max-2xl:hover:text-accent-ink lg:mx-auto 2xl:h-10 2xl:w-full 2xl:border 2xl:bg-ink/4 2xl:px-3 2xl:hover:border-ink/30"
-      >
-        <Search size={17} aria-hidden className="shrink-0" />
-        <span className="max-2xl:sr-only">Open a weapon</span>
-        <Kbd className="ml-auto max-2xl:hidden">/</Kbd>
-      </button>
-      <p className="px-1 pt-5 pb-2 text-note font-medium text-quiet max-2xl:hidden">
+      <p className="px-2 pt-1 pb-2 text-note font-medium text-quiet max-2xl:hidden">
         Recently edited
       </p>
-      <ul className="flex max-lg:gap-1.5 lg:min-h-0 lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:[scrollbar-width:none] max-2xl:lg:mt-3">
+      <ul className="flex max-lg:gap-1.5 lg:min-h-0 lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:[scrollbar-width:none]">
         {shown.map((hash) => {
           const weapon = armory.weapon(hash)
           if (!weapon) return null

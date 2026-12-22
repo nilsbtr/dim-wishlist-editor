@@ -1,29 +1,48 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
-import type { ReactNode } from 'react'
 
-const linkClass = 'truncate rounded-sm text-quiet transition-colors hover:text-ink'
+import { plural } from '../../domain/labels.ts'
+import type { Wishlist } from '../../storage/db.ts'
+import { cx } from '../../ui/classes.ts'
+
+const linkClass = 'block truncate rounded-sm text-quiet transition-colors hover:text-ink'
+
+const Separator = ({ className }: { className: string }) => (
+  <ChevronRight size={14} aria-hidden className={cx('shrink-0 text-quiet/70', className)} />
+)
 
 interface BreadcrumbsProps {
-  /** Set below a wishlist. Its link keeps the search, so the results are still there. */
-  list?: { id: string; name: string }
-  /** The page itself. */
-  children: ReactNode
+  list: Wishlist
+  /** Set on the page of a weapon. */
+  weapon?: string | undefined
 }
 
-export function Breadcrumbs({ list, children }: BreadcrumbsProps) {
+/** Where the player is. Small screens leave out what the back button already says. */
+export function Breadcrumbs({ list, weapon }: BreadcrumbsProps) {
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex min-w-0 items-center gap-1.5 text-small whitespace-nowrap">
-        <li className="shrink-0">
+        <li className="shrink-0 max-lg:hidden">
           <Link to="/lists" className={linkClass}>
             Wishlists
           </Link>
         </li>
-        <ChevronRight size={14} aria-hidden className="shrink-0 text-quiet/70" />
-        {list && (
+        <Separator className="max-lg:hidden" />
+        {weapon === undefined ? (
           <>
-            <li className="min-w-0 truncate">
+            <li aria-current="page" className="min-w-0">
+              <h1 title={list.description} className="truncate font-semibold">
+                {list.name}
+              </h1>
+            </li>
+            <li className="shrink-0 pl-1.5 text-note text-quiet max-[85rem]:hidden">
+              {plural(list.weapons, 'weapon')}, {plural(list.rolls, 'roll')}
+            </li>
+          </>
+        ) : (
+          <>
+            <li className="min-w-0">
+              {/* The search comes along, so its results are still there. */}
               <Link
                 to="/lists/$listId"
                 params={{ listId: list.id }}
@@ -33,15 +52,12 @@ export function Breadcrumbs({ list, children }: BreadcrumbsProps) {
                 {list.name}
               </Link>
             </li>
-            <ChevronRight size={14} aria-hidden className="shrink-0 text-quiet/70 max-sm:hidden" />
+            <Separator className="max-sm:hidden" />
+            <li aria-current="page" className="min-w-0 truncate font-semibold max-sm:hidden">
+              {weapon}
+            </li>
           </>
         )}
-        <li
-          aria-current="page"
-          className={list ? 'truncate font-medium max-sm:hidden' : 'truncate font-medium'}
-        >
-          {children}
-        </li>
       </ol>
     </nav>
   )

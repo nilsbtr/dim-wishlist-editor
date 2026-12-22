@@ -23,10 +23,16 @@ export const PerkTrigger = ({ option, ...props }: PerkTriggerProps) => (
 /** The one popup that all triggers share. */
 export function PerkDetails() {
   return (
-    <Tooltip.Root handle={details}>
+    // It may cover the rolls, so it leaves with the pointer instead of staying open under it.
+    <Tooltip.Root handle={details} disableHoverablePopup>
       {({ payload: option }) => (
         <Tooltip.Portal>
-          <Tooltip.Positioner side="right" align="center" sideOffset={8} className="z-40">
+          <Tooltip.Positioner
+            side="right"
+            align="center"
+            sideOffset={8}
+            className="pointer-events-none z-40"
+          >
             <Tooltip.Popup className={cx(popupClass, 'max-w-80 px-4 py-3 text-small')}>
               {option && (
                 <>

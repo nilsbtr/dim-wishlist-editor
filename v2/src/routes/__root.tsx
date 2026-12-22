@@ -10,7 +10,6 @@ import {
 import { Compass } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-import { AppHeader } from '#/features/shell/app-header.tsx'
 import { buttonClass } from '#/ui/button.tsx'
 import { EmptyState } from '#/ui/surfaces.tsx'
 import { themeScript } from '#/ui/theme-switch.tsx'
@@ -71,7 +70,6 @@ function Root() {
   const { queryClient } = Route.useRouteContext()
   return (
     <QueryClientProvider client={queryClient}>
-      <AppHeader />
       <Outlet />
     </QueryClientProvider>
   )

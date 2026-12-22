@@ -6,8 +6,10 @@ import type { Armory } from '../../domain/armory.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import type { WeaponSearch } from '../../domain/search.ts'
 import type { ListSession } from '../../storage/session.ts'
-import { Breadcrumbs } from '../shell/breadcrumbs.tsx'
-import { ListActions, SaveWarning } from '../shell/list-actions.tsx'
+import { cx } from '../../ui/classes.ts'
+import { fieldClass } from '../../ui/popup.ts'
+import { EditorBar } from '../shell/editor-bar.tsx'
+import { SearchBox } from '../shell/search-box.tsx'
 import { QuickOpen } from './quick-open.tsx'
 import { RecentBar } from './recent-bar.tsx'
 import { Versions } from './versions.tsx'
@@ -45,8 +47,34 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
   useHotkey('Mod+K', () => setSearching(true))
 
   return (
-    <div className="flex flex-col lg:h-[calc(100dvh-3.5rem-1px)]">
-      <SaveWarning session={session} />
+    <div className="flex min-h-dvh flex-col lg:h-dvh">
+      <EditorBar armory={armory} session={session} weapon={weapon} onStep={open}>
+        <SearchBox
+          hasText={query !== undefined}
+          onClear={() =>
+            void navigate({
+              to: '.',
+              search: (previous) => ({ ...previous, q: undefined }),
+              replace: true,
+            })
+          }
+          className="max-lg:[&>button+button]:hidden"
+        >
+          {/* It opens a field of its own, because the results need room. */}
+          <button
+            type="button"
+            aria-label={`Search weapons or perks${query ? `: ${query}` : ''}`}
+            onClick={() => setSearching(true)}
+            className={cx(
+              fieldClass,
+              'block h-9 cursor-text! truncate pr-9 pl-8.5 text-left max-lg:w-9 max-lg:cursor-pointer! max-lg:border-transparent max-lg:bg-transparent max-lg:px-0',
+              !query && 'text-quiet',
+            )}
+          >
+            <span className="max-lg:hidden">{query || 'Search weapons or perks'}</span>
+          </button>
+        </SearchBox>
+      </EditorBar>
       <div className="mx-auto flex min-h-0 w-full max-w-480 grow max-lg:flex-col">
         <RecentBar
           armory={armory}
@@ -54,13 +82,8 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
           recent={recent}
           sheets={sheets}
           selected={hash}
-          onSearch={() => setSearching(true)}
         />
-        <main className="flex min-h-0 min-w-0 grow flex-col gap-4 px-6 pt-3 pb-5 max-lg:pb-24 max-sm:px-4">
-          <div className="flex h-10 shrink-0 items-center justify-between gap-4">
-            <Breadcrumbs list={list}>{weapon.name}</Breadcrumbs>
-            <ListActions armory={armory} session={session} onStep={open} />
-          </div>
+        <main className="flex min-h-0 min-w-0 grow flex-col gap-3 p-4 max-lg:pb-24 max-sm:px-3">
           <WeaponCard armory={armory} weapon={weapon}>
             {versions.length > 0 && (
               <Versions
@@ -89,6 +112,7 @@ export function WeaponPage({ armory, search, session, weapon, query }: WeaponPag
         armory={armory}
         search={search}
         sheets={sheets}
+        initialQuery={query ?? ''}
         recent={recent.filter((other) => other !== hash)}
         onPick={(next, q) => {
           setSearching(false)

@@ -1,5 +1,5 @@
-import { useNavigate } from '@tanstack/react-router'
-import { FileText, FolderOpen, Layers, LayoutGrid, Plus, Target, Upload } from 'lucide-react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { FileText, FolderOpen, LayoutGrid, Plus, Target, Upload } from 'lucide-react'
 import { useState } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
@@ -7,7 +7,8 @@ import type { Wishlist } from '../../storage/db.ts'
 import { useOverview } from '../../storage/overview.ts'
 import { createList, deleteList, type ListSession, openSession } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
-import { Backdrop, Emblem, EmptyState, StatCard } from '../../ui/surfaces.tsx'
+import { Backdrop, EmptyState, StatCard } from '../../ui/surfaces.tsx'
+import { PageButtons } from '../shell/page-buttons.tsx'
 import { DeleteDialog } from './delete-dialog.tsx'
 import { DetailsDialog } from './details-dialog.tsx'
 import { ExportDialog } from './export-dialog.tsx'
@@ -54,18 +55,31 @@ export function ListsPage({ armory }: { armory: Armory }) {
   )
 
   return (
-    <main className="relative isolate min-h-[calc(100dvh-3.5rem)]">
+    <main className="relative isolate min-h-dvh">
       <Backdrop />
       <div className="mx-auto max-w-6xl px-6 py-10 max-sm:px-4 max-sm:py-7">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-5">
-          <div className="flex items-center gap-4">
-            <Emblem icon={Layers} />
-            <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-5">
+          <div className="flex min-w-0 flex-1 items-center gap-4 max-sm:gap-3">
+            <Link
+              to="/"
+              aria-label="Home"
+              title="Home"
+              className="group emblem grid size-12 shrink-0 place-items-center rounded-xl"
+            >
+              <span
+                aria-hidden
+                className="size-9 bg-on-accent transition-transform group-hover:rotate-12 [mask:url(/logo.svg)_center/contain_no-repeat]"
+              />
+            </Link>
+            <div className="min-w-0">
               <h1 className="font-serif text-page font-bold tracking-tight">Wishlists</h1>
-              <p className="text-quiet">Your collections of weapon rolls</p>
+              <p className="text-quiet max-sm:hidden">Your collections of weapon rolls</p>
             </div>
           </div>
-          <div className="flex gap-2.5">{actions}</div>
+          <div className="flex gap-2.5 max-sm:order-last max-sm:w-full max-sm:*:flex-1 max-sm:*:justify-center">
+            {actions}
+          </div>
+          <PageButtons className="max-sm:-mr-2 sm:border-l sm:pl-2.5" />
         </div>
 
         {lists?.length === 0 && (

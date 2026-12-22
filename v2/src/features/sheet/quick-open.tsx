@@ -20,6 +20,8 @@ interface QuickOpenProps {
   armory: Armory
   search: WeaponSearch
   sheets: Sheets
+  /** The search that is already active, so its other results are one click away. */
+  initialQuery: string
   /** Shown before anything is typed. */
   recent: number[]
   onPick: (weapon: number, query: string) => void
@@ -31,7 +33,7 @@ export function QuickOpen({ open, onOpenChange, ...props }: QuickOpenProps) {
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className={backdropClass} />
-        <Dialog.Popup className="fixed inset-x-4 top-[12dvh] z-50 mx-auto max-w-xl overflow-hidden rounded-xl border bg-ground shadow-float transition duration-150 outline-none data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0">
+        <Dialog.Popup className="fixed inset-x-3 top-1.5 z-50 mx-auto max-w-xl origin-top overflow-hidden rounded-xl border bg-ground shadow-float transition duration-150 outline-none data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0">
           <Dialog.Title className="sr-only">Open a weapon</Dialog.Title>
           <Results {...props} />
         </Dialog.Popup>
@@ -42,8 +44,8 @@ export function QuickOpen({ open, onOpenChange, ...props }: QuickOpenProps) {
 
 type ResultsProps = Omit<QuickOpenProps, 'open' | 'onOpenChange'>
 
-function Results({ armory, search, sheets, recent, onPick }: ResultsProps) {
-  const [query, setQuery] = useState('')
+function Results({ armory, search, sheets, initialQuery, recent, onPick }: ResultsProps) {
+  const [query, setQuery] = useState(initialQuery)
   const wanted = useDeferredValue(query)
   const hits: WeaponHit[] = wanted.trim()
     ? search.find(wanted).slice(0, LIMIT)
@@ -67,12 +69,13 @@ function Results({ armory, search, sheets, recent, onPick }: ResultsProps) {
         <Search
           size={18}
           aria-hidden
-          className="absolute top-1/2 left-4.5 -translate-y-1/2 text-accent-ink"
+          className="absolute top-1/2 left-4 -translate-y-1/2 text-accent-ink"
         />
         <Autocomplete.Input
           aria-label="Search weapons or perks"
           placeholder="Weapon, type or perks"
-          className="h-14 w-full bg-transparent pr-4 pl-12 outline-none"
+          onFocus={({ currentTarget }) => currentTarget.select()}
+          className="h-12 w-full bg-transparent pr-4 pl-11 outline-none"
         />
       </div>
       <Autocomplete.Empty>

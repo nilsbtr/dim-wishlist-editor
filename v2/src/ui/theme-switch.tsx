@@ -8,19 +8,20 @@ const KEY = 'theme'
 export const themeScript = `try{const t=localStorage.getItem('${KEY}');if(t)document.documentElement.dataset.theme=t}catch{}`
 
 /** The app is dark until the player asks for the light theme. */
+export function toggleTheme() {
+  const { dataset } = document.documentElement
+  dataset.theme = dataset.theme === 'light' ? 'dark' : 'light'
+  localStorage.setItem(KEY, dataset.theme)
+}
+
 export function ThemeSwitch() {
-  const toggle = () => {
-    const { dataset } = document.documentElement
-    dataset.theme = dataset.theme === 'light' ? 'dark' : 'light'
-    localStorage.setItem(KEY, dataset.theme)
-  }
   return (
     <Button
       look="icon"
       size="small"
       aria-label="Switch between light and dark"
       title="Switch between light and dark"
-      onClick={toggle}
+      onClick={toggleTheme}
     >
       <Sun size={17} className="hidden dark:block" />
       <Moon size={17} className="dark:hidden" />

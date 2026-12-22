@@ -12,13 +12,6 @@ export const Backdrop = () => (
   </div>
 )
 
-/** The amber square with the icon of a page. */
-export const Emblem = ({ icon: Icon, className }: { icon: LucideIcon; className?: string }) => (
-  <span className={cx('emblem grid size-12 shrink-0 place-items-center rounded-xl', className)}>
-    <Icon size={24} aria-hidden />
-  </span>
-)
-
 interface StatCardProps {
   icon: LucideIcon
   tone: 'amber' | 'blue' | 'emerald'

@@ -113,6 +113,17 @@ test('picking perks builds rolls that are still there after a reload', async ({ 
   await expect(page.getByRole('button', { name: 'Roll 2, trash' })).toBeVisible()
 })
 
+test('the explanation of a perk never blocks the rolls beside it', async ({ page }, {
+  project,
+}) => {
+  test.skip(project.name === 'phone', 'Phones have no pointer that hovers')
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await perk(page, 'Trait 2', 'Firefly').click()
+  await expect(page.getByText('Can be enhanced.')).toBeVisible()
+  await page.getByRole('button', { name: 'PvE', exact: true }).click({ timeout: 2000 })
+  await expect(page.getByText('Can be enhanced.')).toBeHidden()
+})
+
 test('undo and redo go through every step', async ({ page }) => {
   await openWeapon(page, 'Fatebringer', 'Fatebringer')
   const [osmosis, keepAway] = ['Osmosis', 'Keep Away'].map((name) => perk(page, 'Trait 1', name))
@@ -209,7 +220,7 @@ test('the export contains good and trash rolls', async ({ page }) => {
 test('edited weapons collect themselves in the bar', async ({ page }) => {
   await openWeapon(page, 'Gjallarhorn', 'Gjallarhorn')
   const open = async (name: string) => {
-    await page.getByRole('button', { name: 'Open a weapon' }).click()
+    await page.getByRole('button', { name: /^Search weapons or perks/ }).click()
     await page.getByRole('combobox', { name: 'Search weapons or perks' }).fill(name)
     await page.getByRole('option', { name }).first().click()
     await expect(page.getByRole('heading', { level: 1 })).toContainText(name)
@@ -273,7 +284,8 @@ test('a wishlist can be renamed, exported, deleted and imported again', async ({
   await pick(page, 'Trait 1', 'Osmosis')
   const backup = await exportList(page, 'Backup')
 
-  await page.getByRole('link', { name: 'Wishlists' }).first().click()
+  await page.getByRole('link', { name: 'Back to My wishlist' }).click()
+  await page.getByRole('link', { name: 'Back to your wishlists' }).click()
   const card = page.getByRole('article')
   await expect(card).toContainText('1 roll')
   await card.getByRole('button', { name: 'Actions for My wishlist' }).click()
@@ -326,6 +338,35 @@ test('everything works with the keyboard', async ({ page }, { project }) => {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Gjallarhorn')
   await recent(page).filter({ hasText: 'Fatebringer' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Fatebringer')
+
+  await page.keyboard.press('?')
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'Back to My wishlist' }).click()
+  await page.keyboard.press('/')
+  await page.keyboard.type('hand cannon')
+  await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'false')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('[data-index="0"]')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('[data-index="1"]')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/weapons\/\d+\?q=hand/)
+})
+
+test('the bar shows the active search and links to the open weapon', async ({ page }) => {
+  await openWeapon(page, 'timelost explosive payload + firefly', 'Fatebringer (Timelost)')
+  const links = page.getByRole('link', { name: 'light.gg' })
+  if (!(await links.isVisible())) await page.getByRole('button', { name: 'More' }).click()
+  const site = links.or(page.getByRole('menuitem', { name: 'light.gg' }))
+  await expect(site).toHaveAttribute('href', /\/db\/items\/\d+\/$/)
+  await page.keyboard.press('Escape')
+
+  const search = page.getByRole('button', { name: /^Search weapons or perks/ })
+  await expect(search).toHaveAccessibleName(/explosive payload \+ firefly$/)
+  await search.click()
+  const field = page.getByRole('combobox', { name: 'Search weapons or perks' })
+  await expect(field).toHaveValue('timelost explosive payload + firefly')
 })
 
 test('unknown addresses say so', async ({ page }) => {

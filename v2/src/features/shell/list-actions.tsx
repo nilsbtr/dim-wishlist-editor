@@ -1,4 +1,4 @@
-import { useHotkey } from '@tanstack/react-hotkeys'
+import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { Download, Redo2, Undo2 } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 
@@ -8,18 +8,14 @@ import { Button } from '../../ui/button.tsx'
 import { Hint } from '../../ui/hint.tsx'
 import { ExportDialog } from '../lists/export-dialog.tsx'
 
-interface ListActionsProps {
-  armory: Armory
+interface UndoRedoProps {
   session: ListSession
   /** Called with the weapon that an undone or repeated step belongs to. */
-  onStep?: (weapon: number) => void
+  onStep?: ((weapon: number) => void) | undefined
 }
 
-/** Undo, redo and export, on every page of a wishlist. */
-export function ListActions({ armory, session, onStep }: ListActionsProps) {
+export function UndoRedo({ session, onStep }: UndoRedoProps) {
   const { canUndo, canRedo } = useSyncExternalStore(session.subscribe, session.getState)
-  const [exporting, setExporting] = useState(false)
-
   const step = (weapon: number | undefined) => {
     if (weapon !== undefined) onStep?.(weapon)
   }
@@ -29,33 +25,36 @@ export function ListActions({ armory, session, onStep }: ListActionsProps) {
   useHotkey('Mod+Shift+Z', redo, { ignoreInputs: true })
 
   return (
-    <div className="flex shrink-0 items-center gap-1">
-      <Hint text="Undo">
+    <>
+      <Hint text={`Undo (${formatForDisplay('Mod+Z')})`}>
         <Button look="icon" size="small" aria-label="Undo" disabled={!canUndo} onClick={undo}>
           <Undo2 size={17} />
         </Button>
       </Hint>
-      <Hint text="Redo">
+      <Hint text={`Redo (${formatForDisplay('Mod+Shift+Z')})`}>
         <Button look="icon" size="small" aria-label="Redo" disabled={!canRedo} onClick={redo}>
           <Redo2 size={17} />
         </Button>
       </Hint>
+    </>
+  )
+}
+
+export function ExportButton({ armory, session }: { armory: Armory; session: ListSession }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
       <Button
         look="primary"
         size="small"
-        className="ml-1.5 max-sm:px-2.5"
-        onClick={() => setExporting(true)}
+        className="mx-1.5 max-sm:mx-0.5 max-sm:px-2.5"
+        onClick={() => setOpen(true)}
       >
         <Download size={16} />
         <span className="max-sm:sr-only">Export</span>
       </Button>
-      <ExportDialog
-        open={exporting}
-        onOpenChange={setExporting}
-        armory={armory}
-        session={session}
-      />
-    </div>
+      <ExportDialog open={open} onOpenChange={setOpen} armory={armory} session={session} />
+    </>
   )
 }
 
@@ -66,7 +65,7 @@ export function SaveWarning({ session }: { session: ListSession }) {
   return (
     <p
       role="alert"
-      className="border-b border-trash/40 bg-trash/12 px-6 py-2 text-small text-trash"
+      className="border-b border-trash/40 bg-[color-mix(in_oklab,var(--trash)_12%,var(--ground))] px-6 py-2 text-small text-trash"
     >
       Your browser could not save the last change. Export a copy to be safe.
     </p>

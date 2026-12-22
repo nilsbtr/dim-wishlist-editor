@@ -11,17 +11,19 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  TriangleAlert,
 } from 'lucide-react'
 
 import type { PerkColumn, PerkOption } from '../../domain/armory.ts'
 import { chosenColumns, chosenOptions, countLines, describeRoll } from '../../domain/roll.ts'
 import type { Roll } from '../../storage/db.ts'
+import { Badge } from '../../ui/badge.tsx'
 import { Button, buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
-import { PerkLamp } from '../../ui/game-icon.tsx'
+import { PerkIcon } from '../../ui/game-icon.tsx'
 import { menuItemClass, popupClass } from '../../ui/popup.ts'
-import { lampLook, Rank } from './board.tsx'
-import { RollForm, VerdictSwitch } from './roll-form.tsx'
+import { iconLook, Rank } from './board.tsx'
+import { RollForm, USAGES, VerdictSwitch } from './roll-form.tsx'
 import { passedMiddle, sortableKind } from './sorting.ts'
 import type { RollEditor } from './use-roll-editor.ts'
 
@@ -47,13 +49,13 @@ export function RollList({ editor }: { editor: RollEditor }) {
       {active ? (
         <Button
           look="outline"
-          className="mt-2 w-full justify-center border-dashed"
+          className="mt-2.5 w-full justify-center border-dashed hover:border-accent-ink hover:text-accent-ink"
           onClick={startNew}
         >
           <Plus size={17} /> Add roll
         </Button>
       ) : (
-        <div className="mt-2 rounded-lg border border-dashed border-light px-4 py-4">
+        <div className="mt-2.5 rounded-lg border border-dashed border-accent-ink/70 bg-accent/7 px-4 py-4">
           <p className="font-semibold">
             {rolls.length > 0 ? `Roll ${rolls.length + 1}` : 'Your first roll'}
           </p>
@@ -70,7 +72,7 @@ export function RollList({ editor }: { editor: RollEditor }) {
 const ROLL = 'roll'
 const perkType = (socket: number) => `perk${socket}`
 
-const numberClass = 'text-title font-extrabold font-stretch-expanded'
+const numberClass = 'w-4 text-center text-lead font-bold'
 
 interface RollCardProps {
   editor: RollEditor
@@ -97,9 +99,10 @@ function RollCard({ editor, roll, index }: RollCardProps) {
     <li
       ref={ref}
       className={cx(
-        'relative rounded-lg transition-shadow [--lamp-gap:var(--raised)]',
-        isActive && 'bg-raised shadow-[0_0_0_1.5px_var(--light)]',
-        !isActive && (isDragging ? 'bg-raised shadow-float' : 'bg-ink/5 hover:bg-ink/9'),
+        'relative rounded-lg border bg-well transition-[border-color,background-color]',
+        isActive && 'border-accent-ink/75',
+        !isActive && !isDragging && 'hover:border-ink/30 hover:bg-ink/6',
+        isDragging && 'shadow-float',
       )}
     >
       <div className="flex items-center pr-1">
@@ -121,13 +124,19 @@ function RollCard({ editor, roll, index }: RollCardProps) {
             type="button"
             aria-label={`Roll ${number}, ${roll.verdict} ${roll.usage}: ${describeRoll(armory, weapon.hash, roll.perks)}`}
             onClick={() => select(roll.id)}
-            className="flex h-12 min-w-0 grow items-center gap-3 text-left after:absolute after:inset-0 after:rounded-lg"
+            className="flex h-12 min-w-0 grow items-center gap-3 text-left after:absolute after:inset-0 after:rounded-lg outline-none focus-visible:after:outline-2 focus-visible:after:outline-accent-ink"
           >
             <span className={numberClass}>{number}</span>
-            <Thumb size={17} className={cx(roll.verdict === 'trash' && 'text-trash')} />
-            <span className="truncate font-semibold">
-              {roll.usage || (roll.verdict === 'good' ? 'Good' : 'Trash')}
-            </span>
+            <Thumb size={17} className={roll.verdict === 'good' ? 'text-good' : 'text-trash'} />
+            {roll.usage ? (
+              <Badge tone={USAGES.includes(roll.usage) ? roll.usage : undefined}>
+                {roll.usage}
+              </Badge>
+            ) : (
+              <span className="text-small font-medium">
+                {roll.verdict === 'good' ? 'Good' : 'Trash'}
+              </span>
+            )}
           </button>
         )}
         <RollMenu editor={editor} roll={roll} index={index} count={rolls.length} />
@@ -143,7 +152,8 @@ function RollCard({ editor, roll, index }: RollCardProps) {
       )}
 
       {hiddenBy > 0 && (
-        <p className="px-3 pb-3 text-note text-pretty text-quiet">
+        <p className="flex gap-2 px-3 pb-3 text-note text-pretty text-accent-ink">
+          <TriangleAlert size={15} aria-hidden className="mt-0.5 shrink-0" />
           DIM never shows this roll, because roll {hiddenBy} comes first and covers the same drops.
         </p>
       )}
@@ -177,9 +187,15 @@ function PerkLine({ columns, roll }: { columns: PerkColumn[]; roll: Roll }) {
     <div className="flex flex-wrap gap-x-3 gap-y-1.5 px-3 pb-3">
       {picks.length === 0 && <span className="text-small text-quiet">Any copy</span>}
       {picks.map(({ column, options }) => (
-        <span key={column.socket} className="flex -space-x-2">
+        <span key={column.socket} className="flex -space-x-1.5">
           {options.map((option) => (
-            <PerkLamp key={option.name} plug={option.plug} size="small" {...lampLook(column)} />
+            <PerkIcon
+              key={option.name}
+              plug={option.plug}
+              size="small"
+              className="outline-2 outline-well"
+              {...iconLook(column)}
+            />
           ))}
         </span>
       ))}
@@ -197,13 +213,13 @@ function ChosenPerks({ editor, roll }: { editor: RollEditor; roll: Roll }) {
     <div>
       <dl className="flex flex-col gap-2">
         {picks.map(({ column, options }) => (
-          <div key={column.socket} className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
-            <dt className="text-small leading-4.5 text-quiet font-stretch-90%">{column.label}</dt>
+          <div key={column.socket} className="grid grid-cols-[5.25rem_1fr] items-center gap-2">
+            <dt className="text-note text-quiet">{column.label}</dt>
             <dd className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-2.5">
               {options.length === 1 ? (
                 <>
-                  <PerkLamp plug={options[0]!.plug} lit size="medium" {...lampLook(column)} />
-                  <span className="min-w-0 truncate text-small font-semibold font-stretch-90%">
+                  <PerkIcon plug={options[0]!.plug} lit size="medium" {...iconLook(column)} />
+                  <span className="min-w-0 truncate text-small font-medium">
                     {options[0]!.name}
                   </span>
                 </>
@@ -217,9 +233,8 @@ function ChosenPerks({ editor, roll }: { editor: RollEditor; roll: Roll }) {
         ))}
       </dl>
       {lines > 1 && (
-        <p className="mt-3 text-note text-pretty text-quiet">
-          {lines} combinations. If a drop has several of these, DIM marks the lowest number. Drag to
-          reorder.
+        <p className="mt-2.5 text-note text-pretty text-quiet">
+          {lines} combinations. Drag favourites to the front.
         </p>
       )}
     </div>
@@ -247,7 +262,7 @@ function SortablePerk({ column, option, index }: SortablePerkProps) {
       aria-label={`${option.name}, choice ${index + 1}. Drag to reorder.`}
       className="relative flex cursor-grab touch-none rounded-full"
     >
-      <PerkLamp plug={option.plug} lit size="medium" {...lampLook(column)} />
+      <PerkIcon plug={option.plug} lit size="medium" {...iconLook(column)} />
       <Rank>{index + 1}</Rank>
     </button>
   )
@@ -264,8 +279,8 @@ function RollMenu({ editor, roll, index, count }: RollCardProps & { count: numbe
         <Ellipsis size={18} />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner align="end" sideOffset={2} className="z-40">
-          <Menu.Popup className={cx(popupClass, 'min-w-44 py-1.5')}>
+        <Menu.Positioner align="end" sideOffset={2} className="z-60">
+          <Menu.Popup className={cx(popupClass, 'min-w-44 py-1')}>
             <Menu.Item className={menuItemClass} onClick={() => duplicate(roll)}>
               <CopyPlus size={16} /> Duplicate
             </Menu.Item>
@@ -283,7 +298,8 @@ function RollMenu({ editor, roll, index, count }: RollCardProps & { count: numbe
             >
               <ArrowDown size={16} /> Move down
             </Menu.Item>
-            <Menu.Item className={menuItemClass} onClick={() => remove(roll)}>
+            <Menu.Separator className="my-1 h-px bg-line" />
+            <Menu.Item className={cx(menuItemClass, 'text-trash')} onClick={() => remove(roll)}>
               <Trash2 size={16} /> Delete
             </Menu.Item>
           </Menu.Popup>

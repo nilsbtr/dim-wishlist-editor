@@ -1,20 +1,22 @@
 import type { StatPreview } from '../../domain/stats.ts'
 import { cx } from '../../ui/classes.ts'
 
-/** What the open roll does to the weapon. Gains are lit, losses leave an empty outline. */
+/** What the open roll does to the weapon. Gains are green, losses are red. */
 export function Stats({ stats }: { stats: StatPreview[] }) {
   const bars = stats.filter(({ numeric }) => !numeric)
   const numbers = stats.filter(({ numeric }) => numeric)
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-note">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-note">
       {[...bars, ...numbers].map((stat) => (
         <div key={stat.hash}>
           <div className="flex justify-between gap-2">
-            <dt className="truncate text-quiet font-stretch-80%">{stat.name}</dt>
+            <dt className="truncate text-quiet" title={stat.name}>
+              {SHORT[stat.name] ?? stat.name}
+            </dt>
             <Value {...stat} />
           </div>
           {!stat.numeric && (
-            <dd aria-hidden className="relative mt-0.5 h-1 bg-ink/12">
+            <dd aria-hidden className="relative mt-0.5 h-1 overflow-hidden rounded-full bg-ink/10">
               <Bar {...stat} />
             </dd>
           )}
@@ -24,6 +26,13 @@ export function Stats({ stats }: { stats: StatPreview[] }) {
   )
 }
 
+/** Names that do not fit beside their value. */
+const SHORT: Record<string, string> = {
+  'Airborne Effectiveness': 'Airborne',
+  'Recoil Direction': 'Recoil',
+  'Rounds Per Minute': 'RPM',
+}
+
 const percent = (value: number) => `${Math.min(Math.max(value, 0), 100)}%`
 
 function Bar({ base, low, high }: StatPreview) {
@@ -31,13 +40,13 @@ function Bar({ base, low, high }: StatPreview) {
   const kept = Math.min(base, low)
   return (
     <>
-      <span className={cx(piece, 'left-0 bg-ink/70')} style={{ width: percent(kept) }} />
+      <span className={cx(piece, 'left-0 bg-ink/65')} style={{ width: percent(kept) }} />
       <span
-        className={cx(piece, 'border border-ink/50')}
+        className={cx(piece, 'bg-trash')}
         style={{ left: percent(kept), width: percent(base - kept) }}
       />
       <span
-        className={cx(piece, 'bg-light shadow-[0_0_10px_var(--light)]')}
+        className={cx(piece, 'bg-good')}
         style={{ left: percent(base), width: percent(high - base) }}
       />
     </>
@@ -45,9 +54,10 @@ function Bar({ base, low, high }: StatPreview) {
 }
 
 function Value({ base, low, high, conditional }: StatPreview) {
-  const changed = low !== base || high !== base
+  const [loses, gains] = [low < base, high > base]
+  const tone = loses && gains ? 'text-accent-ink' : loses ? 'text-trash' : gains && 'text-good'
   return (
-    <dd className={cx('whitespace-nowrap', changed && 'font-bold text-light')}>
+    <dd className={cx('font-medium whitespace-nowrap tabular-nums', tone)}>
       {low === high ? low : `${low}–${high}`}
       {conditional && (
         <abbr title="A chosen perk also changes this under some condition" className="no-underline">

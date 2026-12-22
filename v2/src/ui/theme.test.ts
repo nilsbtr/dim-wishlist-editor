@@ -5,42 +5,21 @@ import { expect, it } from 'vite-plus/test'
 const css = readFileSync(new URL('theme.css', import.meta.url), 'utf8')
 
 type Oklch = [lightness: number, chroma: number, hue: number]
-interface Atmosphere {
-  hue: number
-  tint: number
-  glows: [light: Oklch, dark: Oklch]
-}
 
-const numbers = (text: string) => text.match(/[\d.]+/g)!.map(Number) as Oklch
-
-/** The hue, tint and light of every element, as written in the stylesheet. */
-const ATMOSPHERES = [
-  ...css.matchAll(
-    /([^{}]+)\{\s*--hue: ([\d.]+);\s*--tint: ([\d.]+);\s*--glow-dark: (.+);\s*--glow-light: (.+);\s*\}/g,
-  ),
-].map(([, selector, hue, tint, dark, light]) => {
-  const name = /data-(?:element|verdict)='(\w+)'/.exec(selector!)?.[1] ?? 'Kinetic'
-  const glows: Atmosphere['glows'] = [numbers(light!), numbers(dark!)]
-  return [name, { hue: Number(hue), tint: Number(tint), glows }] as const
-})
-
-/** All colors that are mixed from an atmosphere, as [light, dark]. */
-const TOKENS = new Map(
-  [
-    ...css.matchAll(
-      /--([\w-]+): light-dark\(\s*(oklch\((?:[^()]|\([^()]*(?:\([^()]*\)[^()]*)*\))*\)),\s*(oklch\((?:[^()]|\([^()]*(?:\([^()]*\)[^()]*)*\))*\))\s*\)/g,
-    ),
-  ].map(([, name, light, dark]) => [name!, [light!, dark!]]),
-)
-
-function resolve(name: string, { hue, tint, glows }: Atmosphere, theme: number): Oklch {
-  if (name === 'light') return glows[theme]!
-  const text = TOKENS.get(name)![theme]!
-  const scaled = text.replaceAll(/calc\(var\(--tint\) \* ([\d.]+)\)/g, (_, factor) =>
-    String(tint * Number(factor)),
+const COLOR = String.raw`oklch\(([\d.]+ [\d.]+ [\d.]+)\)`
+const parse = (text: string) => text.split(' ').map(Number) as Oklch
+const pairs = (pattern: RegExp) =>
+  [...css.matchAll(pattern)].map(
+    ([, name, light, dark]) => [name!, [parse(light!), parse(dark!)]] as const,
   )
-  return numbers(scaled.replace('var(--tint)', String(tint)).replace('var(--hue)', String(hue)))
-}
+
+/** Every color as [light, dark]. */
+const TOKENS = new Map(
+  pairs(new RegExp(String.raw`--([\w-]+): light-dark\(${COLOR}, ${COLOR}\);`, 'g')),
+)
+const TONES = pairs(
+  new RegExp(String.raw`\[data-tone='(\w+)'\] \{\s*--tone: light-dark\(${COLOR}, ${COLOR}\);`, 'g'),
+)
 
 function luminance([lightness, chroma, hue]: Oklch) {
   const angle = (hue * Math.PI) / 180
@@ -56,37 +35,39 @@ function luminance([lightness, chroma, hue]: Oklch) {
   )
 }
 
-const THEMES = ['light', 'dark']
-const PAIRS: [text: string, surfaces: string[], minimum: number][] = [
-  ['ink', ['ground', 'deep', 'raised'], 7],
-  ['quiet', ['ground', 'deep', 'raised'], 4.5],
-  ['light', ['ground', 'deep', 'raised'], 4.5],
-  ['trash', ['ground', 'deep', 'raised'], 4.5],
-  ['enhanced', ['raised'], 4.5],
-  ['on-light', ['light'], 4.5],
-]
+function contrast(a: Oklch, b: Oklch) {
+  const [low, high] = [luminance(a), luminance(b)].toSorted((x, y) => x - y)
+  return (high! + 0.05) / (low! + 0.05)
+}
 
-it('knows every element', () => {
-  expect(ATMOSPHERES.map(([name]) => name)).toEqual([
-    'Kinetic',
-    'Arc',
-    'Solar',
-    'Void',
-    'Stasis',
-    'Strand',
-    'trash',
-  ])
-  expect(TOKENS.size).toBe(10)
+const THEMES = ['light', 'dark']
+const SURFACES = ['ground', 'well', 'card']
+
+it.each([
+  ['ink', SURFACES, 7],
+  ['quiet', SURFACES, 4.5],
+  ['accent-ink', SURFACES, 4.5],
+  ['good', SURFACES, 4.5],
+  ['trash', SURFACES, 4.5],
+  ['on-accent', ['accent'], 7],
+  // Bright buttons for deleting carry the page color as text.
+  ['ground', ['trash'], 4.5],
+])('%s is easy to read', (text, surfaces, minimum) => {
+  for (const [theme, name] of THEMES.entries())
+    for (const surface of surfaces)
+      expect(
+        contrast(TOKENS.get(text)![theme]!, TOKENS.get(surface)![theme]!),
+        `${text} on ${surface}, ${name}`,
+      ).toBeGreaterThanOrEqual(minimum)
 })
 
-it.each(ATMOSPHERES)('%s keeps everything easy to read', (_, atmosphere) => {
-  for (const [theme, themeName] of THEMES.entries())
-    for (const [text, surfaces, minimum] of PAIRS)
-      for (const surface of surfaces) {
-        const [low, high] = [text, surface]
-          .map((name) => luminance(resolve(name, atmosphere, theme)))
-          .toSorted((a, b) => a - b)
-        const contrast = (high! + 0.05) / (low! + 0.05)
-        expect(contrast, `${text} on ${surface}, ${themeName}`).toBeGreaterThanOrEqual(minimum)
-      }
+it('keeps the colors of the game easy to read', () => {
+  expect(TONES).toHaveLength(19)
+  for (const [tone, colors] of TONES)
+    for (const [theme, name] of THEMES.entries())
+      for (const surface of SURFACES)
+        expect(
+          contrast(colors[theme]!, TOKENS.get(surface)![theme]!),
+          `${tone} on ${surface}, ${name}`,
+        ).toBeGreaterThanOrEqual(4.5)
 })

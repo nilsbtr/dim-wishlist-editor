@@ -23,6 +23,7 @@ interface Change {
 
 const MERGE_MS = 1500
 const HISTORY = 200
+const RECENT = 12
 
 export const createRoll = (content: Partial<RollContent> = {}): Roll => ({
   id: crypto.randomUUID(),
@@ -113,7 +114,11 @@ export class ListSession {
     for (const [weapon, rolls] of changes)
       if (rolls.length > 0) sheets.set(weapon, rolls)
       else sheets.delete(weapon)
-    this.#commit(this.#state.list, sheets, [...changes.keys()])
+    const { list } = this.#state
+    const edited = [...changes.keys()].filter((weapon) => sheets.has(weapon))
+    const others = (list.recent ?? []).filter((weapon) => !changes.has(weapon))
+    const recent = [...edited, ...others].slice(0, RECENT)
+    this.#commit({ ...list, recent }, sheets, [...changes.keys()])
   }
 
   #commit(details: Wishlist, sheets: Sheets, changed: number[]) {
@@ -182,6 +187,15 @@ export async function openSession(id: string) {
   const opened = await session
   if (!opened) sessions.delete(id)
   return opened
+}
+
+/** Deletes a wishlist and all of its rolls. There is no way back. */
+export async function deleteList(id: string) {
+  sessions.delete(id)
+  await db.transaction('rw', db.lists, db.sheets, async () => {
+    await db.lists.delete(id)
+    await db.sheets.where('list').equals(id).delete()
+  })
 }
 
 export async function createList(

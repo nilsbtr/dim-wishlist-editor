@@ -1,12 +1,5 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 
-export const Route = createFileRoute('/')({ component: Landing })
+import { HomePage } from '#/features/home/home-page.tsx'
 
-function Landing() {
-  return (
-    <main>
-      <h1>Tell DIM which rolls to keep.</h1>
-      <Link to="/lists">Your wishlists</Link>
-    </main>
-  )
-}
+export const Route = createFileRoute('/')({ component: HomePage })

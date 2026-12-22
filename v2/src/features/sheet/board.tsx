@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 
 import type { PerkColumn, PerkOption } from '../../domain/armory.ts'
@@ -5,11 +6,11 @@ import { plural, sharedStatus, STATUS_LABELS } from '../../domain/labels.ts'
 import { chosenOptions, isChosen } from '../../domain/roll.ts'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
-import { PerkLamp } from '../../ui/game-icon.tsx'
+import { PerkIcon } from '../../ui/game-icon.tsx'
 import { PerkTrigger } from './perk-details.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
-export const lampLook = ({ label }: PerkColumn) => ({
+export const iconLook = ({ label }: PerkColumn) => ({
   shape: label.startsWith('Catalyst') ? ('square' as const) : ('round' as const),
   picture: label === 'Intrinsic',
 })
@@ -24,8 +25,8 @@ interface BoardProps {
 export function Board({ editor, wanted }: BoardProps) {
   const { columns, perks, pick, setHovered } = editor
   const [showUnlikely, setShowUnlikely] = useState(false)
-  /** Lamps only flare up in answer to a click, not when another roll opens. */
-  const [flare, setFlare] = useState<string>()
+  /** Icons only pop in answer to a click, not when another roll opens. */
+  const [popped, setPopped] = useState<string>()
 
   const visible = columns.map((column) => ({
     ...column,
@@ -39,64 +40,76 @@ export function Board({ editor, wanted }: BoardProps) {
   return (
     <div data-board>
       <div
-        className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-[repeat(auto-fit,minmax(9.25rem,1fr))]"
+        className="grid grid-cols-1 items-start gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]"
         // On wide screens a few columns should not drift apart.
-        style={{ maxWidth: `${visible.length * 17}rem` }}
+        style={{ maxWidth: `${visible.length * 20}rem` }}
       >
         {visible.map((column) => {
           const picked = chosenOptions(column, perks)
           const status = sharedStatus(column)
           return (
-            <div
-              key={column.socket}
-              role="group"
-              aria-label={column.label}
-              data-column
-              className="@container min-w-0 max-sm:col-span-full max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3"
-            >
-              <p className="pb-2.5 text-small font-semibold max-sm:col-span-full">
-                {column.label}
-                {status && <span className="font-normal text-quiet"> {status.toLowerCase()}</span>}
-              </p>
-              {column.options.map((option) => {
-                const rank = picked.indexOf(option) + 1
-                const lit = rank > 0
-                const id = `${column.socket}-${option.name}`
-                const found = option.hashes.some((hash) => wanted.includes(hash))
-                return (
-                  <PerkTrigger
-                    key={option.name}
-                    option={option}
-                    aria-pressed={lit}
-                    onClick={() => {
-                      setFlare(lit ? undefined : id)
-                      pick(column.socket, option)
-                    }}
-                    onKeyDown={moveFocus}
-                    onPointerEnter={() => setHovered({ socket: column.socket, option })}
-                    onPointerLeave={() => setHovered(undefined)}
-                    className="group flex h-15 w-full items-center gap-2.5 @min-[13rem]:sm:h-17 @min-[13rem]:sm:gap-3 rounded-l-full text-left"
-                  >
-                    <span className={cx('relative flex', flare === id && 'animate-ignite')}>
-                      <PerkLamp
-                        plug={option.plug}
-                        lit={lit}
-                        {...lampLook(column)}
-                        unlikely={option.status === 'unlikely'}
-                        className="group-hover:brightness-125 @min-[13rem]:sm:size-14"
-                      />
-                      {picked.length > 1 && lit && <Rank>{rank}</Rank>}
-                    </span>
-                    <PerkName
+            <div key={column.socket} data-column className="min-w-0">
+              <div className="flex h-8 items-center justify-between gap-2 px-1 pb-1.5">
+                <p className="shrink-0 text-small font-semibold">{column.label}</p>
+                <span
+                  className={cx(
+                    'truncate rounded-full text-note leading-5.5 font-medium',
+                    picked.length > 0 ? 'bg-accent/14 px-2 text-accent-ink' : 'px-1 text-quiet',
+                  )}
+                >
+                  {picked.length || (status ?? 'Any')}
+                  {picked.length > 0 && (
+                    <span className={cx(column.label.length > 12 && 'sr-only')}> picked</span>
+                  )}
+                </span>
+              </div>
+              <div
+                role="group"
+                aria-label={column.label}
+                className="grid grid-cols-1 gap-0.5 rounded-lg border bg-well p-1.5 max-sm:grid-cols-2"
+              >
+                {column.options.map((option) => {
+                  const rank = picked.indexOf(option) + 1
+                  const lit = rank > 0
+                  const id = `${column.socket}-${option.name}`
+                  return (
+                    <PerkTrigger
+                      key={option.name}
                       option={option}
-                      lit={lit}
-                      dim={picked.length > 0}
-                      found={found}
-                      showStatus={!status}
-                    />
-                  </PerkTrigger>
-                )
-              })}
+                      aria-pressed={lit}
+                      onClick={() => {
+                        setPopped(lit ? undefined : id)
+                        pick(column.socket, option)
+                      }}
+                      onKeyDown={moveFocus}
+                      onPointerEnter={() => setHovered({ socket: column.socket, option })}
+                      onPointerLeave={() => setHovered(undefined)}
+                      className={cx(
+                        'group flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors focus-visible:outline-offset-0',
+                        lit
+                          ? 'bg-accent/13 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_50%,transparent)]'
+                          : 'hover:bg-ink/7',
+                      )}
+                    >
+                      <span className={cx('relative flex', popped === id && 'animate-pop')}>
+                        <PerkIcon
+                          plug={option.plug}
+                          lit={lit}
+                          {...iconLook(column)}
+                          unlikely={option.status === 'unlikely'}
+                        />
+                        {picked.length > 1 && lit && <Rank>{rank}</Rank>}
+                      </span>
+                      <PerkName
+                        option={option}
+                        lit={lit}
+                        found={option.hashes.some((hash) => wanted.includes(hash))}
+                        showStatus={!status}
+                      />
+                    </PerkTrigger>
+                  )
+                })}
+              </div>
             </div>
           )
         })}
@@ -104,10 +117,11 @@ export function Board({ editor, wanted }: BoardProps) {
       {unlikely.length > 0 && (
         <Button
           size="small"
-          className="mt-4 -ml-3"
+          className="mt-3 -ml-2"
           aria-expanded={showUnlikely}
           onClick={() => setShowUnlikely(!showUnlikely)}
         >
+          {showUnlikely ? <EyeOff size={16} /> : <Eye size={16} />}
           {showUnlikely ? 'Hide' : 'Show'} {plural(unlikely.length, 'unlikely perk')}
         </Button>
       )}
@@ -119,7 +133,7 @@ export function Board({ editor, wanted }: BoardProps) {
 export const Rank = ({ children }: { children: number }) => (
   <span
     aria-hidden
-    className="absolute -top-1 -left-1 grid size-5 place-items-center rounded-full bg-ink text-note leading-none font-bold text-ground"
+    className="absolute -top-1 -left-1 grid size-4.5 place-items-center rounded-full bg-ink text-[0.6875rem] leading-none font-bold text-ground"
   >
     {children}
   </span>
@@ -128,29 +142,21 @@ export const Rank = ({ children }: { children: number }) => (
 interface PerkNameProps {
   option: PerkOption
   lit: boolean
-  /** Another perk of this column is picked, so this one steps back. */
-  dim: boolean
   found: boolean
   showStatus: boolean
 }
 
-function PerkName({ option, lit, dim, found, showStatus }: PerkNameProps) {
+function PerkName({ option, lit, found, showStatus }: PerkNameProps) {
   const status = showStatus && STATUS_LABELS[option.status]?.[0]
   // The dashed outline already says it, which leaves two lines for the name.
   const isQuiet = option.status === 'unlikely'
   return (
-    <span
-      className={cx(
-        'min-w-0 text-small leading-4.5 text-balance @min-[13rem]:sm:text-base @min-[13rem]:sm:leading-5',
-        // Bold but narrower takes the same space, so picking a perk never moves anything.
-        lit ? 'font-bold font-stretch-82%' : 'font-stretch-90%',
-        dim && !lit && 'text-quiet group-hover:text-ink',
-      )}
-    >
+    <span className="min-w-0 text-small leading-4.5 font-medium">
       <span
         className={cx(
-          found && 'underline decoration-light decoration-2 underline-offset-3',
-          status && !isQuiet && 'block truncate font-stretch-75%',
+          status && !isQuiet ? 'block truncate' : 'line-clamp-2 [overflow-wrap:anywhere]',
+          !lit && 'text-ink/85 group-hover:text-ink',
+          found && 'underline decoration-accent-ink decoration-2 underline-offset-3',
         )}
       >
         {option.name}

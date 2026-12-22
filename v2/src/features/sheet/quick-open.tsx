@@ -1,0 +1,132 @@
+import { Autocomplete } from '@base-ui/react/autocomplete'
+import { Dialog } from '@base-ui/react/dialog'
+import { Search } from 'lucide-react'
+import { useDeferredValue, useState } from 'react'
+
+import type { Armory } from '../../domain/armory.ts'
+import { kindOf, plural, shortReleaseName } from '../../domain/labels.ts'
+import type { WeaponHit, WeaponSearch } from '../../domain/search.ts'
+import type { Sheets } from '../../storage/session.ts'
+import { TagIcons } from '../../ui/badge.tsx'
+import { cx } from '../../ui/classes.ts'
+import { backdropClass } from '../../ui/dialog.tsx'
+import { WeaponIcon } from '../../ui/game-icon.tsx'
+
+const LIMIT = 40
+
+interface QuickOpenProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  armory: Armory
+  search: WeaponSearch
+  sheets: Sheets
+  /** Shown before anything is typed. */
+  recent: number[]
+  onPick: (weapon: number, query: string) => void
+}
+
+/** Jumps to any weapon without leaving the page: type, press Enter. */
+export function QuickOpen({ open, onOpenChange, ...props }: QuickOpenProps) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className={backdropClass} />
+        <Dialog.Popup className="fixed inset-x-4 top-[12dvh] z-50 mx-auto max-w-xl overflow-hidden rounded-xl border bg-ground shadow-float transition duration-150 outline-none data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0">
+          <Dialog.Title className="sr-only">Open a weapon</Dialog.Title>
+          <Results {...props} />
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+type ResultsProps = Omit<QuickOpenProps, 'open' | 'onOpenChange'>
+
+function Results({ armory, search, sheets, recent, onPick }: ResultsProps) {
+  const [query, setQuery] = useState('')
+  const wanted = useDeferredValue(query)
+  const hits: WeaponHit[] = wanted.trim()
+    ? search.find(wanted).slice(0, LIMIT)
+    : recent.flatMap((hash) => armory.weapon(hash) ?? []).map((weapon) => ({ weapon, perks: [] }))
+
+  return (
+    <Autocomplete.Root
+      inline
+      open
+      items={hits}
+      filteredItems={hits}
+      value={query}
+      onValueChange={(value, { reason }) => {
+        // Picking a weapon would put its name into the field while the window closes.
+        if (reason !== 'item-press') setQuery(value)
+      }}
+      itemToStringValue={({ weapon }) => weapon.name}
+      autoHighlight="always"
+    >
+      <div className="relative border-b">
+        <Search
+          size={18}
+          aria-hidden
+          className="absolute top-1/2 left-4.5 -translate-y-1/2 text-accent-ink"
+        />
+        <Autocomplete.Input
+          aria-label="Search weapons or perks"
+          placeholder="Weapon, type or perks"
+          className="h-14 w-full bg-transparent pr-4 pl-12 outline-none"
+        />
+      </div>
+      <Autocomplete.Empty>
+        <p className="px-5 py-8 text-center text-small text-quiet empty:hidden">
+          {query.trim()
+            ? 'Nothing matches. Try a name, a type or perks such as “Outlaw + Kill Clip”.'
+            : 'Try “Outlaw + Kill Clip”, “void hand cannon” or a name.'}
+        </p>
+      </Autocomplete.Empty>
+      <Autocomplete.List className="max-h-[min(28rem,64dvh)] scroll-py-1.5 overflow-y-auto py-1.5 data-empty:hidden">
+        {({ weapon, perks }: WeaponHit) => {
+          const count = sheets.get(weapon.hash)?.length ?? 0
+          return (
+            <Autocomplete.Item
+              key={weapon.hash}
+              value={{ weapon, perks }}
+              onClick={() => onPick(weapon.hash, query)}
+              className="mx-1.5 flex items-center gap-3 rounded-md px-3 py-2 outline-none select-none data-highlighted:bg-accent/12"
+            >
+              <WeaponIcon
+                icon={weapon.icon}
+                watermark={armory.catalog.watermarks[weapon.watermark ?? -1]}
+                rarity={weapon.rarity}
+                className="size-10"
+              />
+              <span className="min-w-0 grow">
+                <span className="flex items-center gap-2 text-small font-medium">
+                  <span className="truncate">{weapon.name}</span>
+                  <TagIcons tags={weapon.tags} size={14} />
+                </span>
+                <span
+                  className={cx(
+                    'block truncate text-note',
+                    perks.length > 0 ? 'text-accent-ink' : 'text-quiet',
+                  )}
+                >
+                  {perks.length > 0
+                    ? [...new Set(perks.map((perk) => armory.plug(perk)!.name))].join(', ')
+                    : [
+                        kindOf(weapon),
+                        shortReleaseName(weapon.release),
+                        armory.distinction(weapon.hash),
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                </span>
+              </span>
+              {count > 0 && (
+                <span className="shrink-0 text-note text-quiet">{plural(count, 'roll')}</span>
+              )}
+            </Autocomplete.Item>
+          )
+        }}
+      </Autocomplete.List>
+    </Autocomplete.Root>
+  )
+}

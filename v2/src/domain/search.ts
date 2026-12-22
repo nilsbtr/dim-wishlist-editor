@@ -26,7 +26,6 @@ export interface SearchOptions {
   filters?: WeaponFilters
   /** Also finds perks that were never confirmed on a weapon. */
   unlikely?: boolean
-  sort?: 'newest' | 'name'
 }
 
 /** What one part of the search text stands for. */
@@ -154,7 +153,8 @@ export class WeaponSearch {
       .filter((hash) => wanted.has(hash))
   }
 
-  find(text: string, { filters = {}, unlikely = false, sort = 'newest' }: SearchOptions = {}) {
+  /** The best matches first, then the newest. */
+  find(text: string, { filters = {}, unlikely = false }: SearchOptions = {}) {
     const terms = this.#terms(text)
     const query = terms.flatMap(({ words }) => words)
     const hits: (WeaponHit & { rank: number })[] = []
@@ -167,11 +167,13 @@ export class WeaponSearch {
       hits.push({ weapon, perks, rank: rankOf(query, name, open, perks) })
     }
 
-    const byName = (a: WeaponHit, b: WeaponHit) => a.weapon.name.localeCompare(b.weapon.name, 'en')
-    const byRelease = (a: WeaponHit, b: WeaponHit) => b.weapon.release - a.weapon.release
-    const [first, second] = sort === 'name' ? [byName, byRelease] : [byRelease, byName]
     return hits
-      .toSorted((a, b) => a.rank - b.rank || first(a, b) || second(a, b))
+      .toSorted(
+        (a, b) =>
+          a.rank - b.rank ||
+          b.weapon.release - a.weapon.release ||
+          a.weapon.name.localeCompare(b.weapon.name, 'en'),
+      )
       .map(({ weapon, perks }): WeaponHit => ({ weapon, perks }))
   }
 }

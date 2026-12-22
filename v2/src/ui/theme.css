@@ -1,151 +1,116 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/source-serif-4/wght.css';
 
 /*
- * The weapon lights the page. Every color below is mixed from the element of the weapon on screen:
- * a hue for the surfaces and one bright light for everything that is picked or can be pressed.
- * Without a weapon the page is steel and brass, like a cartridge. That is also the kinetic look.
+ * Neutral surfaces and one amber accent. Everything that is picked, active or the main action is
+ * amber. The game's own colors (elements, rarities, ammo) only appear on small badges and icons.
  *
- * `theme.test.ts` checks the contrast of all of them in both themes.
+ * `theme.test.ts` checks the contrast of all colors in both themes.
  */
-:root,
-[data-element] {
-  --hue: 245;
-  --tint: 0.026;
-  --glow-dark: oklch(0.86 0.09 84);
-  --glow-light: oklch(0.49 0.09 72);
-}
-[data-element='Arc'],
-:root:has([data-atmosphere='Arc']) {
-  --hue: 218;
-  --tint: 0.045;
-  --glow-dark: oklch(0.85 0.115 208);
-  --glow-light: oklch(0.47 0.09 222);
-}
-[data-element='Solar'],
-:root:has([data-atmosphere='Solar']) {
-  --hue: 38;
-  --tint: 0.045;
-  --glow-dark: oklch(0.79 0.155 58);
-  --glow-light: oklch(0.49 0.13 45);
-}
-[data-element='Void'],
-:root:has([data-atmosphere='Void']) {
-  --hue: 304;
-  --tint: 0.058;
-  --glow-dark: oklch(0.79 0.135 308);
-  --glow-light: oklch(0.49 0.17 304);
-}
-[data-element='Stasis'],
-:root:has([data-atmosphere='Stasis']) {
-  --hue: 265;
-  --tint: 0.066;
-  --glow-dark: oklch(0.78 0.11 264);
-  --glow-light: oklch(0.48 0.16 264);
-}
-[data-element='Strand'],
-:root:has([data-atmosphere='Strand']) {
-  --hue: 160;
-  --tint: 0.042;
-  --glow-dark: oklch(0.85 0.17 152);
-  --glow-light: oklch(0.47 0.11 155);
-}
-/* A trash roll drains the element from the page. */
-:root:has([data-atmosphere][data-verdict='trash']) {
-  --hue: 15;
-  --tint: 0.016;
-  --glow-dark: oklch(0.74 0.155 22);
-  --glow-light: oklch(0.51 0.18 25);
+:root {
+  --ground: light-dark(oklch(0.968 0.002 80), oklch(0.2046 0 0));
+  --well: light-dark(oklch(0.978 0.002 80), oklch(0.236 0 0));
+  --card: light-dark(oklch(1 0 0), oklch(0.2686 0 0));
+  --line: light-dark(oklch(0.885 0.003 80), oklch(0.3715 0 0));
+  --ink: light-dark(oklch(0.2686 0 0), oklch(0.945 0 0));
+  --quiet: light-dark(oklch(0.48 0.005 80), oklch(0.735 0 0));
+  /* The fill of buttons and picked perks, and its darker sister for text on light surfaces. */
+  --accent: light-dark(oklch(0.79 0.16 72), oklch(0.7686 0.1647 70.08));
+  --accent-ink: light-dark(oklch(0.52 0.125 58), oklch(0.7886 0.1647 70.08));
+  --on-accent: light-dark(oklch(0.2 0.03 70), oklch(0.17 0.02 70));
+  --good: light-dark(oklch(0.5 0.12 158), oklch(0.78 0.15 160));
+  --trash: light-dark(oklch(0.53 0.2 26), oklch(0.74 0.15 23));
 }
 
-:root,
-.night,
-[data-element] {
-  --ground: light-dark(
-    oklch(0.945 calc(var(--tint) * 0.42) var(--hue)),
-    oklch(0.205 var(--tint) var(--hue))
-  );
-  --deep: light-dark(
-    oklch(0.895 calc(var(--tint) * 0.6) var(--hue)),
-    oklch(0.155 calc(var(--tint) * 0.85) var(--hue))
-  );
-  --raised: light-dark(
-    oklch(0.99 calc(var(--tint) * 0.12) var(--hue)),
-    oklch(0.275 calc(var(--tint) * 1.15) var(--hue))
-  );
-  --disc: light-dark(
-    oklch(0.87 calc(var(--tint) * 0.9) var(--hue)),
-    oklch(0.325 calc(var(--tint) * 1.2) var(--hue))
-  );
-  --line: light-dark(
-    oklch(0.78 calc(var(--tint) * 0.8) var(--hue)),
-    oklch(0.44 calc(var(--tint) * 1.25) var(--hue))
-  );
-  --ink: light-dark(
-    oklch(0.225 calc(var(--tint) * 0.8) var(--hue)),
-    oklch(0.97 calc(var(--tint) * 0.2) var(--hue))
-  );
-  --quiet: light-dark(
-    oklch(0.43 calc(var(--tint) * 0.9) var(--hue)),
-    oklch(0.8 calc(var(--tint) * 0.7) var(--hue))
-  );
-  --light: light-dark(var(--glow-light), var(--glow-dark));
-  --on-light: light-dark(oklch(0.99 0 0), oklch(0.2 var(--tint) var(--hue)));
-  --trash: light-dark(oklch(0.5 0.18 25), oklch(0.74 0.155 22));
-  --enhanced: light-dark(oklch(0.49 0.1 85), oklch(0.86 0.15 92));
+/* Colors with a meaning in the game. A badge takes its text, border and fill from one tone. */
+[data-tone='Arc'] {
+  --tone: light-dark(oklch(0.5 0.11 235), oklch(0.78 0.12 232));
+}
+[data-tone='Solar'] {
+  --tone: light-dark(oklch(0.52 0.15 45), oklch(0.77 0.15 52));
+}
+[data-tone='Void'] {
+  --tone: light-dark(oklch(0.5 0.18 305), oklch(0.76 0.13 308));
+}
+[data-tone='Stasis'] {
+  --tone: light-dark(oklch(0.49 0.18 264), oklch(0.74 0.12 264));
+}
+[data-tone='Strand'] {
+  --tone: light-dark(oklch(0.49 0.13 150), oklch(0.8 0.17 152));
+}
+[data-tone='Exotic'] {
+  --tone: light-dark(oklch(0.5 0.105 82), oklch(0.84 0.15 88));
+}
+[data-tone='Legendary'] {
+  --tone: light-dark(oklch(0.5 0.17 308), oklch(0.76 0.13 312));
+}
+[data-tone='Rare'] {
+  --tone: light-dark(oklch(0.5 0.14 252), oklch(0.75 0.12 248));
+}
+[data-tone='Uncommon'] {
+  --tone: light-dark(oklch(0.49 0.11 150), oklch(0.77 0.13 150));
+}
+[data-tone='Special'] {
+  --tone: light-dark(oklch(0.49 0.13 150), oklch(0.83 0.16 150));
+}
+[data-tone='Heavy'] {
+  --tone: light-dark(oklch(0.5 0.19 300), oklch(0.76 0.13 300));
+}
+[data-tone='PvE'] {
+  --tone: light-dark(oklch(0.5 0.11 232), oklch(0.79 0.11 230));
+}
+[data-tone='PvP'] {
+  --tone: light-dark(oklch(0.52 0.19 2), oklch(0.77 0.13 358));
 }
 
-/* Registered as colors, so the page fades from one element to the next. */
-@property --ground {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #000;
+/* Only to tell cards and figures apart. */
+[data-tone='amber'] {
+  --tone: light-dark(oklch(0.52 0.125 58), oklch(0.7886 0.1647 70.08));
 }
-@property --deep {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #000;
+[data-tone='blue'] {
+  --tone: light-dark(oklch(0.5 0.14 252), oklch(0.75 0.13 248));
 }
-@property --raised {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #000;
+[data-tone='emerald'] {
+  --tone: light-dark(oklch(0.49 0.11 160), oklch(0.78 0.14 162));
 }
-@property --light {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #000;
+[data-tone='violet'] {
+  --tone: light-dark(oklch(0.5 0.18 300), oklch(0.75 0.14 300));
+}
+[data-tone='rose'] {
+  --tone: light-dark(oklch(0.52 0.19 10), oklch(0.75 0.15 10));
+}
+[data-tone='cyan'] {
+  --tone: light-dark(oklch(0.49 0.09 212), oklch(0.81 0.11 208));
 }
 
-@custom-variant dark {
-  :root[data-theme='dark'] & {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme]) & {
-      @slot;
-    }
-  }
-}
+@custom-variant dark (&:where(:root:not([data-theme='light']) *));
+
+/* Not enough height to keep the stats in view below the rolls. */
+@custom-variant short (@media (height < 52rem));
 
 @theme inline {
   --color-*: initial;
   --color-ground: var(--ground);
-  --color-deep: var(--deep);
-  --color-raised: var(--raised);
-  --color-disc: var(--disc);
+  --color-well: var(--well);
+  --color-card: var(--card);
   --color-line: var(--line);
   --color-ink: var(--ink);
   --color-quiet: var(--quiet);
-  --color-light: var(--light);
-  --color-on-light: var(--on-light);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-good: var(--good);
   --color-trash: var(--trash);
-  --color-enhanced: var(--enhanced);
+  --color-tone: var(--tone, var(--ink));
   --color-transparent: transparent;
+  --color-black: #000;
 }
 
 @theme {
-  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-serif: 'Source Serif 4 Variable', Georgia, serif;
+
   --text-*: initial;
   --text-note: 0.8125rem;
   --text-note--line-height: 1.125rem;
@@ -153,144 +118,134 @@
   --text-small--line-height: 1.25rem;
   --text-base: 1rem;
   --text-base--line-height: 1.5rem;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.75rem;
   --text-title: 1.375rem;
-  --text-title--line-height: 1.625rem;
-  --text-name: clamp(2.25rem, 4.6vw, 5rem);
-  --text-name--line-height: 0.95;
+  --text-title--line-height: 1.75rem;
+  --text-page: 2.25rem;
+  --text-page--line-height: 2.5rem;
+  --text-hero: clamp(2.75rem, 7vw, 4.25rem);
+  --text-hero--line-height: 1.02;
 
   --shadow-*: initial;
-  --shadow-float: 0 0 0 1px var(--line), 0 24px 60px rgb(0 0 0 / 0.45);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.16);
+  --shadow-float: 0 10px 36px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.2);
+
+  --animate-rise: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-pop: pop 200ms ease-out;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+  @keyframes pop {
+    45% {
+      scale: 1.1;
+    }
+  }
 }
 
 @layer base {
   :root {
-    color-scheme: light dark;
-    transition:
-      --ground 450ms ease-out,
-      --deep 450ms ease-out,
-      --raised 450ms ease-out,
-      --light 450ms ease-out;
+    color-scheme: dark;
+    scrollbar-color: color-mix(in oklab, var(--ink) 24%, transparent) transparent;
   }
   :root[data-theme='light'] {
     color-scheme: light;
-  }
-  :root[data-theme='dark'],
-  .night {
-    color-scheme: dark;
   }
   body {
     background: var(--ground);
     color: var(--ink);
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
-    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
+  }
+  * {
+    border-color: var(--line);
+    scrollbar-width: thin;
   }
   button:not(:disabled),
   [role='menuitem'],
-  select {
+  [role='option'] {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 3px;
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 2px;
   }
   ::selection {
-    background: var(--light);
-    color: var(--on-light);
+    background: color-mix(in oklab, var(--accent) 40%, transparent);
+  }
+  ::placeholder {
+    color: var(--quiet);
+    opacity: 1;
   }
 }
 
-/*
- * Bungie shows every weapon in front of the same neutral backdrop. Blended with the page and
- * faded at the edges, only the weapon stays, lit in its own element.
- */
+/* A card: one step above the page, with light on its upper edge. */
+@utility panel {
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--card);
+  box-shadow:
+    inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.04)),
+    0 1px 3px rgb(0 0 0 / 0.12);
+}
+/* A softer card for overviews, lit from the upper left. */
+@utility sheen {
+  border: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
+  border-radius: 0.75rem;
+  background: linear-gradient(
+    to bottom right,
+    light-dark(var(--card), oklch(0.262 0 0)),
+    light-dark(var(--well), oklch(0.222 0 0))
+  );
+}
+/* Text, border and fill in the color of a game term. */
+@utility toned {
+  color: var(--tone, var(--ink));
+  background: color-mix(in oklab, var(--tone, var(--ink)) 11%, transparent);
+  border: 1px solid color-mix(in oklab, var(--tone, var(--ink)) 26%, transparent);
+}
+/* The amber square behind the icon of a page. */
+@utility emblem {
+  color: var(--on-accent);
+  background: linear-gradient(
+    to bottom right,
+    var(--accent),
+    color-mix(in oklab, var(--accent) 78%, black)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 6px 18px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+/* A perk is a round symbol that lights up when it is picked. */
 @layer components {
-  .art {
-    background: radial-gradient(
-      58% 85% at 64% 40%,
-      color-mix(in oklch, var(--light) 40%, transparent),
-      transparent 72%
-    );
+  .perk {
+    /* Its filtered symbol would otherwise cover the next perk in an overlapping row. */
     isolation: isolate;
-  }
-  .art img {
-    mix-blend-mode: hard-light;
-    filter: contrast(1.12) brightness(1.12);
-    mask-image: radial-gradient(56% 50% at 60% 49%, #000 48%, transparent 100%);
-    transition: filter 450ms ease-out;
-  }
-  /* Here a long barrel reaches behind the text, so it fades out on that side. */
-  @container (width > 40rem) and (width < 64rem) {
-    .art img {
-      mask-image:
-        linear-gradient(90deg, rgb(0 0 0 / 0.12) 24%, #000 60%),
-        radial-gradient(56% 50% at 60% 49%, #000 48%, transparent 100%);
-      mask-composite: intersect;
-    }
-  }
-  .art::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(70% 100% at 68% 38%, var(--light), transparent 75%);
-    mix-blend-mode: soft-light;
-    opacity: 0.75;
-  }
-  [data-verdict='trash'] .art img {
-    filter: grayscale(0.85) contrast(1.1) brightness(0.8);
-  }
-
-  /* A perk is a small lamp: a dark lens that lights up when it is picked. */
-  .lamp {
-    background: var(--disc);
-    box-shadow:
-      inset 0 0 0 1.5px color-mix(in oklch, var(--ink) 16%, transparent),
-      inset 0 10px 14px -10px rgb(255 255 255 / 0.22),
-      0 2px 6px rgb(0 0 0 / 0.18);
+    background: light-dark(oklch(0.9 0.003 80), oklch(0.34 0 0));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 14%, transparent);
     transition:
-      background 160ms ease-out,
-      box-shadow 160ms ease-out;
+      background-color 140ms ease-out,
+      box-shadow 140ms ease-out;
   }
-  .lamp[data-lit] {
-    background: radial-gradient(
-      circle at 50% 28%,
-      color-mix(in oklch, var(--light) 72%, white),
-      var(--light) 62%
-    );
+  .perk[data-lit] {
+    background: var(--accent);
     box-shadow:
-      0 0 0 2px var(--lamp-gap, var(--ground)),
-      0 0 0 3.5px var(--light),
-      0 0 26px 2px color-mix(in oklch, var(--light) 48%, transparent);
+      inset 0 1px 0 rgb(255 255 255 / 0.35),
+      0 0 0 3px color-mix(in oklab, var(--accent) 24%, transparent);
   }
 }
 
-@keyframes arrive {
-  from {
-    opacity: 0;
-    translate: 28px 0;
-  }
-}
-@keyframes ignite {
-  0% {
-    scale: 0.88;
-    filter: brightness(1.7);
-  }
-  55% {
-    scale: 1.07;
-  }
-}
-@utility animate-arrive {
-  animation: arrive 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-@utility animate-ignite {
-  animation: ignite 260ms ease-out;
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after {
     animation-duration: 0s !important;
+    animation-delay: 0s !important;
     transition-duration: 0s !important;
   }
 }

@@ -5,7 +5,7 @@ import { RELEASES } from './releases.ts'
 /** Perks that do not simply drop at random: a word for the grid and a sentence for the details. */
 export const STATUS_LABELS: Record<PerkStatus, [word: string, sentence: string] | undefined> = {
   random: undefined,
-  always: ['Always there', 'Every copy of this weapon has it.'],
+  always: ['Always', 'Every copy of this weapon has it.'],
   craftable: ['Crafted only', 'Only on copies you craft or reshape.'],
   older: ['Older copies', 'Only seen on older copies. New drops may not have it.'],
   unlikely: ['Unlikely', 'The game lists it, but nobody has been seen with it on this weapon.'],

@@ -1,8 +1,15 @@
 /** Shared look of everything that floats above the page. */
 export const popupClass =
-  'rounded-lg bg-raised text-ink shadow-float outline-none transition-opacity duration-100 ' +
-  'data-starting-style:opacity-0 data-ending-style:opacity-0'
+  'rounded-lg border bg-card text-ink shadow-float outline-none transition duration-100 ' +
+  'origin-(--transform-origin) data-starting-style:scale-97 data-starting-style:opacity-0 ' +
+  'data-ending-style:scale-97 data-ending-style:opacity-0'
 
 export const menuItemClass =
-  'flex min-h-10 items-center gap-2.5 px-3.5 text-small outline-none select-none ' +
-  'data-highlighted:bg-light/15 data-disabled:opacity-40'
+  'mx-1 flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-small outline-none select-none ' +
+  'data-highlighted:bg-ink/8 data-disabled:opacity-40'
+
+/** Text fields and select boxes. */
+export const fieldClass =
+  'w-full rounded-md border bg-ink/4 px-3 text-small transition-colors hover:border-ink/30 ' +
+  'focus-visible:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-0 ' +
+  'focus-visible:outline-accent-ink/40'

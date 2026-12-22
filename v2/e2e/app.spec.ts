@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+
 import { expect, type Page, test } from '@playwright/test'
 
 test.beforeEach(({ page }) => {
@@ -6,14 +8,25 @@ test.beforeEach(({ page }) => {
   })
 })
 
-/** Creates a wishlist through the interface and opens a weapon by searching for it. */
-async function openWeapon(page: Page, query: string, name: string) {
+/** Creates a wishlist through the interface. */
+async function createList(page: Page, name: string) {
   await page.goto('/lists')
-  await page.getByRole('button', { name: 'New wishlist' }).click()
-  await page.getByRole('searchbox').fill(query)
-  await page.getByRole('button', { name }).first().click()
+  await page.getByRole('button', { name: 'New wishlist' }).first().click()
+  await page.getByRole('textbox', { name: 'Name' }).fill(name)
+  await page.getByRole('button', { name: 'Create wishlist' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
 }
+
+/** Creates a wishlist and opens a weapon by searching for it. */
+async function openWeapon(page: Page, query: string, name: string) {
+  await createList(page, 'My wishlist')
+  await page.getByRole('searchbox').fill(query)
+  await weaponLink(page, name).first().click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(name)
+}
+
+const weaponLink = (page: Page, name: string) =>
+  page.getByRole('table', { name: 'Weapons' }).getByRole('link', { name, exact: true })
 
 /** Small screens keep the rolls in a drawer. */
 const dock = (page: Page) => page.getByRole('button', { name: /notes, stats|Pick its first perk/ })
@@ -33,19 +46,43 @@ const perk = (page: Page, column: string, name: string) =>
   page.getByRole('group', { name: column, exact: true }).getByRole('button', { name })
 const rolls = (page: Page) => page.getByRole('list', { name: 'Rolls' }).getByRole('listitem')
 const choices = (page: Page) => rolls(page).getByRole('button', { name: /choice \d/ })
+const recent = (page: Page) =>
+  page.getByRole('navigation', { name: 'Recently edited weapons' }).getByRole('link')
 
-async function exportList(page: Page) {
-  const download = page.waitForEvent('download')
+/** The recently edited weapons as the browser has stored them. */
+const savedOrder = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const opening = indexedDB.open('dim-wishlist-editor')
+        opening.addEventListener('error', () => reject(opening.error))
+        opening.addEventListener('success', () => {
+          const lists = opening.result.transaction('lists').objectStore('lists').getAll()
+          lists.addEventListener('success', () => {
+            opening.result.close()
+            resolve(lists.result[0].recent)
+          })
+        })
+      }),
+  )
+
+async function exportList(page: Page, format: 'For DIM' | 'Backup' = 'For DIM') {
   await page.getByRole('button', { name: 'Export' }).click()
-  const file = await (await download).createReadStream()
-  return (await file.toArray()).join('')
+  await page.getByRole('button', { name: format }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download' }).click()
+  const file = await (await download).path()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  return readFile(file, 'utf8')
 }
 
-test('the static landing page leads to the wishlists', async ({ page }) => {
+test('the static home page leads to the wishlists', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tell DIM which rolls to keep.')
-  await page.getByRole('link', { name: 'Your wishlists' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('DIM Wishlist Editor')
+  await page.getByRole('link', { name: 'View wishlists' }).click()
   await expect(page).toHaveURL('/lists')
+  await expect(page.getByRole('heading', { name: 'No wishlists yet' })).toBeVisible()
 })
 
 test('picking perks builds rolls that are still there after a reload', async ({ page }) => {
@@ -169,6 +206,106 @@ test('the export contains good and trash rolls', async ({ page }) => {
   expect(text).toMatch(/\ndimwishlist:item=-\d+&perks=1774574192\n$/)
 })
 
+test('edited weapons collect themselves in the bar', async ({ page }) => {
+  await openWeapon(page, 'Gjallarhorn', 'Gjallarhorn')
+  const open = async (name: string) => {
+    await page.getByRole('button', { name: 'Open a weapon' }).click()
+    await page.getByRole('combobox', { name: 'Search weapons or perks' }).fill(name)
+    await page.getByRole('option', { name }).first().click()
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(name)
+  }
+  // It was only opened, so it leaves with the next one.
+  await expect(recent(page)).toHaveCount(1)
+  await open('Fatebringer')
+  await expect(recent(page)).toHaveCount(1)
+  await pick(page, 'Trait 1', 'Osmosis')
+
+  await open('Funnelweb')
+  await expect(recent(page)).toHaveCount(2)
+  await page.getByRole('group', { name: 'Barrel' }).getByRole('button').first().click()
+  await recent(page).filter({ hasText: 'Fatebringer' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Fatebringer')
+  await expect(recent(page)).toHaveText([/^Funnelweb/, /^Fatebringer/])
+
+  // Editing it brings it to the front, also after a reload.
+  await pick(page, 'Trait 1', 'Keep Away')
+  await expect(recent(page)).toHaveText([/^Fatebringer/, /^Funnelweb/])
+  const opened = Number(/weapons\/(\d+)/.exec(page.url())![1])
+  await expect.poll(() => savedOrder(page)).toEqual([opened, expect.any(Number)])
+  await page.reload()
+  await expect(recent(page)).toHaveText([/^Fatebringer/, /^Funnelweb/])
+})
+
+test('filters, sorting and search stay when coming back from a weapon', async ({ page }) => {
+  await createList(page, 'My wishlist')
+  if (await page.getByRole('button', { name: 'Filters' }).isVisible())
+    await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('button', { name: 'Void', exact: true }).click()
+  if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape')
+  await page.getByRole('searchbox').fill('hand cannon')
+  await page.getByRole('button', { name: 'Weapon', exact: true }).click()
+
+  const table = page.getByRole('table', { name: 'Weapons' })
+  const first = table.getByRole('link').first()
+  await expect(first).toHaveText(/^[A-B]/)
+  await expect(page).toHaveURL(/sort=name/)
+  const name = await first.innerText()
+  await first.click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(name)
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('My wishlist').click()
+  await expect(table.getByRole('link').first()).toHaveText(name)
+  await expect(page.getByRole('searchbox')).toHaveValue('hand cannon')
+})
+
+test('a weapon that is opened right after typing keeps the search', async ({ page }) => {
+  await createList(page, 'My wishlist')
+  const table = page.getByRole('table', { name: 'Weapons' })
+  await page.getByRole('searchbox').fill('gjallarhorn')
+  await page.getByRole('searchbox').press('Enter')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Gjallarhorn')
+  await page.goBack()
+  await expect(table.getByRole('link').first()).toHaveText('Gjallarhorn')
+  await expect(page.getByRole('searchbox')).toHaveValue('gjallarhorn')
+})
+
+test('a wishlist can be renamed, exported, deleted and imported again', async ({ page }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  const backup = await exportList(page, 'Backup')
+
+  await page.getByRole('link', { name: 'Wishlists' }).first().click()
+  const card = page.getByRole('article')
+  await expect(card).toContainText('1 roll')
+  await card.getByRole('button', { name: 'Actions for My wishlist' }).click()
+  await page.getByRole('menuitem', { name: 'Edit details' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Raids')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(card).toContainText('Raids')
+
+  await card.getByRole('button', { name: 'Actions for Raids' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete wishlist' }).click()
+  await expect(page.getByRole('heading', { name: 'No wishlists yet' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Import' }).first().click()
+  const file = page.getByLabel('Wishlist file')
+  await file.setInputFiles({
+    name: 'holiday.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('nothing to see here'),
+  })
+  await expect(page.getByRole('alert')).toContainText('no rolls')
+  await file.setInputFiles({
+    name: 'backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(backup),
+  })
+  await expect(page.getByText('1 roll on 1 weapon')).toBeVisible()
+  await page.getByRole('button', { name: 'Add wishlist' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('My wishlist')
+  await expect(weaponLink(page, 'Fatebringer')).toHaveCount(1)
+})
+
 test('everything works with the keyboard', async ({ page }, { project }) => {
   test.skip(project.name === 'phone', 'Phones have no keyboard')
   await openWeapon(page, 'Fatebringer', 'Fatebringer')
@@ -183,15 +320,20 @@ test('everything works with the keyboard', async ({ page }, { project }) => {
   await expect(rolls(page).first()).toContainText('Appended Mag')
 
   await page.keyboard.press('/')
-  await page.getByRole('searchbox').fill('gjallarhorn')
-  await expect(page.getByRole('button', { name: /^Gjallarhorn/ })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Search weapons or perks' }).fill('gjallarhorn')
+  await expect(page.getByRole('option', { name: /^Gjallarhorn/ })).toBeVisible()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gjallarhorn')
-  await page.getByRole('link', { name: /Fatebringer/ }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fatebringer')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Gjallarhorn')
+  await recent(page).filter({ hasText: 'Fatebringer' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Fatebringer')
 })
 
-test('an unknown wishlist says so', async ({ page }) => {
+test('unknown addresses say so', async ({ page }) => {
   await page.goto('/lists/nope')
   await expect(page.getByRole('heading')).toHaveText('This wishlist is not in this browser')
+  await page.goto('/nope')
+  await expect(page.getByRole('heading')).toHaveText('This page does not exist')
+  await createList(page, 'My wishlist')
+  await page.goto(`${new URL(page.url()).pathname}/weapons/1`)
+  await expect(page.getByRole('heading')).toHaveText('This weapon does not exist')
 })

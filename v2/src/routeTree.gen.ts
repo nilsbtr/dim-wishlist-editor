@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ListsIndexRouteImport } from './routes/lists.index'
 import { Route as ListsListIdRouteImport } from './routes/lists.$listId'
+import { Route as ListsListIdIndexRouteImport } from './routes/lists.$listId.index'
+import { Route as ListsListIdWeaponsWeaponRouteImport } from './routes/lists.$listId.weapons.$weapon'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,34 +30,61 @@ const ListsListIdRoute = ListsListIdRouteImport.update({
   path: '/lists/$listId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ListsListIdIndexRoute = ListsListIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ListsListIdRoute,
+} as any)
+const ListsListIdWeaponsWeaponRoute =
+  ListsListIdWeaponsWeaponRouteImport.update({
+    id: '/weapons/$weapon',
+    path: '/weapons/$weapon',
+    getParentRoute: () => ListsListIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/lists/$listId': typeof ListsListIdRoute
+  '/lists/$listId': typeof ListsListIdRouteWithChildren
   '/lists/': typeof ListsIndexRoute
+  '/lists/$listId/': typeof ListsListIdIndexRoute
+  '/lists/$listId/weapons/$weapon': typeof ListsListIdWeaponsWeaponRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/lists/$listId': typeof ListsListIdRoute
   '/lists': typeof ListsIndexRoute
+  '/lists/$listId': typeof ListsListIdIndexRoute
+  '/lists/$listId/weapons/$weapon': typeof ListsListIdWeaponsWeaponRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/lists/$listId': typeof ListsListIdRoute
+  '/lists/$listId': typeof ListsListIdRouteWithChildren
   '/lists/': typeof ListsIndexRoute
+  '/lists/$listId/': typeof ListsListIdIndexRoute
+  '/lists/$listId/weapons/$weapon': typeof ListsListIdWeaponsWeaponRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/lists/$listId' | '/lists/'
+  fullPaths:
+    | '/'
+    | '/lists/$listId'
+    | '/lists/'
+    | '/lists/$listId/'
+    | '/lists/$listId/weapons/$weapon'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/lists/$listId' | '/lists'
-  id: '__root__' | '/' | '/lists/$listId' | '/lists/'
+  to: '/' | '/lists' | '/lists/$listId' | '/lists/$listId/weapons/$weapon'
+  id:
+    | '__root__'
+    | '/'
+    | '/lists/$listId'
+    | '/lists/'
+    | '/lists/$listId/'
+    | '/lists/$listId/weapons/$weapon'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ListsListIdRoute: typeof ListsListIdRoute
+  ListsListIdRoute: typeof ListsListIdRouteWithChildren
   ListsIndexRoute: typeof ListsIndexRoute
 }
 
@@ -82,12 +111,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ListsListIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lists/$listId/': {
+      id: '/lists/$listId/'
+      path: '/'
+      fullPath: '/lists/$listId/'
+      preLoaderRoute: typeof ListsListIdIndexRouteImport
+      parentRoute: typeof ListsListIdRoute
+    }
+    '/lists/$listId/weapons/$weapon': {
+      id: '/lists/$listId/weapons/$weapon'
+      path: '/weapons/$weapon'
+      fullPath: '/lists/$listId/weapons/$weapon'
+      preLoaderRoute: typeof ListsListIdWeaponsWeaponRouteImport
+      parentRoute: typeof ListsListIdRoute
+    }
   }
 }
 
+interface ListsListIdRouteChildren {
+  ListsListIdIndexRoute: typeof ListsListIdIndexRoute
+  ListsListIdWeaponsWeaponRoute: typeof ListsListIdWeaponsWeaponRoute
+}
+
+const ListsListIdRouteChildren: ListsListIdRouteChildren = {
+  ListsListIdIndexRoute: ListsListIdIndexRoute,
+  ListsListIdWeaponsWeaponRoute: ListsListIdWeaponsWeaponRoute,
+}
+
+const ListsListIdRouteWithChildren = ListsListIdRoute._addFileChildren(
+  ListsListIdRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ListsListIdRoute: ListsListIdRoute,
+  ListsListIdRoute: ListsListIdRouteWithChildren,
   ListsIndexRoute: ListsIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -63,7 +63,7 @@ export function Versions({ armory, versions, rolls, sheets, onOpen, onCopy }: Ve
         <ChevronDown size={16} />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner align="start" sideOffset={6} className="z-40">
+        <Popover.Positioner align="end" sideOffset={6} className="z-40">
           <Popover.Popup className={cx(popupClass, 'w-96 max-w-[calc(100vw-1.5rem)] p-3')}>
             <Popover.Description className="px-1 pb-2 text-small text-quiet">
               DIM matches each version separately. Copy your rolls to the ones you want to keep too.
@@ -74,13 +74,14 @@ export function Versions({ armory, versions, rolls, sheets, onOpen, onCopy }: Ve
                   <WeaponIcon
                     icon={version.icon}
                     watermark={armory.catalog.watermarks[version.watermark ?? -1]}
+                    rarity={version.rarity}
                     className="size-10"
                   />
                   <div className="min-w-0 grow">
                     <button
                       type="button"
                       onClick={() => onOpen(version.hash)}
-                      className="block max-w-full truncate text-left text-small font-semibold hover:underline"
+                      className="block max-w-full truncate text-left text-small font-medium hover:text-accent-ink"
                     >
                       {version.name}
                     </button>

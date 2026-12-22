@@ -1,46 +1,24 @@
-import { Popover } from '@base-ui/react/popover'
+import { Drawer } from '@base-ui/react/drawer'
 import { Toggle } from '@base-ui/react/toggle'
 import { ToggleGroup } from '@base-ui/react/toggle-group'
-import { SlidersHorizontal } from 'lucide-react'
+import { ListFilter, RotateCcw } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
-import type { CatalogWeapon, WeaponTag } from '../../domain/dataset.ts'
-import { plural, releaseName, TAG_LABELS } from '../../domain/labels.ts'
+import type { Ammo, CatalogWeapon, Element, WeaponTag } from '../../domain/dataset.ts'
+import { releaseName, TAG_LABELS } from '../../domain/labels.ts'
 import { type FilterKey, filterValues, type WeaponFilters } from '../../domain/search.ts'
 import { Button, buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
-import { popupClass } from '../../ui/popup.ts'
+import { backdropClass } from '../../ui/dialog.tsx'
+import { AmmoIcon, ElementIcon } from '../../ui/game-icon.tsx'
+import { Select } from '../../ui/select.tsx'
+import { compareValues } from './order.ts'
 
 type Value = string | number
 
-/** The game's own order. Values that are missing here follow in alphabetical order. */
-const ORDER: Value[] =
-  'Kinetic Arc Solar Void Stasis Strand Primary Special Heavy Energy Power Exotic Legendary Rare Uncommon Common craftable reshapeable adept holofoil'.split(
-    ' ',
-  )
-
-const GROUPS: [key: FilterKey, label: string][] = [
-  ['type', 'Type'],
-  ['element', 'Element'],
-  ['ammo', 'Ammo'],
-  ['slot', 'Slot'],
-  ['champions', 'Champion'],
-  ['tags', 'Kind'],
-  ['rarity', 'Rarity'],
-  ['event', 'Event'],
-]
-
-function valuesOf(weapons: CatalogWeapon[], key: FilterKey): Value[] {
-  const rank = (value: Value) => {
-    const index = ORDER.indexOf(value)
-    return index === -1 ? ORDER.length : index
-  }
-  return [...new Set(weapons.flatMap((weapon) => filterValues(weapon, key)))].toSorted((a, b) =>
-    typeof a === 'number' && typeof b === 'number'
-      ? b - a
-      : rank(a) - rank(b) || String(a).localeCompare(String(b), 'en'),
-  )
-}
+const valuesOf = (weapons: CatalogWeapon[], key: FilterKey): Value[] =>
+  [...new Set(weapons.flatMap((weapon) => filterValues(weapon, key)))].toSorted(compareValues)
 
 const countOf = (filters: WeaponFilters) =>
   Object.values(filters).reduce((sum, values) => sum + values.length, 0)
@@ -51,115 +29,140 @@ interface FiltersProps {
   onChange: (filters: WeaponFilters) => void
 }
 
-/** All filters, as a column beside the results. */
-export function FilterFields({ armory, filters, onChange }: FiltersProps) {
+export function Filters({ armory, filters, onChange }: FiltersProps) {
   const { weapons } = armory.catalog
   const ofType = weapons.filter(({ type }) => !filters.type?.length || filters.type.includes(type))
-  return (
-    <div className="flex flex-col gap-5">
-      {countOf(filters) > 0 && (
-        <Button look="outline" size="small" className="self-start" onClick={() => onChange({})}>
-          Clear {plural(countOf(filters), 'filter')}
-        </Button>
-      )}
-      {GROUPS.map(([key, label]) => (
-        <div key={key}>
-          <p className="pb-1.5 text-small font-semibold">{label}</p>
-          <ToggleGroup
-            multiple
-            aria-label={label}
-            value={(filters[key] ?? []).map(String)}
-            onValueChange={(values) => onChange({ ...filters, [key]: values })}
-            className="flex flex-wrap gap-1"
-          >
-            {valuesOf(weapons, key).map((value) => (
-              <Toggle
-                key={value}
-                value={String(value)}
-                {...(key === 'element' && { 'data-element': value })}
-                className={cx(
-                  'h-8 rounded-md px-2.5 text-small font-stretch-90% transition-colors',
-                  key === 'element'
-                    ? 'bg-light/18 text-light'
-                    : 'bg-ink/7 text-quiet hover:text-ink',
-                  'data-pressed:bg-light data-pressed:font-semibold data-pressed:text-on-light',
-                )}
-              >
-                {key === 'tags' ? TAG_LABELS[value as WeaponTag] : value}
-              </Toggle>
-            ))}
-          </ToggleGroup>
-        </div>
-      ))}
-      <Choice
-        label="Frame"
-        values={valuesOf(ofType, 'frame')}
-        value={filters.frame?.[0]}
-        onChange={(frame) => onChange({ ...filters, frame })}
-      />
-      <Choice
-        label="Release"
-        values={valuesOf(weapons, 'release')}
-        value={filters.release?.[0]}
-        nameOf={(value) => releaseName(Number(value))}
-        onChange={([value]) =>
-          onChange({ ...filters, release: value === undefined ? [] : [Number(value)] })
+  const count = countOf(filters)
+
+  const pills = (key: FilterKey, label: string, look: (value: Value) => PillLook = () => ({})) => (
+    <Section label={label}>
+      <ToggleGroup
+        multiple
+        aria-label={label}
+        value={(filters[key] ?? []).map(String)}
+        onValueChange={(values) => onChange({ ...filters, [key]: values })}
+        className="flex flex-wrap gap-1.5"
+      >
+        {valuesOf(weapons, key).map((value) => {
+          const { icon, name = value, tone } = look(value)
+          return (
+            <Toggle
+              key={value}
+              value={String(value)}
+              data-tone={tone}
+              className={cx(
+                'flex h-8.5 items-center gap-1.5 rounded-md border bg-ink/4 px-2.25 text-note font-medium transition-colors hover:border-ink/30 hover:bg-ink/8',
+                tone
+                  ? 'text-tone data-pressed:border-tone data-pressed:bg-tone/18'
+                  : 'data-pressed:border-accent-ink data-pressed:bg-accent/14 data-pressed:text-accent-ink',
+              )}
+            >
+              {icon}
+              {name}
+            </Toggle>
+          )
+        })}
+      </ToggleGroup>
+    </Section>
+  )
+
+  const choice = (
+    key: FilterKey,
+    label: string,
+    from: CatalogWeapon[] = weapons,
+    nameOf: (value: Value) => string = String,
+  ) => (
+    <Section label={label}>
+      <Select
+        label={label}
+        value={String(filters[key]?.[0] ?? '')}
+        options={[
+          { value: '', label: 'Any' },
+          ...valuesOf(from, key).map((value) => ({ value: String(value), label: nameOf(value) })),
+        ]}
+        onChange={(value) =>
+          onChange({ ...filters, [key]: value ? [key === 'release' ? Number(value) : value] : [] })
         }
       />
+    </Section>
+  )
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex h-9 items-center gap-2.5">
+        <span className="grid size-8 place-items-center rounded-md bg-accent/12 text-accent-ink">
+          <ListFilter size={16} aria-hidden />
+        </span>
+        <h2 className="text-small font-semibold">Filters</h2>
+        {count > 0 && (
+          <>
+            <CountPill count={count} />
+            <Button size="small" className="-mr-2 ml-auto px-2" onClick={() => onChange({})}>
+              <RotateCcw size={14} /> Reset
+            </Button>
+          </>
+        )}
+      </div>
+      {choice('type', 'Weapon type')}
+      {pills('element', 'Element', (value) => ({
+        icon: <ElementIcon element={value as Element} />,
+        tone: String(value),
+      }))}
+      {pills('ammo', 'Ammo', (value) => ({
+        icon: <AmmoIcon ammo={value as Ammo} />,
+        tone: String(value),
+      }))}
+      {pills('slot', 'Slot')}
+      {pills('rarity', 'Rarity', (value) => ({ tone: String(value) }))}
+      {choice('frame', 'Frame', ofType)}
+      {choice('release', 'Release', weapons, (value) => releaseName(Number(value)))}
+      {pills('champions', 'Strong against')}
+      {pills('tags', 'Kind', (value) => ({ name: TAG_LABELS[value as WeaponTag] }))}
+      {choice('event', 'Event')}
     </div>
   )
 }
 
-/** The same filters behind a button, where there is no room for a column. */
-export function FilterPopover(props: FiltersProps) {
+interface PillLook {
+  icon?: ReactNode
+  name?: Value
+  tone?: string
+}
+
+const Section = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div>
+    <p className="pb-2 text-note font-medium text-quiet">{label}</p>
+    {children}
+  </div>
+)
+
+const CountPill = ({ count }: { count: number }) => (
+  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-note leading-none font-semibold text-on-accent">
+    {count}
+  </span>
+)
+
+/** The same filters behind a button, where there is no room beside the table. */
+export function FilterDrawer(props: FiltersProps) {
   const count = countOf(props.filters)
   return (
-    <Popover.Root>
-      <Popover.Trigger className={buttonClass({ look: 'outline', size: 'small' })}>
-        <SlidersHorizontal size={15} />
-        {count > 0 ? `Filters (${count})` : 'Filters'}
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Positioner align="start" sideOffset={6} className="z-40">
-          <Popover.Popup
-            className={cx(
-              popupClass,
-              'max-h-(--available-height) w-104 max-w-[calc(100vw-1.5rem)] overflow-y-auto p-4',
-            )}
-          >
-            <FilterFields {...props} />
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
-  )
-}
-
-interface ChoiceProps {
-  label: string
-  values: Value[]
-  value: Value | undefined
-  nameOf?: (value: Value) => string
-  onChange: (values: Value[]) => void
-}
-
-/** Lists that are too long for buttons. */
-function Choice({ label, values, value, nameOf = String, onChange }: ChoiceProps) {
-  return (
-    <label className="block min-w-0 text-small font-semibold">
-      {label}
-      <select
-        value={value ?? ''}
-        onChange={({ target }) => onChange(target.value ? [target.value] : [])}
-        className="mt-1.5 h-9 w-full rounded-md bg-raised px-2 font-normal"
-      >
-        <option value="">Any</option>
-        {values.map((entry) => (
-          <option key={entry} value={entry}>
-            {nameOf(entry)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Drawer.Root swipeDirection="left">
+      <Drawer.Trigger className={buttonClass({ look: 'outline' }, 'px-3 lg:hidden')}>
+        <ListFilter size={16} />
+        <span className="max-sm:sr-only">Filters</span>
+        {count > 0 && <CountPill count={count} />}
+      </Drawer.Trigger>
+      <Drawer.Portal>
+        <Drawer.Backdrop className={backdropClass} />
+        <Drawer.Viewport className="fixed inset-0 z-50">
+          <Drawer.Popup className="h-full w-80 max-w-[86vw] translate-x-(--drawer-swipe-movement-x) border-r bg-ground shadow-float transition-transform duration-250 ease-out outline-none data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:duration-0">
+            <Drawer.Content className="h-full overflow-y-auto p-5">
+              <Drawer.Title className="sr-only">Filters</Drawer.Title>
+              <Filters {...props} />
+            </Drawer.Content>
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    </Drawer.Root>
   )
 }

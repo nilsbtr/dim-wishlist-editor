@@ -26,17 +26,19 @@ export function PerkDetails() {
     <Tooltip.Root handle={details}>
       {({ payload: option }) => (
         <Tooltip.Portal>
-          <Tooltip.Positioner side="right" align="center" sideOffset={2} className="z-40">
+          <Tooltip.Positioner side="right" align="center" sideOffset={8} className="z-40">
             <Tooltip.Popup className={cx(popupClass, 'max-w-80 px-4 py-3 text-small')}>
               {option && (
                 <>
-                  <p className="text-base font-bold font-stretch-105%">{option.name}</p>
+                  <p className="text-base font-semibold">{option.name}</p>
                   {STATUS_LABELS[option.status] && (
-                    <p className="text-quiet">{STATUS_LABELS[option.status]![1]}</p>
+                    <p className="text-note text-quiet">{STATUS_LABELS[option.status]![1]}</p>
                   )}
-                  <p className="mt-1 whitespace-pre-line">{option.plug.description}</p>
+                  <p className="mt-1.5 whitespace-pre-line text-ink/85">
+                    {option.plug.description}
+                  </p>
                   {option.enhanceable && (
-                    <p className="mt-1.5 text-enhanced">
+                    <p data-tone="Exotic" className="mt-2 text-note text-tone">
                       Can be enhanced. DIM treats both as the same perk.
                     </p>
                   )}

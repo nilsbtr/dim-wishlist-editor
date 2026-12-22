@@ -13,6 +13,8 @@ export interface Wishlist {
   /** Totals for the overview, kept up to date with every save. */
   weapons: number
   rolls: number
+  /** The weapons that were edited last, most recent first. */
+  recent?: number[]
 }
 
 export interface Roll extends Omit<RollContent, 'weapon'> {

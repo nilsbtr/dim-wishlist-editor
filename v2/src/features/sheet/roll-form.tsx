@@ -5,13 +5,14 @@ import { useId } from 'react'
 
 import type { Roll } from '../../storage/db.ts'
 import { cx } from '../../ui/classes.ts'
+import { fieldClass } from '../../ui/popup.ts'
 
-const USAGES = ['PvE', 'PvP']
-const field =
-  'min-h-9 w-full rounded-md bg-ink/7 px-3 py-2 text-small leading-5 placeholder:text-quiet'
+export const USAGES = ['PvE', 'PvP']
 const choice =
-  'flex h-9 grow items-center justify-center gap-2 rounded-md bg-ink/7 px-3 text-small text-quiet ' +
-  'transition-colors hover:text-ink data-pressed:bg-light data-pressed:font-semibold data-pressed:text-on-light'
+  'flex h-9 grow items-center justify-center gap-2 rounded-md border bg-ink/4 px-3 text-small font-medium ' +
+  'text-quiet transition-colors hover:border-ink/30 hover:text-ink '
+const picked =
+  'data-pressed:border-accent-ink/70 data-pressed:bg-accent/14 data-pressed:text-accent-ink'
 
 interface RollFormProps {
   roll: Roll
@@ -27,10 +28,16 @@ export function VerdictSwitch({ roll, onChange }: RollFormProps) {
       onValueChange={([verdict]) => verdict && onChange({ verdict })}
       className="flex grow gap-1.5"
     >
-      <Toggle value="good" className={choice}>
+      <Toggle
+        value="good"
+        className={`${choice} data-pressed:border-good/60 data-pressed:bg-good/14 data-pressed:text-good`}
+      >
         <ThumbsUp size={16} /> Good
       </Toggle>
-      <Toggle value="trash" className={choice}>
+      <Toggle
+        value="trash"
+        className={`${choice} data-pressed:border-trash/60 data-pressed:bg-trash/14 data-pressed:text-trash`}
+      >
         <ThumbsDown size={16} /> Trash
       </Toggle>
     </ToggleGroup>
@@ -50,7 +57,7 @@ export function RollForm({ roll, onChange }: RollFormProps) {
           className="flex gap-1.5"
         >
           {USAGES.map((usage) => (
-            <Toggle key={usage} value={usage} className={choice}>
+            <Toggle key={usage} value={usage} className={choice + picked}>
               {usage}
             </Toggle>
           ))}
@@ -61,7 +68,7 @@ export function RollForm({ roll, onChange }: RollFormProps) {
           maxLength={40}
           value={USAGES.includes(roll.usage) ? '' : roll.usage}
           onChange={({ target }) => onChange({ usage: target.value }, `usage:${roll.id}`)}
-          className={field}
+          className={cx(fieldClass, 'h-9')}
         />
       </div>
 
@@ -74,7 +81,10 @@ export function RollForm({ roll, onChange }: RollFormProps) {
         placeholder="Notes, shown in DIM"
         value={roll.notes}
         onChange={({ target }) => onChange({ notes: target.value }, `notes:${roll.id}`)}
-        className={cx(field, 'field-sizing-content max-h-40 resize-none')}
+        className={cx(
+          fieldClass,
+          'field-sizing-content max-h-40 min-h-9 resize-none py-1.75 leading-5',
+        )}
       />
     </div>
   )

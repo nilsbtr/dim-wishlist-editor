@@ -3,10 +3,11 @@ import type { ComponentProps } from 'react'
 import { cx } from './classes.ts'
 
 const LOOKS = {
-  primary: 'bg-light text-on-light font-semibold hover:brightness-110',
-  outline: 'border border-line hover:border-light hover:bg-light/10',
-  quiet: 'text-quiet hover:bg-ink/8 hover:text-ink',
-  icon: 'aspect-square justify-center px-0! text-quiet hover:bg-ink/8 hover:text-ink',
+  primary: 'bg-accent font-semibold text-on-accent shadow-soft hover:brightness-110',
+  outline: 'border bg-ink/4 font-medium hover:border-ink/30 hover:bg-ink/8',
+  quiet: 'font-medium text-quiet hover:bg-ink/7 hover:text-ink',
+  danger: 'bg-trash font-semibold text-ground hover:brightness-110',
+  icon: 'aspect-square justify-center px-0! text-quiet hover:bg-ink/7 hover:text-ink',
 }
 const SIZES = { medium: 'h-10 px-4', small: 'h-9 px-3' }
 
@@ -18,7 +19,8 @@ interface Look {
 export const buttonClass = ({ look = 'quiet', size = 'medium' }: Look = {}, className?: string) =>
   cx(
     'inline-flex shrink-0 items-center gap-2 rounded-md text-small whitespace-nowrap select-none',
-    'transition-colors disabled:pointer-events-none disabled:opacity-35',
+    'transition-[background-color,border-color,color,filter] duration-150 active:brightness-95',
+    'disabled:pointer-events-none disabled:opacity-35',
     LOOKS[look],
     SIZES[size],
     className,

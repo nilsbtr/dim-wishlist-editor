@@ -1,13 +1,11 @@
-import type { Plug } from '../domain/dataset.ts'
+import type { Ammo, Element, Plug, Rarity } from '../domain/dataset.ts'
 import { cx } from './classes.ts'
 
 const HOST = 'https://www.bungie.net'
 
-export const artOf = (weapon: number) => `${HOST}/common/destiny2_content/screenshots/${weapon}.jpg`
+const SIZES = { small: 'size-8', medium: 'size-9', large: 'size-10' }
 
-const SIZES = { small: 'size-8', medium: 'size-10', large: 'size-12' }
-
-interface PerkLampProps {
+interface PerkIconProps {
   plug: Plug | undefined
   lit?: boolean
   /** Catalysts are square, perks are round, as in the game. */
@@ -19,16 +17,16 @@ interface PerkLampProps {
   className?: string
 }
 
-export function PerkLamp(props: PerkLampProps) {
+export function PerkIcon(props: PerkIconProps) {
   const { plug, lit, shape = 'round', picture, unlikely, size = 'large', className } = props
   return (
     <span
       data-lit={lit || undefined}
       className={cx(
-        'lamp inline-grid shrink-0 place-items-center text-small',
+        'perk inline-grid shrink-0 place-items-center text-small',
         SIZES[size],
         shape === 'square' ? 'rounded-md' : 'rounded-full',
-        unlikely && 'outline-1 outline-offset-4 outline-quiet outline-dashed',
+        unlikely && 'outline-1 outline-offset-2 outline-quiet outline-dashed',
         className,
       )}
     >
@@ -44,7 +42,7 @@ export function PerkLamp(props: PerkLampProps) {
           className={cx(
             'size-[92%]',
             // The symbols are white. They turn dark wherever their background is bright.
-            !picture && (lit ? 'dark:brightness-0' : 'brightness-0 dark:brightness-100'),
+            !picture && (lit ? 'brightness-0' : 'brightness-0 dark:brightness-100'),
           )}
         />
       ) : (
@@ -57,13 +55,19 @@ export function PerkLamp(props: PerkLampProps) {
 interface WeaponIconProps {
   icon: string
   watermark: string | undefined
+  rarity: Rarity
   className?: string
 }
 
-export function WeaponIcon({ icon, watermark, className }: WeaponIconProps) {
+export function WeaponIcon({ icon, watermark, rarity, className }: WeaponIconProps) {
   return (
     <span
-      className={cx('relative inline-block shrink-0 overflow-hidden rounded-md bg-disc', className)}
+      data-tone={rarity}
+      className={cx(
+        'relative inline-block shrink-0 overflow-hidden rounded-md bg-well',
+        'after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-tone/55',
+        className,
+      )}
     >
       {[icon, watermark].map(
         (path) =>
@@ -82,3 +86,46 @@ export function WeaponIcon({ icon, watermark, className }: WeaponIconProps) {
     </span>
   )
 }
+
+const ELEMENTS: Record<Element, string> = {
+  Kinetic: '3385a924fd3ccb92c343ade19f19a370',
+  Arc: '092d066688b879c807c3b460afdd61e6',
+  Solar: '2a1773e10968f2d088b97c22b22bba9e',
+  Void: 'ceb2f6197dccf3958bb31cc783eb97a0',
+  Stasis: '530c4c3e7981dc2aefd24fd3293482bf',
+  Strand: 'b2fe51a94f3533f97079dfa0d27a4096',
+}
+
+export const ElementIcon = ({ element, className }: { element: Element; className?: string }) => (
+  <img
+    src={`${HOST}/common/destiny2_content/icons/DestinyDamageTypeDefinition_${ELEMENTS[element]}.png`}
+    alt=""
+    draggable={false}
+    className={cx(
+      'size-4 shrink-0 object-contain',
+      element === 'Kinetic' && 'brightness-0 dark:brightness-100',
+      className,
+    )}
+  />
+)
+
+const BULLETS: Record<Ammo, number[]> = { Primary: [12], Special: [9, 15], Heavy: [6.6, 12, 17.4] }
+
+/** The game's ammo symbol: one, two or three rounds in a box. */
+export const AmmoIcon = ({ ammo, className }: { ammo: Ammo; className?: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden className={cx('size-4 shrink-0 text-tone', className)}>
+    <path
+      d="M4.2 4.5h15.6l2.7 2.7v9.6l-2.7 2.7H4.2l-2.7-2.7V7.2z"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+    />
+    {BULLETS[ammo].map((x) => (
+      <path
+        key={x}
+        fill="currentColor"
+        d={`M${x - 1.5} 15.8v-4.6c0-1.2.8-3 1.5-3s1.5 1.8 1.5 3v4.6z`}
+      />
+    ))}
+  </svg>
+)

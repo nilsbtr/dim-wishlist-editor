@@ -4,6 +4,8 @@ Create weapon wishlists for [Destiny Item Manager](https://destinyitemmanager.co
 
 Wishlists are stored in the browser. There is no account and no database. Publishing to GitHub is optional.
 
+On the domain of the first version, the wishlists it saved in a browser are copied over on the first visit.
+
 ## Development
 
 Needs Node 24 or newer and pnpm.

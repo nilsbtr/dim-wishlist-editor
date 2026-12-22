@@ -242,6 +242,49 @@ test('the export includes duplicates of a weapon, unless turned off', async ({ p
   expect(weaponsIn(await exportList(page))).toBe(1)
 })
 
+test('wishlists of the first editor are copied once', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const opening = indexedDB.open('wishlist-editor', 40)
+        opening.addEventListener('error', () => reject(opening.error))
+        opening.addEventListener('upgradeneeded', () => {
+          opening.result.createObjectStore('weapons', { keyPath: 'hash' })
+          const lists = opening.result.createObjectStore('wishlists', { keyPath: 'id' })
+          lists.createIndex('updatedAt', 'updatedAt')
+          const roll = { id: 'b', usage: 'pvp', notes: 'From before', createdAt: 1, updatedAt: 1 }
+          const both = [
+            { ...roll, perkHashes: [[], [], [], [1774574192]] },
+            { ...roll, notes: 'Second', perkHashes: [] },
+          ]
+          const weapons = { 4184168210: { weaponHash: 4184168210, rolls: both } }
+          const list = { id: 'a', name: 'Old favourites', description: '', weapons }
+          lists.add({ ...list, createdAt: 1, updatedAt: 1 })
+        })
+        opening.addEventListener('success', () => {
+          opening.result.close()
+          resolve()
+        })
+      }),
+  )
+  await page.goto('/lists')
+  await page.getByRole('link', { name: 'Old favourites' }).click()
+  await weaponLink(page, 'Fatebringer').click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Fatebringer')
+  const text = await exportList(page)
+  expect(text).toMatch(/PvP: From before\ndimwishlist:item=4184168210&perks=1774574192\n/)
+  expect(text.indexOf('From before')).toBeLessThan(text.indexOf('Second'))
+
+  await page.goto('/lists')
+  await page.getByRole('button', { name: 'Actions for Old favourites' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete wishlist' }).click()
+  await expect(page.getByRole('heading', { name: 'No wishlists yet' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'No wishlists yet' })).toBeVisible()
+})
+
 test('edited weapons collect themselves in the bar', async ({ page }) => {
   await openWeapon(page, 'Gjallarhorn', 'Gjallarhorn')
   const open = async (name: string) => {

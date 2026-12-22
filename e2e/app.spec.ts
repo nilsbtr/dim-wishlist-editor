@@ -24,6 +24,9 @@ test.beforeEach(({ page }) => {
   })
 })
 
+/** Leaves out the hidden copies that only keep the room. */
+const shown = (within: Locator, text: string) => within.getByText(text).filter({ visible: true })
+
 test('the static home page shows how it works and leads to the wishlists', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('DIM Wishlist Editor')
@@ -36,13 +39,42 @@ test('the static home page shows how it works and leads to the wishlists', async
   await perk(page, 'Trait 2', 'Firefly').click()
   await perk(page, 'Trait 2', 'Frenzy').click()
   await expect(example).toContainText('and Frenzy.')
-  await expect(example).toContainText('DIM leaves it unmarked')
+  await expect(shown(example, 'DIM leaves it unmarked')).toBeVisible()
 
   await page.getByRole('link', { name: 'Create your first wishlist' }).click()
   await expect(page.getByRole('dialog', { name: 'New wishlist' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page).toHaveURL('/lists')
   await expect(page.getByRole('heading', { name: 'No wishlists yet' })).toBeVisible()
+})
+
+test('the home page keeps its shape while copies drop and perks change', async ({ page }) => {
+  // Time stands still at first, so that the first copy waits until the page is measured.
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1000)
+  await page.goto('/')
+  const example = page.getByRole('region', { name: 'Try it' })
+  await expect(shown(example, 'Waiting for a drop')).toBeVisible()
+  const heights = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready
+      const parts = document.querySelectorAll<HTMLElement>('div:has(> h1), [aria-label="Try it"]')
+      return [document.documentElement.scrollHeight, ...[...parts].map((part) => part.offsetHeight)]
+    })
+  const before = await heights()
+
+  await page.clock.resume()
+  await expect(shown(example, 'Thumbs-up in DIM')).toBeVisible()
+  expect(await heights()).toEqual(before)
+  // The first round turns every choice around, the second one brings the old ones back.
+  const perks = await example.getByRole('group').getByRole('button').all()
+  for (const answer of ['DIM leaves it unmarked', 'Thumbs-up in DIM']) {
+    for (const button of perks) {
+      await button.click()
+      expect(await heights()).toEqual(before)
+    }
+    await expect(shown(example, answer)).toBeVisible()
+  }
 })
 
 test('picking perks builds rolls that are still there after a reload', async ({ page }) => {

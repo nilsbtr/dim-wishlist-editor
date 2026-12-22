@@ -1,5 +1,5 @@
 import { Dices, RotateCw } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import {
   chosenColumns,
@@ -14,10 +14,11 @@ import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { litAt, WeaponIcon } from '../../ui/game-icon.tsx'
 import { columnClass, ColumnHead, gridOf, PerkFace, perkRowClass } from '../../ui/perk-row.tsx'
+import { Steady } from '../../ui/steady.tsx'
 import { Trace } from '../../ui/trace.tsx'
 import { DroppedWeapon } from '../drop/dropped-weapon.tsx'
 import { arrivalOf, marksOf, outcomesOf } from '../drop/marks.ts'
-import { Reel } from '../drop/reel.tsx'
+import { EmptyReel, Reel } from '../drop/reel.tsx'
 import { useDropTest } from '../drop/use-drop-test.ts'
 import { EXAMPLE, EXAMPLE_COLUMNS, EXAMPLE_ROLL } from './example-data.ts'
 import { KeepRoll } from './keep-roll.tsx'
@@ -127,9 +128,9 @@ export function Example({ className }: { className?: string }) {
       </div>
 
       <div className="mt-3 flex min-h-10 items-center justify-between gap-x-4 gap-y-2.5 px-1 max-sm:flex-col max-sm:items-start">
-        <p className="text-small text-pretty text-quiet">
-          DIM looks for <b className="font-medium text-ink">{sentenceOf(perks)}</b>.
-        </p>
+        <Steady largest={<Question>{LONGEST}</Question>}>
+          <Question>{sentenceOf(perks)}</Question>
+        </Steady>
         <KeepRoll perks={perks} />
       </div>
 
@@ -146,27 +147,20 @@ export function Example({ className }: { className?: string }) {
           ) : (
             <span className="size-13 shrink-0 rounded-lg border border-dashed" />
           )}
-          <div aria-live="polite" className="min-w-0 grow">
+          <Steady isLive largest={<Answer />} className="min-w-0 grow">
             {settled ? (
               <div
                 key={String(match !== undefined)}
                 className="animate-rise [animation-duration:200ms]"
               >
-                <p className="font-semibold">
-                  {match ? 'Thumbs-up in DIM' : 'DIM leaves it unmarked'}
-                </p>
-                <p className="text-note text-pretty text-quiet">
-                  {match
-                    ? 'This copy has what you asked for.'
-                    : 'This copy misses something you want.'}
-                </p>
+                <Answer isMatch={match !== undefined} />
               </div>
             ) : (
               <p className="text-small text-quiet">
                 {run ? 'A new copy drops …' : 'Waiting for a drop'}
               </p>
             )}
-          </div>
+          </Steady>
           <Button
             look="outline"
             size="small"
@@ -180,9 +174,9 @@ export function Example({ className }: { className?: string }) {
           </Button>
         </div>
         <div key={run?.id} className={gridClass} style={grid.style}>
-          {EXAMPLE_COLUMNS.map((column, index) =>
-            run ? (
-              <div key={column.socket} className={cx('min-w-0', onlyWide(index))}>
+          {EXAMPLE_COLUMNS.map((column, index) => (
+            <div key={column.socket} className={cx('min-w-0', onlyWide(index))}>
+              {run ? (
                 <Reel
                   column={column}
                   dropped={run.drop.get(column.socket)!}
@@ -192,25 +186,56 @@ export function Example({ className }: { className?: string }) {
                   verdict="good"
                   onStop={() => stop(index)}
                 />
-              </div>
-            ) : (
-              <div
-                key={column.socket}
-                className={cx('h-[5.3125rem] tray short:h-[4.8125rem]', onlyWide(index))}
-              />
-            ),
-          )}
+              ) : (
+                <EmptyReel />
+              )}
+            </div>
+          ))}
         </div>
       </div>
     </section>
   )
 }
 
+const Question = ({ children }: { children: ReactNode }) => (
+  <p className="text-small text-pretty text-quiet">
+    DIM looks for <b className="font-medium text-ink">{children}</b>.
+  </p>
+)
+
+const Answer = ({ isMatch }: { isMatch?: boolean }) => (
+  <>
+    <p className="font-semibold">{isMatch ? 'Thumbs-up in DIM' : 'DIM leaves it unmarked'}</p>
+    <p className="text-note text-pretty text-quiet">
+      {isMatch ? 'This copy has what you asked for.' : 'This copy misses something you want.'}
+    </p>
+  </>
+)
+
+/** More names than this only repeat what the board shows. */
+const MAX_NAMES = 2
+
 /** What the picked perks mean, in the words of a player. */
 function sentenceOf(perks: Perks) {
   const parts = chosenColumns(perks).map(([socket]) => {
     const column = EXAMPLE_COLUMNS.find((entry) => entry.socket === socket)!
-    return joinNames(chosenOptions(column, perks).map(({ name }) => name))
+    const names = chosenOptions(column, perks).map(({ name }) => name)
+    return names.length > MAX_NAMES
+      ? `one of ${names.length} perks in ${column.label}`
+      : joinNames(names)
   })
   return parts.length > 0 ? parts.join(', and ') : `any ${EXAMPLE.name}`
 }
+
+/** The longest names of every column that the screen shows. */
+const LONGEST = EXAMPLE_COLUMNS.map(({ socket, options }, index) => (
+  <span key={socket} className={cx(onlyWide(index))}>
+    {index > 0 && <span className={cx(index === 1 && onlyWide(0))}>, and </span>}
+    {joinNames(
+      options
+        .map(({ name }) => name)
+        .toSorted((one, other) => other.length - one.length)
+        .slice(0, MAX_NAMES),
+    )}
+  </span>
+))

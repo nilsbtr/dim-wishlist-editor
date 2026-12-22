@@ -17,6 +17,7 @@ import { cx } from '../../ui/classes.ts'
 import { litAt, PerkIcon, WeaponIcon } from '../../ui/game-icon.tsx'
 import { Logo } from '../../ui/logo.tsx'
 import { textLinkClass } from '../../ui/popup.ts'
+import { Steady } from '../../ui/steady.tsx'
 import { Backdrop } from '../../ui/surfaces.tsx'
 import { armoryQuery } from '../armory/armory-query.ts'
 import { PageButtons } from '../shell/page-buttons.tsx'
@@ -25,6 +26,8 @@ import { EXAMPLE as WEAPON, EXAMPLE_COLUMNS } from './example-data.ts'
 
 /** Three perks of one column, the first two of them picked. */
 const PERKS = EXAMPLE_COLUMNS[1]!.options.slice(0, 3)
+
+const CREATE = 'Create your first wishlist'
 
 const SITES = [
   ['Destiny Item Manager', 'https://destinyitemmanager.com'],
@@ -51,19 +54,24 @@ export function HomePage() {
               className="emblem mb-7 size-20 max-lg:mx-auto max-sm:mb-5 max-sm:size-16"
             />
             <h1 className="font-serif text-hero font-bold tracking-tight">
-              DIM Wishlist <span className="text-accent-line">Editor</span>
+              {/* Until its font is there, the name is wider. */}
+              <span className="whitespace-nowrap">DIM Wishlist</span>{' '}
+              <span className="text-accent-line">Editor</span>
             </h1>
             <p className="mt-5 max-w-md text-lead text-pretty text-quiet max-lg:mx-auto">
               Pick the perks you are after. Destiny Item Manager then marks every drop that has
               them, so you never miss a god roll again.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3 max-lg:justify-center">
+            <div className="mt-8 flex flex-wrap gap-3 max-lg:justify-center max-[24.25rem]:flex-col max-[24.25rem]:items-center">
               <Link
                 to="/lists"
                 {...(isNew && { hash: 'new' })}
                 className={buttonClass({ look: 'primary' }, 'group h-11 px-5 max-sm:px-4')}
               >
-                {isNew ? 'Create your first wishlist' : 'View wishlists'}
+                {/* The wishlists are read after the page is there. */}
+                <Steady largest={CREATE} className="text-center">
+                  {isNew ? CREATE : 'View wishlists'}
+                </Steady>
                 <ArrowRight
                   size={17}
                   aria-hidden
@@ -74,7 +82,7 @@ export function HomePage() {
                 How it works
               </a>
             </div>
-            <p className="mt-5 min-h-6 text-small text-quiet max-lg:min-h-0">
+            <p className="mt-5 min-h-6 text-small text-quiet">
               {last && (
                 <span className="animate-rise">
                   Last edited:{' '}

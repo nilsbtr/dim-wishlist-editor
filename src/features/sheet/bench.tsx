@@ -18,6 +18,7 @@ import { arrivalOf, outcomesOf, wantedFirst } from '../drop/marks.ts'
 import { Reel } from '../drop/reel.tsx'
 import { EnhancedSwitch } from './enhanced-switch.tsx'
 import { MasterworkPicker } from './masterwork-picker.tsx'
+import { inColumn, inColumnClass } from './stat-switch.ts'
 import { Stats } from './stats.tsx'
 import type { RollEditor, Trial } from './use-roll-editor.ts'
 
@@ -38,16 +39,16 @@ function StatsBar({ editor }: { editor: RollEditor }) {
           masterwork={masterwork?.main}
           className="min-w-0 grow grid-cols-2 gap-x-6 sm:grid-cols-4 md:grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))] md:gap-x-3 xl:gap-x-4.5"
         />
-        <div className="flex flex-col gap-1.5 md:w-35 md:border-l md:pl-3 max-lg:md:w-45 max-lg:md:pl-5 xl:w-45 xl:pl-5">
+        <div className="flex flex-col gap-1.5 md:w-36 md:border-l md:pl-3 max-lg:md:w-47 max-lg:md:pl-5 xl:w-47 xl:pl-5">
           <Button
             look="outline"
             size="small"
             disabled={rolls.length === 0}
             onClick={() => test.start()}
-            className="justify-center max-lg:h-11"
+            className={cx('max-lg:h-11', hasSwitches ? inColumnClass : 'justify-center')}
           >
             <Dices size={16} aria-hidden /> Test a drop
-            <Kbd className="-mr-1 ml-0.5 max-xl:hidden">T</Kbd>
+            <Kbd className={hasSwitches ? inColumn.key : '-mr-1 ml-0.5 max-xl:hidden'}>T</Kbd>
           </Button>
           {hasSwitches ? (
             <div className="flex gap-1.5 *:min-w-0 *:grow md:flex-col max-md:*:basis-0">

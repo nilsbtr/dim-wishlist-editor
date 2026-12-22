@@ -295,6 +295,20 @@ test('stats and texts can be those of enhanced perks', async ({ page }, { projec
   }
 })
 
+test('the buttons beside the stats share their lines', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'Two of them are next to each other there')
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  const middles = (part: string) =>
+    Promise.all(
+      [/^Test a drop/, /^Enhanced perks/, /^Masterwork/].map(async (name) => {
+        const box = await page.getByRole('button', { name }).locator(part).first().boundingBox()
+        return Math.round(box!.x + box!.width / 2)
+      }),
+    )
+  expect(new Set(await middles('svg')).size, 'icons').toBe(1)
+  expect(new Set(await middles('kbd')).size, 'keys').toBe(1)
+})
+
 test('weapons without upgrades offer no enhanced perks', async ({ page }, { project }) => {
   test.skip(project.name === 'phone', 'The stats are in a drawer there')
   await openWeapon(page, 'Hawkmoon', 'Hawkmoon')

@@ -8,7 +8,7 @@ import { cx } from '../../ui/classes.ts'
 import { Hint } from '../../ui/hint.tsx'
 import { Kbd } from '../../ui/surfaces.tsx'
 import { useShortcut } from '../../ui/use-shortcut.ts'
-import { statSwitchClass } from './stat-switch.ts'
+import { inColumn, statSwitchClass } from './stat-switch.ts'
 import { SHORT } from './stats.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
@@ -30,11 +30,11 @@ const symbol = (isOn: boolean) => (
     size={13}
     strokeWidth={2.5}
     aria-hidden
-    className={cx('shrink-0', isOn ? 'fill-current' : 'opacity-70')}
+    className={cx(inColumn.icon, isOn ? 'fill-current' : 'opacity-70')}
   />
 )
 
-const key = <Kbd className="ml-1 max-xl:hidden">M</Kbd>
+const key = <Kbd className={inColumn.key}>M</Kbd>
 
 function CatalystSwitch({ editor, catalyst }: { editor: RollEditor; catalyst: MasterworkChoice }) {
   const { chosenMasterwork, chooseMasterwork, masterworkChanges } = editor

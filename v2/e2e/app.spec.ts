@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', (error) => {
@@ -354,16 +354,24 @@ test('everything works with the keyboard', async ({ page }, { project }) => {
   await expect(page).toHaveURL(/\/weapons\/\d+\?q=hand/)
 })
 
-test('the bar shows the active search and links to the open weapon', async ({ page }) => {
-  await openWeapon(page, 'timelost explosive payload + firefly', 'Fatebringer (Timelost)')
-  const links = page.getByRole('link', { name: 'light.gg' })
-  if (!(await links.isVisible())) await page.getByRole('button', { name: 'More' }).click()
-  const site = links.or(page.getByRole('menuitem', { name: 'light.gg' }))
-  await expect(site).toHaveAttribute('href', /\/db\/items\/\d+\/$/)
-  await page.keyboard.press('Escape')
+test('the bar keeps the active search and puts it in the middle', async ({ page }, { project }) => {
+  await createList(page, 'My wishlist')
+  const offCenter = async (field: Locator) => {
+    const box = (await field.boundingBox())!
+    return Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)
+  }
+  if (project.name === 'desktop')
+    expect(await offCenter(page.getByRole('searchbox'))).toBeLessThan(2)
+  await page.getByRole('searchbox').fill('timelost explosive payload + firefly')
+  await weaponLink(page, 'Fatebringer (Timelost)').first().click()
+  await expect(page.getByRole('link', { name: 'light.gg' })).toHaveAttribute(
+    'href',
+    /\/db\/items\/\d+\/$/,
+  )
 
   const search = page.getByRole('button', { name: /^Search weapons or perks/ })
   await expect(search).toHaveAccessibleName(/explosive payload \+ firefly$/)
+  if (project.name === 'desktop') expect(await offCenter(search)).toBeLessThan(2)
   await search.click()
   const field = page.getByRole('combobox', { name: 'Search weapons or perks' })
   await expect(field).toHaveValue('timelost explosive payload + firefly')

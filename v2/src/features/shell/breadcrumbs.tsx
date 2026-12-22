@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 
-import { plural } from '../../domain/labels.ts'
 import type { Wishlist } from '../../storage/db.ts'
 import { cx } from '../../ui/classes.ts'
 
@@ -22,21 +21,18 @@ export function Breadcrumbs({ list, weapon }: BreadcrumbsProps) {
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex min-w-0 items-center gap-1.5 text-small whitespace-nowrap">
-        <li className="shrink-0 max-lg:hidden">
+        <li className="shrink-0 max-xl:hidden">
           <Link to="/lists" className={linkClass}>
             Wishlists
           </Link>
         </li>
-        <Separator className="max-lg:hidden" />
+        <Separator className="max-xl:hidden" />
         {weapon === undefined ? (
           <>
             <li aria-current="page" className="min-w-0">
               <h1 title={list.description} className="truncate font-semibold">
                 {list.name}
               </h1>
-            </li>
-            <li className="shrink-0 pl-1.5 text-note text-quiet max-[85rem]:hidden">
-              {plural(list.weapons, 'weapon')}, {plural(list.rolls, 'roll')}
             </li>
           </>
         ) : (

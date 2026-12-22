@@ -1,16 +1,23 @@
+import { ExternalLink } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import { releaseName } from '../../domain/labels.ts'
 import { AmmoBadge, Badge, ElementBadge, TagIcons } from '../../ui/badge.tsx'
+import { buttonClass } from '../../ui/button.tsx'
 import { PerkIcon, WeaponIcon } from '../../ui/game-icon.tsx'
 import { Hint } from '../../ui/hint.tsx'
+
+const SITES: [name: string, url: (weapon: number) => string][] = [
+  ['light.gg', (weapon) => `https://www.light.gg/db/items/${weapon}/`],
+  ['destiny.report', (weapon) => `https://destiny.report/w/${weapon}`],
+]
 
 interface WeaponCardProps {
   armory: Armory
   weapon: CatalogWeapon
-  /** Actions at its end. */
+  /** Actions beside the links. */
   children?: ReactNode
 }
 
@@ -27,7 +34,7 @@ export function WeaponCard({ armory, weapon, children }: WeaponCardProps) {
         rarity={rarity}
         className="size-15 rounded-lg max-sm:size-16"
       />
-      <div className="min-w-0 flex-1 basis-60">
+      <div className="min-w-0 flex-1 basis-50 sm:max-lg:basis-100">
         <div className="flex min-w-0 items-baseline gap-x-3 max-sm:block">
           <h1 className="flex max-w-full shrink-0 items-center gap-2 text-title font-bold tracking-tight">
             <span className="truncate max-sm:whitespace-normal">{name}</span>
@@ -51,7 +58,22 @@ export function WeaponCard({ armory, weapon, children }: WeaponCardProps) {
           )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      {/* Most phones are just wide enough for all three in one row. */}
+      <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5 max-sm:*:gap-1 max-sm:*:px-2 max-sm:*:text-note">
+        {children}
+        {SITES.map(([site, url]) => (
+          <a
+            key={site}
+            href={url(hash)}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonClass({ look: 'outline', size: 'small' })}
+          >
+            {site}
+            <ExternalLink size={14} aria-hidden className="text-quiet max-sm:hidden" />
+          </a>
+        ))}
+      </div>
       {frame && (
         <Hint text={<span className="whitespace-pre-line">{frame.description}</span>}>
           <div className="flex h-13 items-center gap-3 rounded-lg border bg-well pr-4 pl-2.5 max-[85rem]:hidden">

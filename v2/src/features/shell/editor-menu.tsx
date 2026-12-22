@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { useHotkey } from '@tanstack/react-hotkeys'
-import { EllipsisVertical, ExternalLink, Keyboard, Moon, Pencil, Sun } from 'lucide-react'
+import { EllipsisVertical, Keyboard, Moon, Pencil, Sun } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 
 import type { ListSession } from '../../storage/session.ts'
@@ -12,14 +12,8 @@ import { toggleTheme } from '../../ui/theme-switch.tsx'
 import { DetailsDialog } from '../lists/details-dialog.tsx'
 import { ShortcutsDialog } from './shortcuts-dialog.tsx'
 
-interface EditorMenuProps {
-  session: ListSession
-  /** Links that have no room in the bar. */
-  sites: [name: string, url: string][]
-}
-
 /** Everything that is needed less often. */
-export function EditorMenu({ session, sites }: EditorMenuProps) {
+export function EditorMenu({ session }: { session: ListSession }) {
   const { list } = useSyncExternalStore(session.subscribe, session.getState)
   const [editing, setEditing] = useState(false)
   const [helping, setHelping] = useState(false)
@@ -50,18 +44,6 @@ export function EditorMenu({ session, sites }: EditorMenuProps) {
                 <span className="hidden dark:inline">Light theme</span>
                 <span className="dark:hidden">Dark theme</span>
               </Menu.Item>
-              {sites.length > 0 && <Menu.Separator className="my-1 h-px bg-line" />}
-              {sites.map(([name, url]) => (
-                <Menu.LinkItem
-                  key={name}
-                  href={url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={menuItemClass}
-                >
-                  <ExternalLink size={16} /> {name}
-                </Menu.LinkItem>
-              ))}
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>

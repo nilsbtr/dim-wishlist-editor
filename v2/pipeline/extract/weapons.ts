@@ -11,7 +11,8 @@ import type {
 import { categoryOf, EXOTIC, type Item, type Manifest, nameOf, tierOf } from '../manifest.ts'
 import { CONFLICTING_CHAMPION, SOURCE } from '../overrides.ts'
 import type { Problems } from '../problems.ts'
-import { releaseOf } from './release.ts'
+import { hasTiers } from './enhanced.ts'
+import type { Origin } from './release.ts'
 
 const WEAPON = 3
 const INTRINSIC_CATEGORY = 3956125808
@@ -88,6 +89,7 @@ function championsOf(m: Manifest, weapon: Item, intrinsics: Item[], problems: Pr
 }
 
 export interface WeaponContext {
+  origin: Origin
   recipe: Item | undefined
   upgrade: Upgrade | undefined
   patterns: Set<string>
@@ -100,7 +102,7 @@ export interface WeaponContext {
 export function describeWeapon(
   m: Manifest,
   weapon: Item,
-  { recipe, upgrade, patterns, intrinsics, choosesElement }: WeaponContext,
+  { origin, recipe, upgrade, patterns, intrinsics, choosesElement }: WeaponContext,
   watermarkIndex: (path: string) => number,
   problems: Problems,
 ): CatalogWeapon {
@@ -113,10 +115,11 @@ export function describeWeapon(
     else problems.add(`${name} (${hash}) has a recipe but no pattern`)
   }
   if (upgrade === 'enhance') tags.push('enhanceable')
+  if (hasTiers(m, weapon)) tags.push('tiered')
   if (weapon.isAdept) tags.push('adept')
   if (weapon.isHolofoil) tags.push('holofoil')
 
-  const { release, event } = releaseOf(m, weapon, problems)
+  const { release, event } = origin
   const champions = championsOf(m, weapon, intrinsics, problems)
   const element = nameOf(m.DamageType[weapon.defaultDamageTypeHash ?? 0]) as Element
   const slot = nameOf(m.EquipmentSlot[weapon.equippingBlock!.equipmentSlotTypeHash])

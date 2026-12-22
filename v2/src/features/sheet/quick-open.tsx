@@ -149,7 +149,7 @@ function Results(props: ResultsProps) {
               <span className="min-w-0 grow">
                 <span className="flex items-center gap-2 text-small font-medium">
                   <span className="truncate">{weapon.name}</span>
-                  <TagIcons tags={weapon.tags} size={14} />
+                  <TagIcons tags={weapon.tags} size={14} isInList />
                 </span>
                 {/* The release tells versions apart, so it stays when perks matched. */}
                 <span className="flex gap-2 text-note text-quiet">

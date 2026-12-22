@@ -5,7 +5,7 @@ import { type Catalog, PERK_STATUSES, type RollData } from '../src/domain/datase
 import { toDisplayed } from '../src/domain/stats.ts'
 import type { Evidence } from './evidence.ts'
 import { CACHE, type Manifest } from './manifest.ts'
-import { CONFLICTING_CHAMPION, EVENT, FESTIVAL_RELEASE, SOURCE } from './overrides.ts'
+import { CONFLICTING_CHAMPION, EVENT, FESTIVAL_RELEASE, SEEN, SOURCE } from './overrides.ts'
 import type { Problems } from './problems.ts'
 
 /** Weapons with fewer known copies say nothing about rare perks. */
@@ -34,7 +34,7 @@ export async function validate(subject: Subject, problems: Problems) {
   if (removed.length > MAX_REMOVED)
     problems.add(`${removed.length} weapons disappeared, such as ${removed[0]!.name}`)
 
-  for (const hash of [EVENT, FESTIVAL_RELEASE, SOURCE].flatMap((table) => Object.keys(table)))
+  for (const hash of [EVENT, FESTIVAL_RELEASE, SEEN, SOURCE].flatMap((table) => Object.keys(table)))
     if (!names.has(Number(hash))) problems.add(`overrides.ts names the unknown weapon ${hash}`)
   for (const hash of CONFLICTING_CHAMPION)
     if (!names.has(hash)) problems.add(`overrides.ts names the unknown weapon ${hash}`)

@@ -107,6 +107,37 @@ describe('reference weapons', () => {
       expect(perks(weapon.hash).Barrel?.['Full Choke']).not.toBe('unlikely')
   })
 
+  it('Turncoat came with Monument of Triumph, although its icon carries the mark of Renegades', () => {
+    expect(named('Turncoat').map((weapon) => weapon.release)).toEqual([970])
+  })
+
+  it("Survivor's Epitaph keeps the magazines it had before Bungie swapped them", () => {
+    expect(perks(2152350211).Magazine).toMatchObject({
+      'Accurized Rounds': 'older',
+      'High-Caliber Rounds': 'random',
+      'Drop Mag': 'unlikely',
+    })
+    expect(perks(4059111040).Magazine!['Accurized Rounds']).toBe('random')
+  })
+
+  it('perks that thousands of copies lack do not count as possible', () => {
+    expect(perks(4276696962)['Trait 1']!['Feeding Frenzy']).toBe('unlikely') // Python
+    expect(perks(768696858).Magazine!['Sticky Grenades']).toBe('unlikely') // Cry Mutiny
+  })
+
+  it('no perk of a random column is said to be on every copy', () => {
+    const wrong = catalog.weapons
+      .filter(({ rarity }) => rarity === 'Legendary')
+      .flatMap(({ hash, name }) =>
+        rolls.weapons[hash]!.columns.flatMap(([, label, pool]) => {
+          const statuses = new Set(rolls.pools[pool]!.map(([, status]) => PERK_STATUSES[status]))
+          return statuses.has('random') && statuses.has('always') ? [`${name}: ${label}`] : []
+        }),
+      )
+    // Its origin trait really is in the socket of the stock, and every copy has both.
+    expect(wrong).toEqual(['Belisarius-D: Stock', 'Belisarius-D: Stock'])
+  })
+
   it('Hawkmoon does not list the placeholder for random rolls', () => {
     for (const weapon of named('Hawkmoon'))
       expect(Object.keys(perks(weapon.hash)['Trait 1'] ?? perks(weapon.hash).Trait!)).not.toContain(
@@ -150,12 +181,37 @@ describe('enhanced perks', () => {
       expect(tags?.includes('enhanceable') ?? false).toBe(
         rolls.weapons[hash]!.upgrade === 'enhance',
       )
-    // destiny.report lists 345 and counts the 36 raid Adepts as tiered. One of them is Marsilion-C.
+    // destiny.report lists 345 and counts the 36 raid Adepts as tiered only. One of the 345 is
+    // Marsilion-C.
     const [marsilion] = named('Marsilion-C')
     expect(rolls.weapons[marsilion!.hash]!.upgrade).toBeUndefined()
     expect(
       catalog.weapons.filter(({ tags }) => tags?.includes('enhanceable')).length,
     ).toBeGreaterThanOrEqual(380)
+  })
+
+  it('also come with gear tiers, which have a tag of their own', () => {
+    const tiered = catalog.weapons.filter(({ tags }) => tags?.includes('tiered'))
+    const [martlet, ammit, timelost, heresy, edge] = [
+      877384, // drops with a tier
+      2119346509, // raised to one after shaping
+      4219826183, // the same for raid Adepts
+      14929251, // can only be enhanced
+      2535142413, // an Exotic that can be shaped
+    ].map((hash) => tiered.some((weapon) => weapon.hash === hash))
+    expect({ martlet, ammit, timelost, heresy, edge }).toEqual({
+      martlet: true,
+      ammit: true,
+      timelost: true,
+      heresy: false,
+      edge: false,
+    })
+    const upgradedByTier = catalog.weapons.filter(
+      ({ hash }) => rolls.weapons[hash]!.upgrade === 'tier',
+    )
+    expect(tiered).toEqual(expect.arrayContaining(upgradedByTier))
+    // The same number as on destiny.report.
+    expect(tiered.length).toBeGreaterThanOrEqual(749)
   })
 
   it('have their own text and stats where those differ', () => {

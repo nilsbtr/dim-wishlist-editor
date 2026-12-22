@@ -11,10 +11,10 @@ export type Ammo = 'Primary' | 'Special' | 'Heavy'
 export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'Legendary' | 'Exotic'
 export type Champion = 'Barrier' | 'Overload' | 'Unstoppable'
 /**
- * `enhanceable` weapons can be enhanced copy by copy, see `Upgrade`. Newer ones have gear tiers
- * instead.
+ * - `enhanceable`: copies can be enhanced one by one, see `Upgrade`
+ * - `tiered`: copies have a gear tier, or can be raised to one after shaping
  */
-export type WeaponTag = 'craftable' | 'enhanceable' | 'adept' | 'holofoil'
+export type WeaponTag = 'craftable' | 'enhanceable' | 'tiered' | 'adept' | 'holofoil'
 
 export interface CatalogWeapon {
   hash: number
@@ -52,8 +52,8 @@ export interface Catalog {
  * - `random`: drops at random
  * - `always`: every copy has it, or offers it as a choice
  * - `craftable`: chosen when shaping the weapon
- * - `older`: confirmed on real copies, but new drops may no longer have it
- * - `unlikely`: listed in a shared pool, never confirmed on this weapon
+ * - `older`: on copies from earlier, but new drops may no longer have it
+ * - `unlikely`: the game lists it, but no real copy is known to have it
  */
 export const PERK_STATUSES = ['random', 'always', 'craftable', 'older', 'unlikely'] as const
 export type PerkStatus = (typeof PERK_STATUSES)[number]

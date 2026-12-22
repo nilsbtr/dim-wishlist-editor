@@ -284,7 +284,7 @@ export function WeaponTable(props: WeaponTableProps) {
                       {name}
                     </Link>
                     <span className="relative flex items-center gap-1.5">
-                      <TagIcons tags={weapon.tags} size={14} />
+                      <TagIcons tags={weapon.tags} size={14} isInList />
                     </span>
                   </span>
                   <Subtitle

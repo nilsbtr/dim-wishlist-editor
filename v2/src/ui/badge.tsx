@@ -3,6 +3,7 @@ import {
   ChevronsUp,
   Crosshair,
   Gem,
+  Layers,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
@@ -164,6 +165,7 @@ const TAG_ICONS: Record<WeaponTag, [icon: typeof Gem, tone: string]> = {
   craftable: [Wrench, 'Solar'],
   enhanceable: [ChevronsUp, 'Exotic'],
   holofoil: [Sparkles, 'Arc'],
+  tiered: [Layers, 'Legendary'],
 }
 
 export function TagIcon({ tag, size = 14 }: { tag: WeaponTag; size?: number }) {
@@ -176,11 +178,19 @@ interface TagIconsProps {
   size?: number
   /** They can be pressed to read what they mean. In a list that would be too many stops. */
   canOpen?: boolean
+  /** Between other weapons only the rare tags stand out. Nearly every current one is tiered. */
+  isInList?: boolean
 }
 
 /** What is special about a weapon, as small icons behind its name. */
-export function TagIcons({ tags = [], size = 16, canOpen = false }: TagIconsProps) {
-  return tags.map((tag) => {
+export function TagIcons({
+  tags = [],
+  size = 16,
+  canOpen = false,
+  isInList = false,
+}: TagIconsProps) {
+  const shown = isInList ? tags.filter((tag) => tag !== 'tiered') : tags
+  return shown.map((tag) => {
     const icon = (
       <>
         <TagIcon tag={tag} size={size} />

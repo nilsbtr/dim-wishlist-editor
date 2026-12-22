@@ -8,7 +8,7 @@ import {
   type PlugRow,
   type Socket,
 } from '../manifest.ts'
-import { PLACEHOLDER_PERKS } from '../overrides.ts'
+import { PLACEHOLDER_PERKS, SEEN } from '../overrides.ts'
 import type { Problems } from '../problems.ts'
 import { canEnhance, type Enhanced, upgradeOf } from './enhanced.ts'
 import { intrinsicSocketIndex, isExotic } from './weapons.ts'
@@ -49,8 +49,13 @@ const KINDS: Record<string, string> = {
 const NOT_PERKS = ['crafting.recipes.empty_socket', 'v400.empty.exotic.masterwork']
 /** Part kinds whose pools are shared between weapon types and end in options for other types. */
 const SHARED_POOLS = new Set(['barrels', 'magazines', 'magazines_gl'])
-/** Bungie announced in 2021 and 2022 that new drops no longer get these. */
-const RETIRED_PERKS = new Set(['Drop Mag', 'Concussion Grenades'])
+/** Perks Bungie took out of all new drops, with the first release whose weapons never had them. */
+const RETIRED_PERKS = new Map([
+  ['Drop Mag', 530],
+  ['Concussion Grenades', 620],
+])
+/** A part that really drops is seen about ten times or more on this many copies. */
+const MANY_COPIES = 500
 
 export const plugSet = (m: Manifest, hash?: number): PlugRow[] =>
   m.PlugSet[hash ?? 0]?.reusablePlugItems ?? []
@@ -92,27 +97,43 @@ function mentions(m: Manifest, socket: Socket, recipeSocket?: Socket) {
 interface Clues {
   kind: string
   name: string
+  /** Build number of the update that introduced the weapon. */
+  release: number
   flags: number
   /** Listed behind the enhanced perks, where shared pools keep parts for other weapon types. */
   appended: boolean
   /** The weapon can be shaped, but not with this perk. */
   missingInRecipe: boolean
   craftableExotic: boolean
+  /** Other perks of the column drop at random. */
+  besideRandom: boolean
   /** Seen on a real copy of exactly this weapon. */
   seen: boolean
+  /** On none of many copies, although other perks of the column are. */
+  missed: boolean
 }
 
 export function statusOf(clues: Clues): PerkStatus {
-  const { kind, name, flags, appended, missingInRecipe, craftableExotic, seen } = clues
+  const { kind, name, release, flags, appended, missingInRecipe, craftableExotic } = clues
+  const { besideRandom, seen, missed } = clues
   if (kind === 'origins') return 'always'
-  if (!(flags & RANDOM)) return flags === RECIPE ? 'craftable' : 'always'
+  if (flags === RECIPE) return 'craftable'
+  if (!(flags & RANDOM)) {
+    if (!besideRandom) return 'always'
+    // Part of a fixed roll from the weapon's first months, or only of its picture in Collections.
+    return missed ? 'unlikely' : 'older'
+  }
   if (craftableExotic) return 'craftable'
 
-  const retired = RETIRED_PERKS.has(name) || Boolean(flags & RETIRED)
-  const foreign = (SHARED_POOLS.has(kind) && appended && !(flags & RECIPE)) || missingInRecipe
+  const goneSince = RETIRED_PERKS.get(name)
+  const retired = goneSince !== undefined || Boolean(flags & RETIRED)
+  const misplaced = SHARED_POOLS.has(kind) && appended
+  const foreign = (misplaced && !(flags & RECIPE)) || missingInRecipe
+  // The evidence lacks a few traits everywhere, so for those it proves nothing.
+  if (missed && kind !== 'frames' && !(flags & RECIPE)) return 'unlikely'
   if (!retired && !foreign) return 'random'
   if (seen || kind === 'frames') return 'older'
-  return retired && !(appended && SHARED_POOLS.has(kind)) ? 'older' : 'unlikely'
+  return retired && !misplaced && release < (goneSince ?? Infinity) ? 'older' : 'unlikely'
 }
 
 function labelOf(plugs: Item[]) {
@@ -135,7 +156,7 @@ export interface Column {
 export function readColumns(
   m: Manifest,
   weapon: Item,
-  recipe: Item | undefined,
+  { recipe, release }: { recipe: Item | undefined; release: number },
   { pairs, baseOf }: Enhanced,
   evidence: Evidence,
   problems: Problems,
@@ -145,7 +166,9 @@ export function readColumns(
   const frameIndex = intrinsicSocketIndex(weapon)
   const perkIndexes =
     socketCategories.find((row) => row.socketCategoryHash === PERK_CATEGORY)?.socketIndexes ?? []
-  const seen = evidence.get(weapon.hash)?.perks
+  const observed = evidence.get(weapon.hash)
+  const isSeen = (plug: Item) =>
+    (observed?.perks.has(nameOf(plug)) || SEEN[weapon.hash]?.includes(nameOf(plug))) ?? false
   const upgrade = upgradeOf(m, weapon, recipe)
   const columns: Column[] = []
 
@@ -171,9 +194,12 @@ export function readColumns(
     const order = plugSet(m, socket.randomizedPlugSetHash).map((row) => row.plugItemHash)
     const firstEnhanced = order.findIndex((hash) => baseOf(hash) !== hash)
     const hasRecipe = [...found.values()].some((flags) => flags & RECIPE)
+    const besideRandom = [...found.values()].some((flags) => flags & RANDOM)
     const bases = [...new Set([...found.keys()].map(baseOf))]
     if (bases.length === 0 || (socketIndex === frameIndex && bases.length === 1)) continue
 
+    const isKnown =
+      (observed?.copies ?? 0) >= MANY_COPIES && bases.some((hash) => isSeen(m.InventoryItem[hash]!))
     const pool = bases.map((hash): PoolRow => {
       const plug = m.InventoryItem[hash]!
       const enhanced = pairs.get(hash)
@@ -183,12 +209,15 @@ export function readColumns(
       const status = statusOf({
         kind,
         name: nameOf(plug),
+        release,
         flags,
         appended:
           firstEnhanced >= 0 && order.findIndex((row) => baseOf(row) === hash) > firstEnhanced,
         missingInRecipe: hasRecipe && !(flags & RECIPE),
         craftableExotic: isExotic(weapon) && recipe !== undefined,
-        seen: seen?.has(nameOf(plug)) ?? false,
+        besideRandom,
+        seen: isSeen(plug),
+        missed: isKnown && !isSeen(plug),
       })
       const row: PoolRow = [hash, PERK_STATUSES.indexOf(status)]
       const place = {

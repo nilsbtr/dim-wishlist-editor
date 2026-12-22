@@ -7,7 +7,7 @@ export const STATUS_LABELS: Record<PerkStatus, [word: string, sentence: string] 
   random: undefined,
   always: ['Always', 'Every copy of this weapon has it.'],
   craftable: ['Crafted only', 'Only on copies you craft or reshape.'],
-  older: ['Older copies', 'Only seen on older copies. New drops may not have it.'],
+  older: ['Older copies', 'Only on older copies. New drops may not have it.'],
   unlikely: ['Unlikely', 'The game lists it, but nobody has been seen with it on this weapon.'],
 }
 
@@ -28,6 +28,7 @@ export function enhancedBy(upgrade: Upgrade, { label }: Pick<PerkColumn, 'label'
 export const TAG_LABELS: Record<WeaponTag, string> = {
   craftable: 'Craftable',
   enhanceable: 'Enhanceable',
+  tiered: 'Tiered',
   adept: 'Adept',
   holofoil: 'Holofoil',
 }

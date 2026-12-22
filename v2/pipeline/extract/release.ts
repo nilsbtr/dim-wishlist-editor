@@ -19,7 +19,12 @@ const MONUMENT = 970
 /** Watermarks that name a build, such as `v950_s28_watermark_000_000.v2.png`. */
 const BUILD_MARK = /^v(\d{3})_/
 
-export function releaseOf(m: Manifest, weapon: Item, problems: Problems) {
+export interface Origin {
+  release: number
+  event: string | undefined
+}
+
+export function originOf(m: Manifest, weapon: Item, problems: Problems): Origin {
   const mark =
     m.Icon[weapon.displayProperties.iconHash ?? 0]?.secondaryBackground?.split('/').at(-1) ?? ''
   const label = `${weapon.displayProperties.name} (${weapon.hash})`
@@ -36,9 +41,8 @@ export function releaseOf(m: Manifest, weapon: Item, problems: Problems) {
       problems.add(`${label} is a Festival of the Lost weapon without a year in overrides.ts`)
   } else {
     const build = Number((/v(\d+)/.exec(tag ?? '') ?? BUILD_MARK.exec(mark))?.[1])
-    // Build 960 prepared the last update: its weapons already carry the Monument mark.
-    if (build === 960) release = mark.startsWith('mot_') ? MONUMENT : 950
-    else release = build
+    // Build 960 prepared the last update, and its weapons came out with it.
+    release = build === 960 ? MONUMENT : build
     if (!RELEASES[release]) problems.add(`${label} comes from an unknown release: ${tag ?? mark}`)
   }
   return { release: release ?? 0, event }

@@ -9,6 +9,7 @@ import { readColumns } from './extract/columns.ts'
 import { type Enhanced, pairEnhanced, upgradeOf } from './extract/enhanced.ts'
 import { choosesElement, readCatalyst } from './extract/exotics.ts'
 import { describePlug, statRows, statScales } from './extract/plugs.ts'
+import { originOf } from './extract/release.ts'
 import {
   describeWeapon,
   findPatterns,
@@ -64,7 +65,9 @@ export function buildDataset(m: Manifest, evidence: Evidence, problems: Problems
   const weapons: RollData['weapons'] = {}
   for (const weapon of items) {
     const recipe = recipes.get(weapon.hash)
-    const columns = readColumns(m, weapon, recipe, enhanced, evidence, problems)
+    const origin = originOf(m, weapon, problems)
+    const { release } = origin
+    const columns = readColumns(m, weapon, { recipe, release }, enhanced, evidence, problems)
     const upgrade = upgradeOf(m, weapon, recipe)
     const hasEnhanced = columns.some(({ pool }) => pool.some(([, , enhanceable]) => enhanceable))
     const { column, catalyst } = readCatalyst(m, weapon)
@@ -80,7 +83,14 @@ export function buildDataset(m: Manifest, evidence: Evidence, problems: Problems
       describeWeapon(
         m,
         weapon,
-        { recipe, upgrade, patterns, intrinsics, choosesElement: choosesElement(m, weapon) },
+        {
+          origin,
+          recipe,
+          upgrade,
+          patterns,
+          intrinsics,
+          choosesElement: choosesElement(m, weapon),
+        },
         watermarks.id,
         problems,
       ),

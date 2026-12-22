@@ -54,5 +54,14 @@ export const ENHANCED: Record<number, number> = {
   4134353779: 3678323611, // Drop Mag, both basic
 }
 
+/**
+ * Perks of real copies that the evidence cannot trace to one version of a weapon. Bungie swapped
+ * the magazines of this Survivor's Epitaph between June and October 2026. Copies from before have
+ * those of its twin 4059111040.
+ */
+export const SEEN: Record<number, string[]> = {
+  2152350211: ['Accurized Rounds', 'Tactical Mag', 'Steady Rounds'],
+}
+
 /** Stand-ins shown in Collections for "this copy rolls at random". No real copy has them. */
 export const PLACEHOLDER_PERKS = new Set([712324018]) // Transformative

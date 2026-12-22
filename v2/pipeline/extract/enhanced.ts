@@ -60,6 +60,14 @@ export function pairEnhanced(m: Manifest, weapons: Item[], problems: Problems) {
 }
 export type Enhanced = ReturnType<typeof pairEnhanced>
 
+/** Every kind of plug that fits into some socket of a weapon. */
+const kindsIn = (m: Manifest, weapon: Item) =>
+  new Set(
+    weapon
+      .sockets!.socketEntries.flatMap((socket) => m.SocketType[socket.socketTypeHash] ?? [])
+      .flatMap((type) => type.plugWhitelist.map((row) => row.categoryIdentifier)),
+  )
+
 /**
  * How a weapon's perks get enhanced, if at all. The game says so on the upgrades themselves:
  * gear tier 2 enhances traits, tier 4 the parts and tier 5 the origin trait.
@@ -72,15 +80,18 @@ export function upgradeOf(
   weapon: Item,
   recipe: Item | undefined,
 ): Upgrade | undefined {
-  const kinds = new Set(
-    weapon
-      .sockets!.socketEntries.flatMap((socket) => m.SocketType[socket.socketTypeHash] ?? [])
-      .flatMap((type) => type.plugWhitelist.map((row) => row.categoryIdentifier)),
-  )
+  const kinds = kindsIn(m, weapon)
   if (kinds.has('weapon_tiering.plugs.mods.enhancers')) return 'tier'
   if (kinds.has('crafting.plugs.weapons.mods.enhancers')) return 'enhance'
   return recipe && 'shape'
 }
+
+/**
+ * Whether copies can reach gear tier 5, the only one that takes combat flairs. Since update 9.7.0
+ * this includes shaped weapons and raid Adepts, which are raised to it instead of dropping with it.
+ */
+export const hasTiers = (m: Manifest, weapon: Item) =>
+  kindsIn(m, weapon).has('weapon_tiering_kill_vfx')
 
 interface EnhancedPlace {
   /** Plug category, such as `barrels`. */

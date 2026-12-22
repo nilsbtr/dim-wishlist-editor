@@ -103,7 +103,9 @@ export function useRollEditor(props: RollEditorOptions) {
       onChange(rolls.toSpliced(index, 1))
       if (roll === active) setActiveId((rolls[index + 1] ?? rolls[index - 1])?.id ?? NEW)
       notify(`Roll ${index + 1} deleted`, () => {
-        onChange(current().toSpliced(index, 0, roll))
+        // It can already be back, for example from another tab.
+        if (!current().some(({ id }) => id === roll.id))
+          onChange(current().toSpliced(index, 0, roll))
         setActiveId(roll.id)
       })
     },

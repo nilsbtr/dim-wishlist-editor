@@ -37,7 +37,8 @@ async function showRolls(page: Page) {
   if (await dock(page).isVisible()) await dock(page).click()
 }
 async function hideRolls(page: Page) {
-  if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape')
+  if (await page.getByRole('dialog', { name: 'Rolls' }).isVisible())
+    await page.keyboard.press('Escape')
 }
 
 async function pick(page: Page, column: string, ...names: string[]) {
@@ -125,6 +126,7 @@ test('picking perks builds rolls that are still there after a reload', async ({ 
     .poll(() => stored(page))
     .toMatchObject({ sheets: [{ rolls: [{ verdict: 'good' }, { verdict: 'trash' }] }] })
   await page.reload()
+  await expect(page.getByRole('group', { name: 'Trait 1' })).toBeVisible()
   await showRolls(page)
   await expect(rolls(page)).toHaveCount(2)
   await expect(choices(page)).toHaveCount(2)
@@ -422,6 +424,18 @@ test('a deleted roll can be brought back, and its neighbour opens', async ({ pag
   await page.locator('[data-toast]').getByRole('button', { name: 'Undo' }).click()
   await expect(rolls(page)).toHaveCount(3)
   await expect(rolls(page).nth(1)).toContainText('Keep Away')
+
+  // Undoing it another way must not leave a second way back.
+  await expect(page.locator('[data-toast]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Actions for roll 2' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await expect(page.getByText('Roll 2 deleted')).toBeVisible()
+  await hideRolls(page)
+  await expect(page.getByRole('dialog', { name: 'Rolls' })).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('[data-toast]')).toHaveCount(0)
+  await showRolls(page)
+  await expect(rolls(page)).toHaveCount(3)
 })
 
 test('undoing a copy to other versions stays on the open weapon', async ({ page }) => {

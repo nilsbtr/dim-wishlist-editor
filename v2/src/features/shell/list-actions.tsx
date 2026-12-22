@@ -10,6 +10,7 @@ import { Button } from '../../ui/button.tsx'
 import { Hint } from '../../ui/hint.tsx'
 import { ExportDialog } from '../lists/export-dialog.tsx'
 import { accountQuery, isOutdated } from '../publish/publish.ts'
+import { dismissNotes } from '../../ui/toaster.tsx'
 import { useShortcut } from '../../ui/use-shortcut.ts'
 
 interface UndoRedoProps {
@@ -21,6 +22,7 @@ interface UndoRedoProps {
 export function UndoRedo({ session, onStep }: UndoRedoProps) {
   const { canUndo, canRedo } = useSyncExternalStore(session.subscribe, session.getState)
   const step = (weapon: number | undefined) => {
+    dismissNotes()
     if (weapon !== undefined) onStep?.(weapon)
   }
   const undo = () => step(session.undo())

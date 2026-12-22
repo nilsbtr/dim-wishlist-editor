@@ -23,6 +23,9 @@ export const notify = (title: string, undo: () => void) => {
   })
 }
 
+/** Its way back is outdated once something else was undone. */
+export const dismissNotes = () => toasts.close()
+
 export const Toaster = ({ children }: { children: ReactNode }) => (
   <Toast.Provider toastManager={toasts} limit={1}>
     {children}

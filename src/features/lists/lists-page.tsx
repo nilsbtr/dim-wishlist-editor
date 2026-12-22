@@ -16,6 +16,7 @@ import {
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { Hint } from '../../ui/hint.tsx'
+import { Logo } from '../../ui/logo.tsx'
 import { Notice } from '../../ui/notice.tsx'
 import { Backdrop, EmptyState } from '../../ui/surfaces.tsx'
 import { notify, Toaster } from '../../ui/toaster.tsx'
@@ -93,21 +94,14 @@ export function ListsPage({ armory }: { armory: Armory }) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-5">
             <div className="flex min-w-0 flex-1 items-center gap-4 max-sm:gap-3">
               <Hint text="Home">
-                <Link
-                  to="/"
-                  aria-label="Home"
-                  className="group emblem grid size-12 shrink-0 place-items-center rounded-xl"
-                >
-                  <span
-                    aria-hidden
-                    className="size-9 bg-on-accent transition-transform group-hover:rotate-12 [mask:url(/logo.svg)_center/contain_no-repeat]"
-                  />
+                <Link to="/" aria-label="Home" className="group rounded-xl">
+                  <Logo className="size-12 max-sm:size-10" />
                 </Link>
               </Hint>
               <div className="min-w-0">
                 <h1 className="font-serif text-page font-bold tracking-tight">Wishlists</h1>
                 <p className="min-h-6 text-quiet max-sm:text-small">
-                  {lists?.length === 0 && 'Your collections of weapon rolls'}
+                  {lists?.length === 0 && 'Your weapon rolls'}
                   {lists && lists.length > 0 && (
                     <>
                       {plural(sum('rolls'), 'roll')}

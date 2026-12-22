@@ -15,6 +15,7 @@ import { AmmoBadge, Badge, ElementBadge, VerdictSeal } from '../../ui/badge.tsx'
 import { buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { litAt, PerkIcon, WeaponIcon } from '../../ui/game-icon.tsx'
+import { Logo } from '../../ui/logo.tsx'
 import { textLinkClass } from '../../ui/popup.ts'
 import { Backdrop } from '../../ui/surfaces.tsx'
 import { armoryQuery } from '../armory/armory-query.ts'
@@ -45,6 +46,10 @@ export function HomePage() {
       <div className="mx-auto max-w-6xl px-6 pt-20 pb-16 max-sm:px-4 max-sm:pt-18">
         <div className="grid items-center gap-x-14 gap-y-12 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_1.2fr]">
           <div className="animate-rise max-lg:text-center">
+            <Logo
+              isDrawn
+              className="emblem mb-7 size-20 max-lg:mx-auto max-sm:mb-5 max-sm:size-16"
+            />
             <h1 className="font-serif text-hero font-bold tracking-tight">
               DIM Wishlist <span className="text-accent-line">Editor</span>
             </h1>

@@ -23,7 +23,8 @@
     "e2e": "playwright test",
     "data:fetch": "node pipeline/fetch.ts",
     "data:build": "node pipeline/build.ts",
-    "data:changes": "node pipeline/changes.ts"
+    "data:changes": "node pipeline/changes.ts",
+    "brand:build": "node brand/build.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

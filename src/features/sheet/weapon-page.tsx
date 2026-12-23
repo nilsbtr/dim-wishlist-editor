@@ -168,8 +168,7 @@ export function WeaponPage({ armory, search, session, weapon, params }: WeaponPa
             shared={list.options.duplicates ? rollsFromDuplicates(armory, sheets, hash) : []}
             options={list.options}
             wanted={query ? search.perksIn(hash, query) : []}
-            current={() => session.rolls(hash)}
-            onChange={(next, key) => session.setRolls(hash, [[hash, next]], key)}
+            onChange={(change, key) => session.setRolls(hash, [[hash, change]], key)}
           />
         </main>
       </div>

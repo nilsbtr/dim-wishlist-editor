@@ -447,3 +447,33 @@ test('a roll with only an unknown perk never turns into one for every copy', asy
   await rolls(page).getByRole('button', { name: 'Delete roll' }).click()
   await expect(rolls(page)).toHaveCount(0)
 })
+
+test('two tabs change the same roll, and each takes back only its own changes', async ({
+  page,
+  context,
+}) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await expect.poll(async () => JSON.stringify(await stored(page))).toContain('perks')
+  const other = await context.newPage()
+  await other.goto(page.url())
+  const isPicked = async (tab: typeof page, name: string, picked: boolean) =>
+    expect(perk(tab, 'Trait 2', name)).toHaveAttribute('aria-pressed', String(picked))
+  await expect(perk(other, 'Trait 1', 'Osmosis')).toHaveAttribute('aria-pressed', 'true')
+
+  await pick(page, 'Trait 2', 'Firefly')
+  await isPicked(other, 'Firefly', true)
+  await pick(other, 'Barrel', 'Smallbore')
+  await expect(perk(page, 'Barrel', 'Smallbore')).toHaveAttribute('aria-pressed', 'true')
+
+  // The history of the first tab is still there, and knows nothing about the other one.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await isPicked(page, 'Firefly', false)
+  await isPicked(other, 'Firefly', false)
+  await expect(perk(other, 'Barrel', 'Smallbore')).toHaveAttribute('aria-pressed', 'true')
+  await other.getByRole('button', { name: 'Undo' }).click()
+  await expect(perk(page, 'Barrel', 'Smallbore')).toHaveAttribute('aria-pressed', 'false')
+  await expect(perk(page, 'Trait 1', 'Osmosis')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await isPicked(other, 'Firefly', true)
+})

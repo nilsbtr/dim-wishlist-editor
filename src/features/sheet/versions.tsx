@@ -7,7 +7,7 @@ import type { CatalogWeapon } from '../../domain/dataset.ts'
 import { plural, releaseName, TAG_LABELS } from '../../domain/labels.ts'
 import { adaptPerks } from '../../domain/roll.ts'
 import type { Roll } from '../../storage/db.ts'
-import { createRoll, type Sheets } from '../../storage/session.ts'
+import { createRoll, type RollsChange, type Sheets } from '../../storage/session.ts'
 import { Button, buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { WeaponIcon } from '../../ui/game-icon.tsx'
@@ -24,7 +24,7 @@ export function copyRolls(armory: Armory, source: Roll[], target: number, existi
     if (lost.length > 0 || known.has(JSON.stringify(perks))) continue
     copies.push(createRoll({ ...roll, perks }))
   }
-  return { rolls: [...existing, ...copies], copied: copies.length, missing: [...missing] }
+  return { copies, missing: [...missing] }
 }
 
 interface VersionsProps {
@@ -37,7 +37,7 @@ interface VersionsProps {
   /** The export adds the rolls to duplicates by itself. */
   sharesWithDuplicates: boolean
   onOpen: (weapon: number) => void
-  onCopy: (changes: [weapon: number, rolls: Roll[]][]) => void
+  onCopy: (changes: [weapon: number, change: RollsChange][]) => void
 }
 
 /** DIM treats every version of a weapon separately, so rolls have to be copied to each of them. */
@@ -51,17 +51,17 @@ export function Versions(props: VersionsProps) {
 
   const copyTo = (chosen: CatalogWeapon[]) => {
     const messages = { ...results }
-    const changes = chosen.flatMap(({ hash }): [number, Roll[]][] => {
-      const result = copyRolls(armory, rolls, hash, sheets.get(hash) ?? [])
-      const lacks = result.missing.length > 0 && `Does not have ${result.missing.join(', ')}.`
+    const changes = chosen.flatMap(({ hash }): [number, RollsChange][] => {
+      const { copies, missing } = copyRolls(armory, rolls, hash, sheets.get(hash) ?? [])
+      const lacks = missing.length > 0 && `Does not have ${missing.join(', ')}.`
       const copied =
-        result.copied > 0
-          ? result.copied < rolls.length
-            ? `Copied ${result.copied} of ${rolls.length} rolls.`
-            : `Copied ${plural(result.copied, 'roll')}.`
+        copies.length > 0
+          ? copies.length < rolls.length
+            ? `Copied ${copies.length} of ${rolls.length} rolls.`
+            : `Copied ${plural(copies.length, 'roll')}.`
           : !lacks && 'Already has these rolls.'
       messages[hash] = [copied, lacks].filter(Boolean).join(' ')
-      return result.copied > 0 ? [[hash, result.rolls]] : []
+      return copies.length > 0 ? [[hash, (now) => [...now, ...copies]]] : []
     })
     setResults(messages)
     if (changes.length > 0) onCopy(changes)

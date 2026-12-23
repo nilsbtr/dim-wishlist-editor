@@ -1,8 +1,10 @@
 import { Dexie, type EntityTable, type Table } from 'dexie'
 
 import type { ExportOptions } from '../domain/dim/serialize.ts'
-import type { RollBody } from '../domain/roll.ts'
+import type { Roll } from '../domain/roll.ts'
 import type { Publication } from '../domain/publication.ts'
+
+export type { Roll } from '../domain/roll.ts'
 
 export interface Published extends Publication {
   at: number
@@ -23,10 +25,6 @@ export interface Wishlist {
   /** The weapons that were edited last, most recent first. */
   recent?: number[]
   published?: Published | undefined
-}
-
-export interface Roll extends RollBody {
-  id: string
 }
 
 /** All rolls of one weapon in one wishlist. The first roll has the highest priority. */

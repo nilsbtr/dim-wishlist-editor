@@ -23,6 +23,11 @@ export interface RollContent extends RollBody {
   weapon: number
 }
 
+/** A roll of a wishlist. Its id stays the same, whatever else changes. */
+export interface Roll extends RollBody {
+  id: string
+}
+
 /** Sockets with a choice, in the order of the weapon's columns, unmatched ones last. */
 export const chosenColumns = (perks: Perks): [socket: number, hashes: number[]][] =>
   Object.entries(perks)

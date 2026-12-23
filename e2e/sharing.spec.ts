@@ -351,6 +351,46 @@ test.describe('with a server', () => {
     await expect.poll(() => waiting(tab)).toBe(0)
   })
 
+  test('a copy of a wishlist with the view link stays one', async ({ page, browser }) => {
+    await openWeapon(page, 'Fatebringer', 'Fatebringer')
+    await pick(page, 'Trait 1', 'Osmosis')
+    await share(page)
+    const other = await visit(browser, await viewField(page).inputValue())
+    await page.keyboard.press('Escape')
+    await other.getByRole('button', { name: 'Open wishlist' }).click()
+    await weaponLink(other, 'Fatebringer').click()
+    await expect(shareButton(other)).toHaveAccessibleName(/2 people/)
+    const tab = await other.context().newPage()
+    failOnError(tab)
+    await tab.goto('/lists')
+    const remove = async () => {
+      await tab.getByRole('button', { name: 'Actions for My wishlist' }).click()
+      await tab.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+      await tab.getByRole('button', { name: 'Delete wishlist' }).click()
+      await expect(tab.getByRole('article')).toHaveCount(0)
+      await expect(shareButton(other)).toHaveCount(0)
+    }
+    const restore = tab.locator('[data-toast]').getByRole('button', { name: 'Undo' })
+
+    // Without a change in between, it is the shared one again.
+    await remove()
+    await restore.click()
+    await expect(shareButton(other)).toHaveAccessibleName(/2 people/)
+    await expect(perk(other, 'Trait 2', 'Firefly')).toHaveAttribute('aria-disabled', 'true')
+
+    // Nobody else may get the changes, so what was changed has to stay a copy.
+    await remove()
+    await pick(other, 'Trait 2', 'Firefly')
+    await expect(tab.getByRole('article')).toContainText('1 roll on 1 weapon')
+    await restore.click()
+    await expect(tab.locator('[data-toast]')).toHaveCount(0)
+    await other.reload()
+    await isPicked(other, 'Trait 2', 'Firefly')
+    await expect(shareButton(other)).toHaveCount(0)
+    expect(await waiting(other)).toBe(0)
+    await isPicked(page, 'Trait 2', 'Firefly', false)
+  })
+
   test('a wishlist is shared from the list of all of them', async ({ page, browser }) => {
     await openWeapon(page, 'Fatebringer', 'Fatebringer')
     await pick(page, 'Trait 1', 'Osmosis')

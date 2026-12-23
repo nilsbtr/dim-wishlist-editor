@@ -506,7 +506,8 @@ export async function deleteList(id: string) {
       const present = await load(id)
       const after = present ?? session.getState()
       if (!present) await putList(after)
-      if (share) {
+      // With the view link an edit never gets to the others, so that one stays an own copy.
+      if (share && (!present || mayEdit(share.role))) {
         await db.shares.put(share)
         await db.outbox.bulkPut(waiting)
         await waitWithAll(before, after)

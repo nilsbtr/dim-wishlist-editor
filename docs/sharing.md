@@ -37,7 +37,7 @@ An edit is not saved as the new rolls of a weapon, but as what was done: `add`, 
 | One adds a roll behind one that the other deletes  | It goes to the end                              |
 | One moves a roll behind one that the other deletes | It stays where it is                            |
 
-Undo only takes back your own steps, and leaves what others did since then.
+Undo only takes back your own steps, and leaves what others did since then. A roll that you added stays if somebody else has worked on it.
 
 ## Links and keys
 

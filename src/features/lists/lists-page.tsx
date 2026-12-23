@@ -5,7 +5,7 @@ import { useState } from 'react'
 import type { Armory } from '../../domain/armory.ts'
 import { plural } from '../../domain/labels.ts'
 import type { Wishlist } from '../../storage/db.ts'
-import { useOverview } from '../../storage/overview.ts'
+import { type ListSummary, useOverview } from '../../storage/overview.ts'
 import {
   createList,
   deleteList,
@@ -21,6 +21,7 @@ import { Notice } from '../../ui/notice.tsx'
 import { Backdrop, EmptyState } from '../../ui/surfaces.tsx'
 import { notify, Toaster } from '../../ui/toaster.tsx'
 import { SIGN_IN_FAILED } from '../publish/publish.ts'
+import { ShareWindow } from '../share/share-window.tsx'
 import { PageButtons } from '../shell/page-buttons.tsx'
 import { SaveWarning } from '../shell/save-warning.tsx'
 import { DeleteDialog } from './delete-dialog.tsx'
@@ -31,8 +32,9 @@ import { ListCard } from './list-card.tsx'
 
 type Task =
   | { kind: 'create' | 'import' }
-  | { kind: 'edit' | 'delete'; list: Wishlist }
-  | { kind: 'export'; session: ListSession }
+  | { kind: 'edit'; list: Wishlist }
+  | { kind: 'delete'; list: ListSummary }
+  | { kind: 'export' | 'share'; session: ListSession }
 
 /** The home page can lead right to the first wishlist. */
 const HASHES: Record<string, Task['kind']> = { new: 'create', import: 'import' }
@@ -147,6 +149,11 @@ export function ListsPage({ armory }: { armory: Armory }) {
                     armory={armory}
                     list={list}
                     onEdit={() => start({ kind: 'edit', list })}
+                    onShare={() =>
+                      void openSession(list.id).then(
+                        (session) => session && start({ kind: 'share', session }),
+                      )
+                    }
                     onDuplicate={() =>
                       void duplicateList(list.id)
                         .then((copy) => copy && notify(`\u201C${copy.name}\u201D added`))
@@ -197,6 +204,9 @@ export function ListsPage({ armory }: { armory: Armory }) {
                 .catch(notSaved)
             }}
           />
+        )}
+        {task?.kind === 'share' && (
+          <ShareWindow {...openFor('share')} armory={armory} session={task.session} />
         )}
         {task?.kind === 'export' && (
           <ExportDialog {...openFor('export')} armory={armory} session={task.session} />

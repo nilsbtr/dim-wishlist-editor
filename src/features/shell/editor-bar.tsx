@@ -1,9 +1,11 @@
-import { type ReactNode, useSyncExternalStore } from 'react'
+import { type ReactNode, useState, useSyncExternalStore } from 'react'
 
 import type { Armory } from '../../domain/armory.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import type { ListSession } from '../../storage/session.ts'
 import { cx } from '../../ui/classes.ts'
+import { ShareButton } from '../share/share-button.tsx'
+import { ShareWindow } from '../share/share-window.tsx'
 import { Breadcrumbs } from './breadcrumbs.tsx'
 import { EditorMenu } from './editor-menu.tsx'
 import { ExportButton, UndoRedo } from './list-actions.tsx'
@@ -23,7 +25,8 @@ interface EditorBarProps {
 
 /** The one bar above everything inside a wishlist: where you are, search and all actions. */
 export function EditorBar({ armory, session, weapon, onStep, stepper, children }: EditorBarProps) {
-  const { list } = useSyncExternalStore(session.subscribe, session.getState)
+  const { list, share } = useSyncExternalStore(session.subscribe, session.getState)
+  const [sharing, setSharing] = useState(false)
 
   return (
     <div className="sticky top-0 z-30 shrink-0">
@@ -31,7 +34,11 @@ export function EditorBar({ armory, session, weapon, onStep, stepper, children }
       <header className="border-b bg-well">
         <div className="mx-auto flex max-w-480 items-center gap-x-4 gap-y-1.5 px-4 max-lg:gap-x-2 py-1.5 max-sm:flex-wrap max-sm:gap-x-0.5 max-sm:px-3">
           <div className="min-w-0 flex-1">
-            <Breadcrumbs list={list} weapon={weapon?.name} />
+            <Breadcrumbs
+              list={list}
+              weapon={weapon?.name}
+              isShort={share !== undefined && !weapon}
+            />
           </div>
           {children}
           <div
@@ -43,11 +50,13 @@ export function EditorBar({ armory, session, weapon, onStep, stepper, children }
           >
             {stepper}
             <UndoRedo armory={armory} session={session} weapon={weapon?.hash} onStep={onStep} />
-            <EditorMenu session={session} />
+            <ShareButton armory={armory} session={session} onClick={() => setSharing(true)} />
+            <EditorMenu session={session} onShare={() => setSharing(true)} />
             <ExportButton armory={armory} session={session} />
           </div>
         </div>
       </header>
+      <ShareWindow open={sharing} onOpenChange={setSharing} armory={armory} session={session} />
     </div>
   )
 }

@@ -17,18 +17,23 @@ export const Backdrop = () => (
 interface EmptyStateProps {
   icon: LucideIcon
   title: string
+  /** The heading of the page, unless there is one already. */
+  heading?: 'h1' | 'h2'
   children?: ReactNode
   actions?: ReactNode
   className?: string
 }
 
-export function EmptyState({ icon: Icon, title, children, actions, className }: EmptyStateProps) {
+export function EmptyState(props: EmptyStateProps) {
+  const { icon: Icon, title, heading: Heading = 'h2', children, actions, className } = props
   return (
     <div className={cx('flex flex-col items-center px-6 py-14 text-center', className)}>
       <span className="grid size-14 place-items-center rounded-xl border border-dashed bg-ink/4 text-quiet">
         <Icon size={26} aria-hidden />
       </span>
-      <h2 className="mt-4 font-serif text-title font-bold tracking-tight text-balance">{title}</h2>
+      <Heading className="mt-4 font-serif text-title font-bold tracking-tight text-balance">
+        {title}
+      </Heading>
       {children && <p className="mt-1 max-w-md text-small text-pretty text-quiet">{children}</p>}
       {actions && <div className="mt-6 flex flex-wrap justify-center gap-2.5">{actions}</div>}
     </div>
@@ -39,7 +44,11 @@ export function EmptyState({ icon: Icon, title, children, actions, className }: 
 export const MissingPage = (props: EmptyStateProps) => (
   <main className="relative isolate grid min-h-dvh place-items-center px-4 py-10">
     <Backdrop />
-    <EmptyState {...props} className="sheen w-full max-w-lg animate-rise shadow-float" />
+    <EmptyState
+      heading="h1"
+      {...props}
+      className="sheen w-full max-w-lg animate-rise shadow-float"
+    />
   </main>
 )
 

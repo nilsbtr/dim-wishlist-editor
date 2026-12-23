@@ -3,6 +3,7 @@ import { FileQuestion } from 'lucide-react'
 
 import { armoryQuery } from '#/features/armory/armory-query.ts'
 import { browserSearch } from '#/features/browser/search-params.ts'
+import { useEndOfSharing, useSync } from '#/features/share/use-sync.ts'
 import { buttonClass } from '#/ui/button.tsx'
 import { MissingPage } from '#/ui/surfaces.tsx'
 import { Toaster } from '#/ui/toaster.tsx'
@@ -31,6 +32,9 @@ export const Route = createFileRoute('/lists/$listId')({
 })
 
 function OpenList() {
+  const { session } = Route.useLoaderData()
+  useSync(session)
+  useEndOfSharing(session)
   return (
     <Toaster>
       <Outlet />

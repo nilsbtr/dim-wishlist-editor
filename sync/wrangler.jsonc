@@ -1,0 +1,21 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "dim-wishlist-sync",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "vars": {
+    "ORIGINS": "https://wishlist.punchedyou.de http://localhost:3100",
+    "STORAGE": "eu",
+  },
+  "ratelimits": [
+    { "name": "NEW_LISTS", "namespace_id": "3101", "simple": { "limit": 10, "period": 60 } },
+    { "name": "VISITS", "namespace_id": "3102", "simple": { "limit": 120, "period": 60 } },
+  ],
+  // Errors only. A log of every visit would keep addresses of visitors.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+}

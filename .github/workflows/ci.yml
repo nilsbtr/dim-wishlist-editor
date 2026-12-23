@@ -51,9 +51,12 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: pnpm build:e2e
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm e2e --project=${{ matrix.project }}
+      # The app also has to work without a sync server.
+      - run: pnpm build
+      - run: pnpm e2e --project=${{ matrix.project }} --grep "without a server"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

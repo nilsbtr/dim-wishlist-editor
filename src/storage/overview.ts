@@ -1,7 +1,7 @@
 import { liveQuery } from 'dexie'
 import { useEffect, useState } from 'react'
 
-import type { Role } from '../domain/sharing/messages.ts'
+import type { Role } from '../domain/sharing/roles.ts'
 import { db, type Roll, type Wishlist } from './db.ts'
 import { SYNC_URL } from './sync-server.ts'
 

@@ -36,7 +36,7 @@ interface BrowserPageProps {
 
 /** One wishlist: every weapon of the game to choose from, or only those that have rolls. */
 export function BrowserPage({ armory, search, session, params }: BrowserPageProps) {
-  const { list, sheets } = useSyncExternalStore(session.subscribe, session.getState)
+  const { list, sheets, canEdit } = useSyncExternalStore(session.subscribe, session.getState)
   const navigate = useNavigate({ from: '/lists/$listId' })
   const field = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLElement>(null)
@@ -70,7 +70,8 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
   const resultsOf = (text: string) => resultsFor({ armory, search, sheets }, { ...params, q: text })
   const { corrected, found, own, withPicks, asksForPerks, hits } = resultsOf(wanted)
   const view = JSON.stringify([list.id, wanted, filters, mine, picked, kinds, sorting])
-  const isNew = sheets.size === 0 && !mine && query === '' && Object.keys(filters).length === 0
+  const isNew =
+    canEdit && sheets.size === 0 && !mine && query === '' && Object.keys(filters).length === 0
   const open = (weapon: number) =>
     void navigate({
       to: '/lists/$listId/weapons/$weapon',
@@ -223,6 +224,7 @@ export function BrowserPage({ armory, search, session, params }: BrowserPageProp
           ) : (
             <NoHits
               isEmpty={mine && sheets.size === 0}
+              canEdit={canEdit}
               elsewhere={mine ? found.length : 0}
               possible={mine && picked ? own.length : 0}
               unfiltered={
@@ -257,6 +259,7 @@ const ScopeLabel = ({ name, count }: { name: string; count: number }) => (
 interface NoHitsProps {
   /** The wishlist has no weapon at all. */
   isEmpty: boolean
+  canEdit: boolean
   /** Weapons that match but are not in the list. */
   elsewhere: number
   /** Weapons of the list that could have the perks, although no roll asks for them. */
@@ -270,7 +273,7 @@ interface NoHitsProps {
 }
 
 function NoHits(props: NoHitsProps) {
-  const { isEmpty, elsewhere, possible, unfiltered } = props
+  const { isEmpty, canEdit, elsewhere, possible, unfiltered } = props
   const { onUnfilter, onShowPossible, onShowAll, onReset } = props
   const showAll = elsewhere > 0 && (
     <Button look="primary" onClick={onShowAll}>
@@ -281,7 +284,9 @@ function NoHits(props: NoHitsProps) {
     <div className="sheen border-dashed">
       {isEmpty ? (
         <EmptyState icon={Target} title="This list is still empty" actions={showAll}>
-          Open any weapon and pick a perk. It then shows up here.
+          {canEdit
+            ? 'Open any weapon and pick a perk. It then shows up here.'
+            : 'Nobody has added a weapon yet. It shows up here once somebody does.'}
         </EmptyState>
       ) : (
         <EmptyState

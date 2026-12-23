@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from 'react'
 
 import { useOverview } from '../../storage/overview.ts'
+import { SYNC_URL } from '../../storage/sync-server.ts'
 import { AmmoBadge, Badge, ElementBadge, VerdictSeal } from '../../ui/badge.tsx'
 import { buttonClass } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
@@ -177,8 +178,7 @@ export function HomePage() {
             Import any list made for DIM, or a backup from this editor, and go on from there.
           </InfoCard>
           <InfoCard icon={MousePointerClick} title="No account needed">
-            Everything is saved in this browser. Download a backup to keep a copy, or export a list
-            to share it.
+            {`Everything is saved in this browser. Download a backup to keep a copy, or ${SYNC_URL ? 'share a list and work on it with your friends' : 'export a list to share it'}.`}
           </InfoCard>
         </div>
 

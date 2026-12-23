@@ -7,7 +7,7 @@ import type { ListSession, Sheets } from '../../storage/session.ts'
 import { Button } from '../../ui/button.tsx'
 import { cx } from '../../ui/classes.ts'
 import { Hint } from '../../ui/hint.tsx'
-import { describeConnection, peopleHere } from './words.ts'
+import { describeConnection, sayWhoIsHere } from './words.ts'
 
 /** Weapons that somebody with a newer version of the app has added. */
 export const countUnknown = (armory: Armory, sheets: Sheets) =>
@@ -24,14 +24,18 @@ interface ShareButtonProps {
 
 /** Shows for a shared wishlist how many are here, and whether changes get to them. */
 export function ShareButton({ armory, session, onClick }: ShareButtonProps) {
-  const { share, connection, sheets } = useSyncExternalStore(session.subscribe, session.getState)
+  const { share, connection, sheets, canEdit } = useSyncExternalStore(
+    session.subscribe,
+    session.getState,
+  )
   if (!share) return null
   const unknown = countUnknown(armory, sheets)
   const isOnline = connection?.status === 'online'
   const needsHelp = connection?.status === 'too-large' || connection?.status === 'outdated'
   const Icon = isOnline || !connection ? Users : needsHelp ? CloudAlert : CloudOff
+  const count = isOnline ? connection.people.length + 1 : 0
   const text = [
-    isOnline ? `${peopleHere(connection.people)}.` : describeConnection(connection),
+    isOnline ? `${sayWhoIsHere(connection.people)}.` : describeConnection(connection, canEdit),
     unknown > 0 && reloadToSee(unknown),
   ]
     .filter(Boolean)
@@ -40,7 +44,7 @@ export function ShareButton({ armory, session, onClick }: ShareButtonProps) {
     <Hint text={text}>
       <Button
         size="small"
-        aria-label={`Shared. ${text}`}
+        aria-label={`Shared${count > 1 ? `, ${count} people` : ''}. ${text}`}
         onClick={onClick}
         className={cx(
           'relative gap-1.5 px-2 pointer-coarse:min-w-10 pointer-coarse:justify-center',
@@ -49,9 +53,7 @@ export function ShareButton({ armory, session, onClick }: ShareButtonProps) {
         )}
       >
         <Icon size={17} aria-hidden />
-        {isOnline && connection.people > 1 && (
-          <span className="tabular-nums">{connection.people}</span>
-        )}
+        {count > 1 && <span className="tabular-nums">{count}</span>}
         {(needsHelp || unknown > 0) && (
           <span
             aria-hidden

@@ -25,6 +25,9 @@ interface Payload {
 const details = Tooltip.createHandle<Payload>()
 const sheet = Drawer.createHandle<Payload>()
 
+/** What a finger gets if a tap has nothing else to do. */
+export const openPerkSheet = (perk: Payload) => sheet.openWithPayload(perk)
+
 /** Whoever goes on with the keyboard wants to see the board again. */
 export const closePerkDetails = () => details.close()
 
@@ -33,7 +36,7 @@ interface PerkTriggerProps
 
 /** A button that explains its perk, to a mouse after a moment and to a finger that stays on it. */
 export function PerkTrigger({ socket, option, ...props }: PerkTriggerProps) {
-  const hold = useHold(() => sheet.openWithPayload({ socket, option }))
+  const hold = useHold(() => openPerkSheet({ socket, option }))
   return (
     <Tooltip.Trigger
       handle={details}
@@ -71,7 +74,7 @@ function PerkSheet({ editor, socket, option }: Payload & { editor: RollEditor })
       <div className="min-w-0 grow text-small">
         <Explanation editor={editor} socket={socket} option={option} />
         <div className="mt-5 flex flex-wrap justify-end gap-2.5">
-          {hasOthers ? (
+          {hasOthers && editor.canEdit ? (
             <Drawer.Close
               className={buttonClass({ look: 'outline' }, 'h-11')}
               onClick={() => editor.pick(socket, option, true)}
@@ -81,13 +84,15 @@ function PerkSheet({ editor, socket, option }: Payload & { editor: RollEditor })
           ) : (
             <Drawer.Close className={buttonClass({ look: 'quiet' }, 'h-11')}>Close</Drawer.Close>
           )}
-          <Drawer.Close
-            render={<Button look={isPicked ? 'outline' : 'primary'} className="h-11" />}
-            onClick={() => editor.pick(socket, option)}
-          >
-            {isPicked ? <Minus size={17} aria-hidden /> : <Plus size={17} aria-hidden />}
-            {isPicked ? 'Remove from roll' : 'Add to roll'}
-          </Drawer.Close>
+          {editor.canEdit && (
+            <Drawer.Close
+              render={<Button look={isPicked ? 'outline' : 'primary'} className="h-11" />}
+              onClick={() => editor.pick(socket, option)}
+            >
+              {isPicked ? <Minus size={17} aria-hidden /> : <Plus size={17} aria-hidden />}
+              {isPicked ? 'Remove from roll' : 'Add to roll'}
+            </Drawer.Close>
+          )}
         </div>
       </div>
     </div>

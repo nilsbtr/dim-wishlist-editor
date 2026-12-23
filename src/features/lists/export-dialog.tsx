@@ -54,7 +54,7 @@ const PARTIAL = [
 type ExportFormProps = Omit<ExportDialogProps, 'open' | 'onOpenChange'> & { onClose: () => void }
 
 function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
-  const { list, sheets } = useSyncExternalStore(session.subscribe, session.getState)
+  const { list, sheets, share } = useSyncExternalStore(session.subscribe, session.getState)
   const [chosen, setFormat] = useState<Format>(signIn || list.published ? 'link' : 'dim')
   const { data: account, isPending } = useQuery(accountQuery)
   const canPublish = account?.available ?? (isPending && chosen === 'link')
@@ -67,7 +67,7 @@ function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
   const version = `${format}-${list.updatedAt}`
   const text = () => (isBackup ? writeBackup(content) : dim.text)
   const setOptions = (options: Partial<ExportOptions>) =>
-    session.setDetails({ options: { ...list.options, ...options } })
+    session.setOptions({ ...list.options, ...options })
 
   const isEmpty = content.rolls.length === 0
   const settings = !isBackup && (
@@ -136,8 +136,10 @@ function ExportForm({ armory, session, signIn, onClose }: ExportFormProps) {
           <div className={cx(boxClass, 'mt-4')}>
             {isBackup ? (
               <p className="text-pretty text-quiet">
-                Your wishlists are only saved in this browser. A backup also keeps the order of
-                perks and the export settings.
+                {share
+                  ? 'Others can change this wishlist too, so keep a copy of what you need.'
+                  : 'Your wishlists are only saved in this browser.'}{' '}
+                A backup also keeps the order of perks and the export settings.
               </p>
             ) : (
               <DimSteps>

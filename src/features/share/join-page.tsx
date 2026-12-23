@@ -1,9 +1,10 @@
 import { type ErrorComponentProps, Link, useNavigate, useRouter } from '@tanstack/react-router'
-import { CloudOff, Link2Off, type LucideIcon, RefreshCw, Users } from 'lucide-react'
+import { CloudOff, Eye, Link2Off, type LucideIcon, RefreshCw, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { plural } from '../../domain/labels.ts'
 import type { Refusal } from '../../domain/sharing/messages.ts'
+import { mayEdit } from '../../domain/sharing/roles.ts'
 import { type Found, joinList, ShareError } from '../../storage/share.ts'
 import { Button, buttonClass } from '../../ui/button.tsx'
 import { Notice } from '../../ui/notice.tsx'
@@ -12,7 +13,7 @@ import { nextDay } from './words.ts'
 
 /** Where the link of a shared wishlist leads to: what it is, and whether to have it. */
 export function JoinPage({ found }: { found: Exclude<Found, { list: string }> }) {
-  const { details, sheets } = found.content
+  const { details, sheets, role } = found.content
   const rolls = sheets.reduce((sum, sheet) => sum + sheet.rolls.length, 0)
   const navigate = useNavigate()
   const [state, setState] = useState<'opening' | 'failed'>()
@@ -33,7 +34,7 @@ export function JoinPage({ found }: { found: Exclude<Found, { list: string }> })
   }
   return (
     <MissingPage
-      icon={Users}
+      icon={mayEdit(role) ? Users : Eye}
       title={details.name ?? 'A shared wishlist'}
       actions={
         <Button look="primary" disabled={state === 'opening'} onClick={() => void open()}>
@@ -48,8 +49,9 @@ export function JoinPage({ found }: { found: Exclude<Found, { list: string }> })
         {rolls > 0
           ? `${plural(rolls, 'roll')} on ${plural(sheets.length, 'weapon')}.`
           : 'It has no rolls yet.'}{' '}
-        Somebody shared this wishlist, so that you can work on it together. It is added to your
-        wishlists, and everybody sees what you change.
+        {mayEdit(role)
+          ? 'Somebody shared this wishlist, so that you can work on it together. It is added to your wishlists, and everybody sees what you change.'
+          : 'Somebody shared this wishlist, so that you can look at it. It is added to your wishlists and stays up to date, but you cannot change it.'}
       </span>
       {state === 'failed' && (
         <Notice look="error" className="mt-4 text-left">

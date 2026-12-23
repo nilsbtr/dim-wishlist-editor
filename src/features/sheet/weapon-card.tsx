@@ -20,12 +20,14 @@ interface WeaponCardProps {
   weapon: CatalogWeapon
   /** Leads to the next weapon. Phones have no room for it in the bar at the top. */
   stepper: ReactNode
+  /** Lies on the upper edge. */
+  edge: ReactNode
   /** Actions beside the links. */
   children?: ReactNode
 }
 
 /** What the weapon is, at the top of its page. Phones only show the essentials until asked. */
-export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProps) {
+export function WeaponCard({ armory, weapon, stepper, edge, children }: WeaponCardProps) {
   const { hash, name, type, rarity, element, ammo, champions, release, event, source } = weapon
   const distinction = armory.distinction(hash)
   const frame = armory.plug(armory.data.weapons[hash]!.frame)
@@ -66,7 +68,8 @@ export function WeaponCard({ armory, weapon, stepper, children }: WeaponCardProp
   )
   const kind = [type, distinction].filter(Boolean).join(' ')
   return (
-    <header className="panel flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-3 px-3 py-2.5 max-sm:gap-x-2.5 tight:py-1.5">
+    <header className="relative panel flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-3 px-3 py-2.5 max-sm:gap-x-2.5 tight:py-1.5">
+      {edge}
       <WeaponIcon
         icon={weapon.icon}
         watermark={armory.catalog.watermarks[weapon.watermark ?? -1]}

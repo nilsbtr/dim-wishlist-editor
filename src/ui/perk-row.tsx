@@ -42,6 +42,7 @@ export function gridOf({ length: count }: PerkColumn[]) {
 export const perkRowClass = (lit: boolean) =>
   cx(
     'perk-row group relative flex w-full min-w-0 touch-manipulation items-center gap-2 rounded-md pr-1.5 pl-1.5 text-left transition-colors select-none focus-visible:outline-offset-0 @max-[9.5rem]/column:gap-1.5 @max-[9.5rem]/column:pr-0.5 @max-[9.5rem]/column:pl-1',
+    'aria-disabled:cursor-default',
     !lit && 'hover:bg-ink/7',
   )
 

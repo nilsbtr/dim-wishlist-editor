@@ -3,12 +3,14 @@ import { ArrowRight, CopyPlus, Download, Link2, Pencil, Plus, Trash2, Users } fr
 
 import type { Armory } from '../../domain/armory.ts'
 import { plural } from '../../domain/labels.ts'
+import { mayEdit } from '../../domain/sharing/roles.ts'
 import type { ListSummary } from '../../storage/overview.ts'
 import { SYNC_URL } from '../../storage/sync-server.ts'
 import { Action, ActionMenu } from '../../ui/action-menu.tsx'
 import { Badge } from '../../ui/badge.tsx'
 import { Info } from '../../ui/info.tsx'
 import { isOutdated } from '../publish/publish.ts'
+import { ViewOnly } from '../share/view-only.tsx'
 import { WeaponStrip } from './weapon-strip.tsx'
 
 const day = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
@@ -34,6 +36,7 @@ interface ListCardProps {
 }
 
 export function ListCard(props: ListCardProps) {
+  const canEdit = mayEdit(props.list.shared)
   const { armory, list, onEdit, onShare, onDuplicate, onExport, onDelete } = props
   const { id, name, description, weapons, rolls, preview, updatedAt } = list
   return (
@@ -58,9 +61,11 @@ export function ListCard(props: ListCardProps) {
           </Link>
         </h2>
         <ActionMenu label={`Actions for ${name}`} className="relative z-2 -mt-1 -mr-2">
-          <Action icon={Pencil} onClick={onEdit}>
-            Edit details
-          </Action>
+          {canEdit && (
+            <Action icon={Pencil} onClick={onEdit}>
+              Edit details
+            </Action>
+          )}
           {SYNC_URL && (
             <Action icon={Users} onClick={onShare}>
               Share
@@ -82,7 +87,7 @@ export function ListCard(props: ListCardProps) {
       )}
       {(list.shared || list.published) && (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {list.shared && <SharedState />}
+          {list.shared && (canEdit ? <SharedState /> : <ViewOnly className="relative z-2" />)}
           {list.published && <LinkState outdated={isOutdated(list)} />}
         </div>
       )}
@@ -96,7 +101,7 @@ export function ListCard(props: ListCardProps) {
             <span className="grid size-10 place-items-center rounded-md border border-dashed">
               <Plus size={18} aria-hidden />
             </span>
-            Choose your first weapon
+            {canEdit ? 'Choose your first weapon' : 'Nothing in it yet'}
           </p>
         )}
       </div>

@@ -1,8 +1,9 @@
-import { DEFAULT_OPTIONS } from '../domain/dim/serialize.ts'
+import { DEFAULT_OPTIONS, type ExportOptions } from '../domain/dim/serialize.ts'
 import type { RollContent } from '../domain/roll.ts'
 import { applySteps, diffRolls, revertRolls, type RollStep } from '../domain/sharing/changes.ts'
 import { replaces } from '../domain/sharing/merge.ts'
-import type { Details } from '../domain/sharing/messages.ts'
+import type { Details, Person } from '../domain/sharing/messages.ts'
+import { mayEdit } from '../domain/sharing/roles.ts'
 import { db, type NewChange, type Published, type Roll, type Share, type Wishlist } from './db.ts'
 import { SYNC_URL } from './sync-server.ts'
 
@@ -15,6 +16,8 @@ export interface SessionState {
   canRedo: boolean
   /** Set while others can have the wishlist too. */
   share: Share | undefined
+  /** False for somebody who came with the view link. */
+  canEdit: boolean
   /** How it stands with the server. Undefined as long as nobody has tried to reach it. */
   connection: Connection | undefined
 }
@@ -31,8 +34,8 @@ export interface Connection {
     | 'too-large'
     /** The app in this tab is older than the server. */
     | 'outdated'
-  /** How many have the wishlist open, with this browser. */
-  people: number
+  /** Everybody else who has the wishlist open. */
+  people: Person[]
   /** Some changes have not arrived yet. */
   isWaiting: boolean
 }
@@ -77,6 +80,8 @@ type TabMessage = { list: string } & (
   | { type: 'connection'; connection: Connection | undefined }
   /** A new tab wants to know how it stands. */
   | { type: 'hello' }
+  /** Another weapon or name for the others to see. */
+  | { type: 'here'; weapon: number | undefined }
 )
 
 /** Opened on first use, because an open channel would keep the server process alive. */
@@ -122,13 +127,24 @@ export class ListSession {
 
   /** Set in the tab that talks to the server, to answer new tabs. */
   isLeading = false
+  /** The weapon that was opened last, in any tab. */
+  openWeapon: number | undefined
 
   private constructor({ list, sheets, share }: Pick<SessionState, 'list' | 'sheets' | 'share'>) {
-    this.#state = { list, sheets, share, canUndo: false, canRedo: false, connection: undefined }
+    this.#state = {
+      list,
+      sheets,
+      share,
+      canEdit: mayEdit(share?.role),
+      canUndo: false,
+      canRedo: false,
+      connection: undefined,
+    }
     getChannel().addEventListener('message', ({ data }: MessageEvent<TabMessage>) => {
       if (data.list !== list.id || this.#isDeleted) return
       if (data.type === 'saved') void this.#queue(() => this.#reload(data.weapons))
       else if (data.type === 'connection') this.#update({ connection: data.connection })
+      else if (data.type === 'here') this.#introduce(data.weapon)
       else if (this.isLeading) this.setConnection(this.#state.connection)
     })
   }
@@ -146,6 +162,17 @@ export class ListSession {
   /** Asks the tab that talks to the server how it stands. */
   askForConnection() {
     this.#tell({ list: this.#state.list.id, type: 'hello' })
+  }
+
+  /** Tells the others which weapon is open here, and who this is. */
+  introduce(weapon: number | undefined) {
+    this.#tell({ list: this.#state.list.id, type: 'here', weapon })
+    this.#introduce(weapon)
+  }
+
+  #introduce(weapon: number | undefined) {
+    this.openWeapon = weapon
+    if (this.isLeading) void import('./sync.ts').then(({ introduce }) => introduce(this))
   }
 
   /** Shows in all tabs how it stands with the server. */
@@ -172,6 +199,7 @@ export class ListSession {
    * list.
    */
   setRolls(from: number, changes: Iterable<[weapon: number, change: RollsChange]>, key?: string) {
+    if (!this.#state.canEdit) return
     const before = new Map<number, Roll[]>()
     const after = new Map<number, Roll[]>()
     for (const [weapon, change] of changes) {
@@ -218,6 +246,7 @@ export class ListSession {
 
   /** Takes the last change of one side back that still makes a difference. */
   #step(from: Change[], to: Change[], start: 'before' | 'after', goal: 'before' | 'after') {
+    if (!this.#state.canEdit) return undefined
     for (let change = from.pop(); change; change = from.pop()) {
       const previous = new Map<number, Roll[]>()
       const changes = new Map<number, Roll[]>()
@@ -239,8 +268,13 @@ export class ListSession {
     return undefined
   }
 
-  setDetails(details: Partial<Pick<Wishlist, 'name' | 'description' | 'options'>>) {
-    this.#store({ ...details, updatedAt: Date.now() })
+  setDetails(details: Partial<Pick<Wishlist, 'name' | 'description'>>) {
+    if (this.#state.canEdit) this.#store({ ...details, updatedAt: Date.now() })
+  }
+
+  /** How everybody exports the wishlist is up to them. */
+  setOptions(options: ExportOptions) {
+    this.#store({ options, updatedAt: Date.now() })
   }
 
   /** Remembers the link of the wishlist. This is not a change of its content. */
@@ -370,6 +404,7 @@ export class ListSession {
     this.#state = {
       ...this.#state,
       ...changes,
+      canEdit: mayEdit(('share' in changes ? changes : this.#state).share?.role),
       canUndo: this.#past.length > 0,
       canRedo: this.#future.length > 0,
     }

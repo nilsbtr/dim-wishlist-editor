@@ -12,6 +12,7 @@ import { fieldClass } from '../../ui/popup.ts'
 import { kindsOf, resultsFor } from '../browser/results.ts'
 import type { BrowserSearch } from '../browser/search-params.ts'
 import { comeBackTo } from '../browser/weapon-table.tsx'
+import { HereTag } from '../share/here-tag.tsx'
 import { EditorBar } from '../shell/editor-bar.tsx'
 import { SearchBox } from '../shell/search-box.tsx'
 import { Stepper, useStepKeys } from '../shell/stepper.tsx'
@@ -34,7 +35,7 @@ interface WeaponPageProps {
 
 /** One weapon of a wishlist and its rolls. */
 export function WeaponPage({ armory, search, session, weapon, params }: WeaponPageProps) {
-  const { list, sheets } = useSyncExternalStore(session.subscribe, session.getState)
+  const { list, sheets, canEdit } = useSyncExternalStore(session.subscribe, session.getState)
   const navigate = useNavigate({ from: '/lists/$listId/weapons/$weapon' })
   const [searching, setSearching] = useState(false)
   const { hash } = weapon
@@ -141,6 +142,7 @@ export function WeaponPage({ armory, search, session, weapon, params }: WeaponPa
             armory={armory}
             weapon={weapon}
             stepper={<Stepper order={order} weapon={hash} onStep={step} />}
+            edge={<HereTag session={session} weapon={hash} />}
           >
             {versions.length > 0 && (
               <Versions
@@ -150,6 +152,7 @@ export function WeaponPage({ armory, search, session, weapon, params }: WeaponPa
                 sharesWithDuplicates={list.options.duplicates}
                 rolls={rolls}
                 sheets={sheets}
+                canEdit={canEdit}
                 onOpen={open}
                 onCopy={(changes) => session.setRolls(hash, changes)}
               />
@@ -167,6 +170,7 @@ export function WeaponPage({ armory, search, session, weapon, params }: WeaponPa
             }
             shared={list.options.duplicates ? rollsFromDuplicates(armory, sheets, hash) : []}
             options={list.options}
+            canEdit={canEdit}
             wanted={query ? search.perksIn(hash, query) : []}
             onChange={(change, key) => session.setRolls(hash, [[hash, change]], key)}
           />

@@ -9,6 +9,8 @@ export const LIMITS = {
   description: 5000,
   usage: 200,
   notes: 10_000,
+  /** What somebody calls themselves. */
+  person: 40,
   /** The rolls of one weapon. */
   sheet: 500_000,
   /** All rolls of a wishlist. */

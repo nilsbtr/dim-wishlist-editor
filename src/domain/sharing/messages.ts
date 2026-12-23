@@ -2,6 +2,7 @@ import * as z from 'zod'
 
 import type { RollStep } from './changes.ts'
 import { LIMITS, sizeOf } from './limits.ts'
+import { ROLES } from './roles.ts'
 
 /** What a browser and the sync server say to each other. Both check every message with this. */
 
@@ -45,9 +46,15 @@ export type Change = z.infer<typeof change>
 const sheet = z.object({ weapon: hash, rolls: z.array(roll) })
 export type Sheet = z.infer<typeof sheet>
 
-/** Whoever shared the wishlist can also end that. */
-const role = z.enum(['owner', 'edit'])
-export type Role = z.infer<typeof role>
+const role = z.enum(ROLES)
+
+/** What the others get to see of somebody. It is never stored. */
+const person = z.object({
+  name: z.string().min(1).max(LIMITS.person).exactOptional(),
+  /** The weapon that is open. */
+  weapon: hash.exactOptional(),
+})
+export type Person = z.infer<typeof person>
 
 const refusal = z.enum([
   /** The wishlist is no longer shared, or not with this key. */
@@ -73,7 +80,9 @@ const toServer = z.discriminatedUnion('type', [
     client: id,
     /** The last version it has. */
     since: count,
+    person,
   }),
+  z.object({ type: z.literal('here'), person }),
   z.object({ type: z.literal('change'), changes: z.array(change).min(1) }),
 ])
 export type ToServer = z.infer<typeof toServer>
@@ -95,18 +104,18 @@ const toBrowser = z.discriminatedUnion('type', [
   /** Everything up to this change has arrived. */
   z.object({ type: z.literal('done'), id: count, version: count }),
   z.object({ type: z.literal('refused'), reason: refusal, protocol: count }),
-  /** How many have the wishlist open. */
-  z.object({ type: z.literal('people'), count }),
+  /** Everybody else who has the wishlist open. */
+  z.object({ type: z.literal('people'), people: z.array(person) }),
 ])
 export type ToBrowser = z.infer<typeof toBrowser>
 
 /** What does not need an open connection. */
 const request = z.discriminatedUnion('do', [
   /** The server only ever gets to know hashes of the keys, until somebody uses one. */
-  z.object({ do: z.literal('create'), protocol: count, owner: id, edit: id }),
+  z.object({ do: z.literal('create'), protocol: count, owner: id, edit: id, view: id }),
   z.object({ do: z.literal('read'), protocol: count, key: id }),
-  /** Makes the old link useless. */
-  z.object({ do: z.literal('reset'), protocol: count, key: id, edit: id }),
+  /** Makes the old links useless. */
+  z.object({ do: z.literal('reset'), protocol: count, key: id, edit: id, view: id }),
   z.object({ do: z.literal('stop'), protocol: count, key: id }),
 ])
 export type Request = z.infer<typeof request>

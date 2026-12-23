@@ -98,7 +98,8 @@ export function RollList({ editor }: { editor: RollEditor }) {
         if (canceled || !isSortable(source)) return
         const { initialIndex: from, index: to } = source.sortable
         if (from === to) return
-        if (source.type === ROLL) move(from, to)
+        const roll = rolls[from]
+        if (source.type === ROLL && roll) move(roll, to)
         const column = columns.find(({ socket }) => perkType(socket) === source.type)
         if (column && active) reorderPerks(active, column, from, to)
       }}
@@ -331,7 +332,7 @@ function Problems({ editor, roll, index }: ProblemsProps) {
                   <button
                     type="button"
                     className={noticeActionClass}
-                    onClick={() => move(index, hiddenBy)}
+                    onClick={() => move(roll, hiddenBy)}
                   >
                     Move it above
                   </button>
@@ -491,14 +492,10 @@ function RollMenu({ editor, roll, index, count }: RollCardProps & { count: numbe
       <Action icon={CopyPlus} onClick={() => duplicate(roll)}>
         Duplicate
       </Action>
-      <Action icon={ArrowUp} disabled={index === 0} onClick={() => move(index, index - 1)}>
+      <Action icon={ArrowUp} disabled={index === 0} onClick={() => move(roll, index - 1)}>
         Move up
       </Action>
-      <Action
-        icon={ArrowDown}
-        disabled={index === count - 1}
-        onClick={() => move(index, index + 1)}
-      >
+      <Action icon={ArrowDown} disabled={index === count - 1} onClick={() => move(roll, index + 1)}>
         Move down
       </Action>
       <Action icon={Trash2} danger onClick={() => remove(roll)}>

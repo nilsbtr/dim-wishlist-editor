@@ -16,9 +16,10 @@ import {
 import { plural } from '../../domain/labels.ts'
 import { type MasterworkChoice, masterworksOf } from '../../domain/masterwork.ts'
 import { isForAll } from '../../domain/roll-filter.ts'
+import { applySteps } from '../../domain/sharing/changes.ts'
 import { changesBy, previewStats, type StatChange } from '../../domain/stats.ts'
 import type { Roll } from '../../storage/db.ts'
-import { createRoll } from '../../storage/session.ts'
+import { createRoll, type RollsChange } from '../../storage/session.ts'
 import { dismissNotes, notify } from '../../ui/toaster.tsx'
 import { marksOf } from '../drop/marks.ts'
 import { isSmallScreen } from '../../ui/screen.ts'
@@ -72,20 +73,12 @@ interface RollEditorOptions {
   /** How the wishlist is exported. */
   options: ExportOptions
   /** The key marks changes that belong together, such as typing notes. */
-  onChange: (rolls: Roll[], key?: string) => void
-  /** The rolls at the time of the call, for actions that can come later. */
-  current: () => Roll[]
-}
-
-function moveItem<T>(items: T[], from: number, to: number) {
-  const moved = items.toSpliced(from, 1)
-  moved.splice(to, 0, items[from]!)
-  return moved
+  onChange: (change: RollsChange, key?: string) => void
 }
 
 /** Everything the board and the roll panel share: which roll is open and how it changes. */
 export function useRollEditor(props: RollEditorOptions) {
-  const { armory, weapon, rolls, start, shared, options, onChange, current } = props
+  const { armory, weapon, rolls, start, shared, options, onChange } = props
   const [activeId, setActiveId] = useState(start?.id ?? NEW)
   const [hovered, setHovered] = useState<{ socket: number; option: PerkOption }>()
   const [comparedId, setCompared] = useState<string>()
@@ -172,11 +165,10 @@ export function useRollEditor(props: RollEditorOptions) {
   }
   const looked = lookAt()
 
-  const update = (id: string, changes: Partial<Roll>, key?: string) =>
-    onChange(
-      rolls.map((roll) => (roll.id === id ? { ...roll, ...changes } : roll)),
-      key,
-    )
+  /** The rolls are those at the time of the change, which can be newer than those on screen. */
+  const change = (id: string, next: (roll: Roll) => Partial<Roll>, key?: string) =>
+    onChange((now) => now.map((roll) => (roll.id === id ? { ...roll, ...next(roll) } : roll)), key)
+  const update = (id: string, fields: Partial<Roll>, key?: string) => change(id, () => fields, key)
 
   return {
     armory,
@@ -251,61 +243,65 @@ export function useRollEditor(props: RollEditorOptions) {
     startNew: () => setActiveId(NEW),
     /** Adds a perk to the choices of its column or takes it away, or makes it the only one. */
     pick: (socket: number, option: PerkOption, isOnly = false) => {
-      const change = isOnly ? onlyPerk : togglePerk
+      const choose = isOnly ? onlyPerk : togglePerk
       if (active) {
-        const next = change(perks, socket, option)
+        const next = choose(perks, socket, option)
         // The note about it, and its way back, are outdated.
         if (isForAll(active)) dismissNotes()
-        update(active.id, { perks: next })
+        change(active.id, (roll) => ({ perks: choose(roll.perks, socket, option) }))
         // Large screens say so in the card of the roll.
         if (isForAll({ perks: next }) && isSmallScreen())
           notify(`${nameOf(active)} now marks every copy as ${active.verdict}`, () =>
-            onChange(
-              current().map((roll) =>
-                roll.id === active.id && isForAll(roll) ? { ...roll, perks } : roll,
-              ),
-            ),
+            change(active.id, (roll) => (isForAll(roll) ? { perks } : {})),
           )
         return
       }
-      const roll = createRoll({ perks: change({}, socket, option) })
-      onChange([...rolls, roll])
+      const roll = createRoll({ perks: choose({}, socket, option) })
+      onChange((now) => [...now, roll])
       setActiveId(roll.id)
     },
     knowsOrder,
     reorderPerks: (roll: Roll, column: PerkColumn, from: number, to: number) => {
-      update(roll.id, { perks: movePerk(roll.perks, column, from, to) })
+      const { [column.socket]: order = [] } = movePerk(roll.perks, column, from, to)
+      change(roll.id, (now) => ({ perks: { ...now.perks, [column.socket]: order } }))
       localStorage.setItem(KNOWS_ORDER, 'yes')
       setKnowsOrder(true)
     },
-    move: (from: number, to: number) => onChange(moveItem(rolls, from, to)),
+    /** Moves a roll to another place among those on screen. */
+    move: (roll: Roll, to: number) => {
+      const after = rolls.filter((other) => other !== roll)[to - 1]?.id ?? null
+      onChange((now) => applySteps(now, [{ do: 'move', id: roll.id, after }]))
+    },
     duplicate: (roll: Roll) => {
       const copy = createRoll(roll)
-      onChange(rolls.flatMap((other) => (other.id === roll.id ? [other, copy] : [other])))
+      onChange((now) => now.flatMap((other) => (other.id === roll.id ? [other, copy] : [other])))
       setActiveId(copy.id)
     },
     /** The last roll was just deleted. */
     isEmptied,
     removeAll: () => {
-      onChange([])
+      onChange(() => [])
       setActiveId(NEW)
       setEmptied(true)
       notify(`${plural(rolls.length, 'roll')} deleted`, () => {
         // New ones may have been added in the meantime.
-        const added = current().filter(({ id }) => !rolls.some((roll) => roll.id === id))
-        onChange([...rolls, ...added])
+        onChange((now) => [
+          ...rolls,
+          ...now.filter(({ id }) => !rolls.some((roll) => roll.id === id)),
+        ])
         setActiveId(rolls[0]!.id)
       })
     },
     remove: (roll: Roll) => {
       const index = rolls.indexOf(roll)
       setEmptied(true)
-      onChange(rolls.toSpliced(index, 1))
+      onChange((now) => now.filter(({ id }) => id !== roll.id))
       if (roll === active) setActiveId((rolls[index + 1] ?? rolls[index - 1])?.id ?? NEW)
       notify(`Roll ${index + 1} deleted`, () => {
         // It can already be back, for example from another tab.
-        if (!current().some(({ id }) => id === roll.id))
-          onChange(current().toSpliced(index, 0, roll))
+        onChange((now) =>
+          now.some(({ id }) => id === roll.id) ? now : now.toSpliced(index, 0, roll),
+        )
         setActiveId(roll.id)
       })
     },

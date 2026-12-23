@@ -37,7 +37,7 @@ export function KeepRoll({ perks }: { perks: Perks }) {
         kept = same.id
         message = `“${list?.name}” already has this roll`
       } else {
-        session?.setRolls(hash, [[hash, [...rolls, roll]]])
+        session?.setRolls(hash, [[hash, (now) => [...now, roll]]])
         if (rolls.length > 0) message = `Now roll ${rolls.length + 1} in “${list?.name}”`
       }
     } else ({ id } = await createList(FIRST_NAME, { recent: [hash] }, new Map([[hash, [roll]]])))

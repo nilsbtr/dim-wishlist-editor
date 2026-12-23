@@ -2,6 +2,7 @@ import type { Armory } from '../../domain/armory.ts'
 import type { CatalogWeapon } from '../../domain/dataset.ts'
 import type { ExportOptions } from '../../domain/dim/serialize.ts'
 import type { Roll } from '../../storage/db.ts'
+import type { RollsChange } from '../../storage/session.ts'
 import { Bench } from './bench.tsx'
 import { Board } from './board.tsx'
 import { Dock } from './dock.tsx'
@@ -24,9 +25,7 @@ interface WorkspaceProps {
   options: ExportOptions
   /** Perks to point out because they match the search. */
   wanted: number[]
-  onChange: (rolls: Roll[], key?: string) => void
-  /** The rolls at the time of the call, for actions that can come later. */
-  current: () => Roll[]
+  onChange: (change: RollsChange, key?: string) => void
 }
 
 /** Where the skip links lead to. */

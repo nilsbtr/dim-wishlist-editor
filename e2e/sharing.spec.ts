@@ -191,6 +191,40 @@ test.describe('with a server', () => {
     await expect(other.getByRole('heading', { name: 'This link no longer works' })).toBeVisible()
   })
 
+  test('a deleted wishlist comes back with its sharing', async ({ page, context, browser }) => {
+    await openWeapon(page, 'Fatebringer', 'Fatebringer')
+    await pick(page, 'Trait 1', 'Osmosis')
+    const link = await share(page)
+    await page.keyboard.press('Escape')
+    const tab = await context.newPage()
+    failOnError(tab)
+    await tab.goto(page.url())
+    await expect(shareButton(tab)).toHaveAccessibleName(/here\.$/)
+    const other = await join(browser, link)
+    await weaponLink(other, 'Fatebringer').click()
+
+    await page.goto('/lists')
+    await page.getByRole('button', { name: 'Actions for My wishlist' }).click()
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete wishlist' }).click()
+    await expect(page.getByRole('article')).toHaveCount(0)
+    // The other tab still shows it. An edit there brings it back, but only for this browser.
+    await expect(shareButton(tab)).toHaveCount(0)
+    await pick(other, 'Barrel', 'Smallbore')
+    await pick(tab, 'Trait 2', 'Firefly')
+    await expect(page.getByRole('article')).toContainText('1 roll on 1 weapon')
+    await isPicked(tab, 'Barrel', 'Smallbore', false)
+    await isPicked(other, 'Trait 2', 'Firefly', false)
+
+    // With the sharing, everybody gets what they have missed.
+    await page.locator('[data-toast]').getByRole('button', { name: 'Undo' }).click()
+    await isPicked(other, 'Trait 2', 'Firefly')
+    await isPicked(tab, 'Barrel', 'Smallbore')
+    await isPicked(tab, 'Trait 2', 'Firefly')
+    await expect(shareButton(tab)).toHaveAccessibleName(/2 people/)
+    await expect.poll(() => waiting(tab)).toBe(0)
+  })
+
   test('a wishlist is shared from the list of all of them', async ({ page, browser }) => {
     await openWeapon(page, 'Fatebringer', 'Fatebringer')
     await pick(page, 'Trait 1', 'Osmosis')

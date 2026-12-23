@@ -37,6 +37,9 @@ export interface Connection {
   isWaiting: boolean
 }
 
+/** Everything in a wishlist. */
+type Content = Pick<SessionState, 'list' | 'sheets'>
+
 /** What a change makes of the rolls of a weapon, whatever they are by then. */
 export type RollsChange = (rolls: Roll[]) => Roll[]
 
@@ -123,7 +126,7 @@ export class ListSession {
   private constructor({ list, sheets, share }: Pick<SessionState, 'list' | 'sheets' | 'share'>) {
     this.#state = { list, sheets, share, canUndo: false, canRedo: false, connection: undefined }
     getChannel().addEventListener('message', ({ data }: MessageEvent<TabMessage>) => {
-      if (data.list !== list.id) return
+      if (data.list !== list.id || this.#isDeleted) return
       if (data.type === 'saved') void this.#queue(() => this.#reload(data.weapons))
       else if (data.type === 'connection') this.#update({ connection: data.connection })
       else if (this.isLeading) this.setConnection(this.#state.connection)
@@ -297,12 +300,7 @@ export class ListSession {
         // They are sent from there, also when this page is closed right now.
         if (share) {
           for (const edit of edits) await wait({ list: list.id, ...edit })
-          const { name, description } = details
-          const shared: Details = {
-            ...(name !== undefined && name !== stored.name && { name }),
-            ...(description !== undefined && description !== stored.description && { description }),
-          }
-          if (Object.keys(shared).length > 0) await wait({ list: list.id, details: shared })
+          await waitWithTexts(stored, details)
         }
         const sums = { weapons: stored.weapons, rolls: stored.rolls }
         for (const weapon of weapons) {
@@ -345,7 +343,11 @@ export class ListSession {
       loadShare(id),
       db.sheets.bulkGet(weapons.map((weapon): [string, number] => [id, weapon])),
     ])
-    if (!list) return
+    if (!list) {
+      // Another tab has deleted it, and the sharing with it. An edit here brings back the rest.
+      if (this.#state.share) this.#update({ share: undefined })
+      return
+    }
     const sheets = new Map(this.#state.sheets)
     for (const [index, weapon] of weapons.entries()) {
       const steps = this.#unsaved.flatMap((edit) => (edit.weapon === weapon ? edit.steps : []))
@@ -376,7 +378,7 @@ export class ListSession {
 }
 
 /** Everything in a wishlist, as the export needs it. */
-export const contentOf = ({ list, sheets }: Pick<SessionState, 'list' | 'sheets'>) => ({
+export const contentOf = ({ list, sheets }: Content) => ({
   ...list,
   rolls: [...sheets].flatMap(([weapon, rolls]) => rolls.map((roll) => ({ ...roll, weapon }))),
 })
@@ -412,6 +414,23 @@ async function wait(change: NewChange) {
   if (last && replaces({ ...change, id }, last)) await db.outbox.delete(last.id)
 }
 
+async function waitWithTexts(before: Wishlist, { name, description }: Partial<Wishlist>) {
+  const details: Details = {
+    ...(name !== undefined && name !== before.name && { name }),
+    ...(description !== undefined && description !== before.description && { description }),
+  }
+  if (Object.keys(details).length > 0) await wait({ list: before.id, details })
+}
+
+/** Remembers everything that turned one state of a wishlist into another. */
+async function waitWithAll(before: Content, after: Content) {
+  await waitWithTexts(before.list, after.list)
+  for (const weapon of new Set([...before.sheets.keys(), ...after.sheets.keys()])) {
+    const steps = diffRolls(before.sheets.get(weapon) ?? [], after.sheets.get(weapon) ?? [])
+    if (steps.length > 0) await wait({ list: before.list.id, weapon, steps })
+  }
+}
+
 const sessions = new Map<string, Promise<ListSession | undefined>>()
 
 /** Opens a wishlist once per tab, so its undo history survives moving between pages. */
@@ -432,8 +451,9 @@ export async function deleteList(id: string) {
   const session = await openSession(id)
   session?.forget()
   sessions.delete(id)
-  const [share, waiting] = await inAll(async () => {
-    const shared = await Promise.all([
+  const [before, share, waiting] = await inAll(async () => {
+    const all = await Promise.all([
+      load(id),
       db.shares.get(id),
       db.outbox.where('list').equals(id).toArray(),
     ])
@@ -441,20 +461,29 @@ export async function deleteList(id: string) {
     await db.sheets.where('list').equals(id).delete()
     await db.shares.delete(id)
     await db.outbox.where('list').equals(id).delete()
-    return shared
+    return all
   })
-  return () =>
-    inAll(async () => {
+  await session?.refresh([])
+  return async () => {
+    if (!session || !before) return
+    const weapons = await inAll(async () => {
       // An edit in another tab may have brought it back already, with more in it.
-      if (!session || (await db.lists.get(id))) return
-      await putList(session.getState())
-      if (share) await db.shares.put(share)
-      await db.outbox.bulkPut(waiting)
+      const present = await load(id)
+      const after = present ?? session.getState()
+      if (!present) await putList(after)
+      if (share) {
+        await db.shares.put(share)
+        await db.outbox.bulkPut(waiting)
+        await waitWithAll(before, after)
+      }
+      return [...after.sheets.keys()]
     })
+    await (await openSession(id))?.refresh(weapons)
+  }
 }
 
 /** Saves all of a wishlist. */
-const putList = ({ list, sheets }: Pick<SessionState, 'list' | 'sheets'>) =>
+const putList = ({ list, sheets }: Content) =>
   db.transaction('rw', db.lists, db.sheets, async () => {
     await db.lists.put(list)
     await db.sheets.bulkPut(

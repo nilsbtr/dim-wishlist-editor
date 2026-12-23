@@ -23,6 +23,8 @@ interface WorkspaceProps {
   shared: Roll[]
   /** How the wishlist is exported. */
   options: ExportOptions
+  /** Otherwise everything that changes a roll is gone. */
+  canEdit: boolean
   /** Perks to point out because they match the search. */
   wanted: number[]
   onChange: (change: RollsChange, key?: string) => void

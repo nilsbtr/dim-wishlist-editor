@@ -1,20 +1,31 @@
-import type { Refusal } from '../../domain/sharing/messages.ts'
+import type { Person, Refusal } from '../../domain/sharing/messages.ts'
 import type { Connection } from '../../storage/session.ts'
 
 const time = new Intl.DateTimeFormat('en', { timeStyle: 'short' })
 /** The free limits of the server start again at midnight UTC. */
 export const nextDay = () => time.format(new Date().setUTCHours(24, 0, 0, 0))
 
-export const peopleHere = (count: number) =>
-  count > 1 ? `${count} people are here` : 'Only you are here'
+export const VIEW_ONLY =
+  'You can look at this wishlist, but not change it. Duplicate it to go on with a copy of your own.'
+
+/** Whoever wants to be known has a name, the others are only counted. */
+export function sayWhoIsHere(others: Person[]) {
+  if (others.length === 0) return 'Only you are here'
+  const names = others.flatMap(({ name }) => name ?? []).slice(0, others.length > 2 ? 1 : 2)
+  const rest = others.length - names.length
+  if (names.length === 0) return rest === 1 ? 'Somebody is here too' : `${rest} others are here too`
+  if (rest > 0) names.push(rest === 1 ? 'somebody else' : `${rest} others`)
+  return `${names.join(' and ')} ${others.length === 1 ? 'is' : 'are'} here too`
+}
 
 /** How a shared wishlist stands with the server, in one or two sentences. */
-export function describeConnection(connection: Connection | undefined): string {
+export function describeConnection(connection: Connection | undefined, canEdit: boolean): string {
   if (!connection) return 'Connecting to the others.'
   const { status, isWaiting } = connection
+  const goOn = canEdit ? ' You can go on, your changes are sent later.' : ''
   return {
     online: isWaiting ? 'Sending your changes.' : 'Everything is up to date.',
-    offline: 'The server cannot be reached. You can go on, your changes are sent later.',
+    offline: `The server cannot be reached.${goOn}`,
     paused: `The server has reached its limit for today. You can go on, your changes are sent after ${nextDay()}.`,
     'too-large':
       'The wishlist has become too large to share. Your last changes stay in this browser until you make it smaller.',

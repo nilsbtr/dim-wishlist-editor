@@ -72,13 +72,15 @@ interface RollEditorOptions {
   shared: Roll[]
   /** How the wishlist is exported. */
   options: ExportOptions
+  /** Without it, nothing here changes a roll. */
+  canEdit: boolean
   /** The key marks changes that belong together, such as typing notes. */
   onChange: (change: RollsChange, key?: string) => void
 }
 
 /** Everything the board and the roll panel share: which roll is open and how it changes. */
 export function useRollEditor(props: RollEditorOptions) {
-  const { armory, weapon, rolls, start, shared, options, onChange } = props
+  const { armory, weapon, rolls, start, shared, options, canEdit, onChange } = props
   const [activeId, setActiveId] = useState(start?.id ?? NEW)
   const [hovered, setHovered] = useState<{ socket: number; option: PerkOption }>()
   const [comparedId, setCompared] = useState<string>()
@@ -94,7 +96,9 @@ export function useRollEditor(props: RollEditorOptions) {
   const [knowsOrder, setKnowsOrder] = useState(() => localStorage.getItem(KNOWS_ORDER) !== null)
 
   const active =
-    activeId === NEW ? undefined : (rolls.find(({ id }) => id === activeId) ?? rolls.at(-1))
+    activeId === NEW && canEdit
+      ? undefined
+      : (rolls.find(({ id }) => id === activeId) ?? rolls.at(-1))
   const perks = active?.perks ?? {}
   const columns = armory.columns(weapon.hash)
 
@@ -138,7 +142,7 @@ export function useRollEditor(props: RollEditorOptions) {
   /** With Shift a click takes only that perk. */
   const isShiftHeld = useKeyHold('Shift')
   const lookAt = (): { trial: Trial; next: Perks } | undefined => {
-    if (!hovered) return undefined
+    if (!hovered || !canEdit) return undefined
     const { socket, option } = hovered
     const picked = chosenOptions(
       columns.find((column) => column.socket === socket)!,
@@ -176,6 +180,7 @@ export function useRollEditor(props: RollEditorOptions) {
     rolls,
     columns,
     options,
+    canEdit,
     /** A copy of the weapon to try the rolls on. */
     test,
     /** Where that copy is on the board. */
@@ -243,6 +248,7 @@ export function useRollEditor(props: RollEditorOptions) {
     startNew: () => setActiveId(NEW),
     /** Adds a perk to the choices of its column or takes it away, or makes it the only one. */
     pick: (socket: number, option: PerkOption, isOnly = false) => {
+      if (!canEdit) return
       const choose = isOnly ? onlyPerk : togglePerk
       if (active) {
         const next = choose(perks, socket, option)

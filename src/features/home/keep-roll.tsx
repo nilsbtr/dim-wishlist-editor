@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { ListPlus, Plus } from 'lucide-react'
 
 import { isSameRoll, type Perks } from '../../domain/roll.ts'
+import { mayEdit } from '../../domain/sharing/roles.ts'
 import type { Wishlist } from '../../storage/db.ts'
 import { useOverview } from '../../storage/overview.ts'
 import { Action, menuPopupClass } from '../../ui/action-menu.tsx'
@@ -15,7 +16,8 @@ const FIRST_NAME = 'My wishlist'
 
 /** Puts the roll of the example into a wishlist and goes on there. */
 export function KeepRoll({ perks }: { perks: Perks }) {
-  const lists = useOverview()
+  // Others can only be looked at.
+  const lists = useOverview()?.filter(({ shared }) => mayEdit(shared))
   const navigate = useNavigate()
   const { hash, name } = EXAMPLE
 

@@ -5,13 +5,14 @@ import { LIMITS, PROTOCOL } from '../src/domain/sharing/limits.ts'
 import {
   type Change,
   type Details,
+  type Person,
   readToServer,
   type Refusal,
   type Request,
-  type Role,
   type ToBrowser,
   type ToServer,
 } from '../src/domain/sharing/messages.ts'
+import { mayEdit, type Role, ROLES } from '../src/domain/sharing/roles.ts'
 
 type Value = string | number | null
 
@@ -26,6 +27,7 @@ export interface Store {
 export interface Visitor {
   role: Role
   client: string
+  person: Person
 }
 
 /** One open browser. */
@@ -47,6 +49,7 @@ interface Meta {
   /** Hashes of the keys. */
   owner: string
   edit: string
+  view: string
   /** The day of the last visit. */
   used: number
 }
@@ -103,21 +106,21 @@ export class RoomLogic {
 
   async #answer(request: Request): Promise<string> {
     if (request.protocol !== PROTOCOL) return 'version' satisfies Refusal
-    if (request.do === 'create') return this.#create(request.owner, request.edit)
+    if (request.do === 'create') return this.#create(request)
     const [meta, hash] = [this.#meta(), await hashOf(request.key)]
     const role = roleOf(meta, hash)
     if (!meta || !role) return 'gone'
     if (request.do === 'read') return this.#read(meta, role)
     if (role !== 'owner') return 'gone'
     if (request.do === 'reset') {
-      this.#store.sql('UPDATE meta SET edit = ?', request.edit)
+      this.#store.sql('UPDATE meta SET edit = ?, view = ?', request.edit, request.view)
       this.#dismiss(({ role: other }) => other !== 'owner')
       this.announce()
     } else this.close()
     return '{}'
   }
 
-  #create(owner: string, edit: string) {
+  #create({ owner, edit, view }: Request & { do: 'create' }) {
     // Nobody can take over a room, not even whoever knows its name.
     if (this.#meta()) return 'failed'
     const { sql, transaction } = this.#store
@@ -131,9 +134,9 @@ export class RoomLogic {
       sql(`CREATE TABLE meta (
         version INTEGER NOT NULL, size INTEGER NOT NULL,
         name TEXT NOT NULL, description TEXT NOT NULL, details INTEGER NOT NULL,
-        owner TEXT NOT NULL, edit TEXT NOT NULL, used INTEGER NOT NULL
+        owner TEXT NOT NULL, edit TEXT NOT NULL, view TEXT NOT NULL, used INTEGER NOT NULL
       )`)
-      sql(`INSERT INTO meta VALUES (0, 0, '', '', 0, ?, ?, ?)`, owner, edit, this.#now())
+      sql(`INSERT INTO meta VALUES (0, 0, '', '', 0, ?, ?, ?, ?)`, owner, edit, view, this.#now())
     })
     return '{}'
   }
@@ -173,6 +176,7 @@ export class RoomLogic {
         const message = text.length <= LIMITS.message ? readToServer(text) : undefined
         if (message?.type === 'hello') return await this.#welcome(connection, message)
         if (!message) refuse(connection, connection.visitor ? 'too-large' : 'failed')
+        else if (message.type === 'here') this.#move(connection, message.person)
         else this.#change(connection, message.changes)
       }
     } catch (error) {
@@ -205,7 +209,7 @@ export class RoomLogic {
       refuse(connection, 'gone')
       return false
     }
-    const { client } = hello
+    const { client, person } = hello
     const others = this.#visitors().filter(({ visitor }) => visitor.client !== client)
     if (others.length >= LIMITS.people) {
       refuse(connection, 'busy')
@@ -217,7 +221,7 @@ export class RoomLogic {
         other.visitor = undefined
         other.close()
       }
-    connection.visitor = { role, client }
+    connection.visitor = { role, client, person }
     send(connection, { type: 'welcome', role, last: this.#lastOf(client) })
     // A browser that is ahead has seen something that is lost here.
     this.#catchUp(connection, meta, hello.since > meta.version ? 0 : hello.since)
@@ -226,6 +230,15 @@ export class RoomLogic {
     const isNewDay = this.#now() - meta.used > DAY
     if (isNewDay) this.#store.sql('UPDATE meta SET used = ?', this.#now())
     return isNewDay
+  }
+
+  /** Somebody opened another weapon, or goes by another name. */
+  #move(connection: Connection, person: Person) {
+    if (!connection.visitor) refuse(connection, 'gone')
+    else {
+      connection.visitor = { ...connection.visitor, person }
+      this.announce()
+    }
   }
 
   #lastOf(client: string) {
@@ -263,6 +276,11 @@ export class RoomLogic {
     const [meta, { visitor }] = [this.#meta(), connection]
     if (!meta || !visitor) {
       refuse(connection, 'gone')
+      return
+    }
+    // The app does not even offer it.
+    if (!mayEdit(visitor.role)) {
+      refuse(connection, 'failed')
       return
     }
     const { sql, transaction } = this.#store
@@ -356,11 +374,13 @@ export class RoomLogic {
     )
   }
 
-  /** Tells everybody how many are here. */
+  /** Tells everybody who else is here. */
   announce() {
     const visitors = this.#visitors()
-    for (const { connection } of visitors)
-      send(connection, { type: 'people', count: visitors.length })
+    for (const { connection } of visitors) {
+      const others = visitors.filter((other) => other.connection !== connection)
+      send(connection, { type: 'people', people: others.map(({ visitor }) => visitor.person) })
+    }
   }
 }
 
@@ -377,8 +397,7 @@ const toJson = ({ weapon, rolls }: Pick<Row, 'weapon' | 'rolls'>) =>
   `{"weapon":${weapon},"rolls":${rolls}}`
 
 function roleOf(meta: Meta | undefined, hash: string): Role | undefined {
-  if (hash === meta?.owner) return 'owner'
-  return hash === meta?.edit ? 'edit' : undefined
+  return meta && ROLES.find((role) => meta[role] === hash)
 }
 
 const send = (connection: Connection, message: ToBrowser) =>

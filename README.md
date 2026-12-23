@@ -11,7 +11,7 @@ Create weapon wishlists for [Destiny Item Manager](https://destinyitemmanager.co
   <img src="docs/images/editor-light.jpg" alt="A weapon in the editor: its perks in columns with the chosen ones highlighted, its stats below, and the saved rolls beside them">
 </picture>
 
-Wishlists are stored in the browser. There is no account and no database. Publishing to GitHub is optional.
+Wishlists are stored in the browser, and there is no account. Only what you share or publish leaves it: a link lets friends work on a wishlist with you or look at it, and publishing to GitHub gives you a permanent link for DIM.
 
 On the domain of the first version, the wishlists it saved in a browser are copied over on the first visit.
 
@@ -51,7 +51,7 @@ src/
   routes/     addresses
 sync/         server for shared wishlists, a Cloudflare Worker
 e2e/          browser tests
-docs/         where the weapon data comes from, how stats are calculated, logo, settings of the repository
+docs/         where the weapon data comes from, how stats are calculated, how sharing works, logo, settings of the repository
 ```
 
 ## Weapon data
@@ -59,6 +59,12 @@ docs/         where the weapon data comes from, how stats are calculated, logo, 
 The dataset is built from Bungie's manifest and committed, so the app never depends on Bungie's API while it runs. A daily workflow looks for a new manifest, builds and validates the dataset, and opens a pull request that lists new weapons and changed perks.
 
 [docs](docs/README.md) describes all of it: the sources, how each field is filled, how stats are calculated, where they differ from destiny.report and DIM, and what to do if an update of the game stops the build.
+
+## Sharing wishlists
+
+Several people can work on one wishlist and see each other's changes right away. The server for it is a small Cloudflare Worker in `sync/`, and its free plan is enough. The feature stays hidden until the app is built with the address of that server in `VITE_SYNC_URL`.
+
+[docs/sharing.md](docs/sharing.md) explains how it works, what the server stores, and how to run and deploy it.
 
 ## Publishing to GitHub
 

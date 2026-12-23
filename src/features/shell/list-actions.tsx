@@ -23,7 +23,7 @@ interface UndoRedoProps {
 }
 
 export function UndoRedo({ armory, session, weapon, onStep }: UndoRedoProps) {
-  const { canUndo, canRedo } = useSyncExternalStore(session.subscribe, session.getState)
+  const { canUndo, canRedo, canEdit } = useSyncExternalStore(session.subscribe, session.getState)
   const step = (changed: number | undefined, verb: string) => {
     dismissNotes()
     if (changed === undefined) return
@@ -33,8 +33,10 @@ export function UndoRedo({ armory, session, weapon, onStep }: UndoRedoProps) {
   }
   const undo = () => step(session.undo(), 'Undid')
   const redo = () => step(session.redo(), 'Redid')
-  useShortcut('Mod+Z', undo)
-  useShortcut('Mod+Shift+Z', redo)
+  const options = { ignoreInputs: true, enabled: canEdit }
+  useShortcut('Mod+Z', undo, options)
+  useShortcut('Mod+Shift+Z', redo, options)
+  if (!canEdit) return null
 
   return (
     <>

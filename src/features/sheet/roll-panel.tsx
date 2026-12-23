@@ -28,6 +28,7 @@ import { Notice, noticeActionClass } from '../../ui/notice.tsx'
 import { scrollTo } from '../../ui/scroll.ts'
 import { Kbd } from '../../ui/surfaces.tsx'
 import { arrivalOf } from '../drop/marks.ts'
+import { ViewOnly } from '../share/view-only.tsx'
 import { RollForm, VerdictSwitch } from './roll-form.tsx'
 import { announce, passedMiddle, sortableKind } from './sorting.ts'
 import type { RollEditor } from './use-roll-editor.ts'
@@ -46,7 +47,8 @@ export const RollHead = ({ editor, className }: RollHeadProps) => (
         {editor.rolls.length > 1 ? 'The first match counts' : 'What DIM should look for'}
       </p>
     </div>
-    {editor.rolls.length > 0 && (
+    {!editor.canEdit && <ViewOnly />}
+    {editor.canEdit && editor.rolls.length > 0 && (
       <Button
         look="outline"
         size="small"
@@ -109,7 +111,14 @@ export function RollList({ editor }: { editor: RollEditor }) {
           <RollCard key={roll.id} editor={editor} roll={roll} index={index} />
         ))}
       </ol>
-      {!active && <NewRoll number={rolls.length + 1} isEmptied={editor.isEmptied} />}
+      {!active &&
+        (editor.canEdit ? (
+          <NewRoll number={rolls.length + 1} isEmptied={editor.isEmptied} />
+        ) : (
+          <p className="rounded-lg border border-dashed p-4 text-small text-quiet">
+            Nobody has added a roll for this weapon yet.
+          </p>
+        ))}
     </DragDropProvider>
   )
 }
@@ -151,6 +160,7 @@ interface RollCardProps {
 
 function RollCard({ editor, roll, index }: RollCardProps) {
   const { armory, weapon, active, compared, rolls, select, setCompared, update, test } = editor
+  const { canEdit } = editor
   const isActive = roll === active
   /** It is what DIM shows for the copy that was dropped. */
   const isMatch = test.settled && test.match?.roll === roll
@@ -161,6 +171,7 @@ function RollCard({ editor, roll, index }: RollCardProps) {
     id: roll.id,
     index,
     data: { name: `roll ${index + 1}` },
+    disabled: !canEdit,
     ...sortableKind(ROLL),
     collisionDetector: passedMiddle,
   })
@@ -178,7 +189,8 @@ function RollCard({ editor, roll, index }: RollCardProps) {
     <li
       ref={(element) => {
         card.current = element
-        ref(element)
+        // It would make a button of every card without a handle.
+        ref(canEdit ? element : null)
       }}
       data-verdict={roll.verdict}
       data-mark={mark}
@@ -213,19 +225,21 @@ function RollCard({ editor, roll, index }: RollCardProps) {
           )}
         />
       )}
-      <div data-number className="flex items-center pr-1">
-        <button
-          type="button"
-          ref={handleRef}
-          aria-label={`Move roll ${number}`}
-          className="relative z-1 grid h-12 w-8 shrink-0 cursor-grab touch-none place-items-center text-quiet hover:text-ink pointer-coarse:w-11"
-        >
-          <GripVertical size={17} />
-        </button>
+      <div data-number className={cx('flex items-center pr-1', !canEdit && 'pl-3')}>
+        {canEdit && (
+          <button
+            type="button"
+            ref={handleRef}
+            aria-label={`Move roll ${number}`}
+            className="relative z-1 grid h-12 w-8 shrink-0 cursor-grab touch-none place-items-center text-quiet hover:text-ink pointer-coarse:w-11"
+          >
+            <GripVertical size={17} />
+          </button>
+        )}
         {isActive ? (
           <div className="flex h-14 grow items-center gap-3 pr-1">
             <span className={numberClass}>{number}</span>
-            <VerdictSwitch roll={roll} onChange={change} />
+            {canEdit ? <VerdictSwitch roll={roll} onChange={change} /> : <Judged roll={roll} />}
           </div>
         ) : (
           <button
@@ -245,14 +259,20 @@ function RollCard({ editor, roll, index }: RollCardProps) {
             </span>
           </button>
         )}
-        <RollMenu editor={editor} roll={roll} index={index} count={rolls.length} />
+        {canEdit && <RollMenu editor={editor} roll={roll} index={index} count={rolls.length} />}
       </div>
 
       {isActive ? (
         <div className="relative flex flex-col gap-3 px-3 pb-3">
           <Problems editor={editor} roll={roll} index={index} />
           <ChosenPerks editor={editor} roll={roll} index={index} />
-          <RollForm roll={roll} onChange={change} />
+          {canEdit ? (
+            <RollForm roll={roll} onChange={change} />
+          ) : (
+            roll.notes && (
+              <p className="text-small break-words whitespace-pre-line text-quiet">{roll.notes}</p>
+            )
+          )}
         </div>
       ) : (
         <>
@@ -263,6 +283,17 @@ function RollCard({ editor, roll, index }: RollCardProps) {
     </li>
   )
 }
+
+/** What the open roll is for, for somebody who cannot change it. */
+const Judged = ({ roll }: { roll: Roll }) => (
+  <>
+    <span className="flex items-center gap-2 text-small font-medium">
+      <VerdictThumb verdict={roll.verdict} />
+      {roll.verdict === 'good' ? 'Good' : 'Trash'}
+    </span>
+    {roll.usage && <UsageBadge usage={roll.usage} />}
+  </>
+)
 
 /** A closed roll in one line: the first choice of each column, and how many others are fine. */
 function PerkLine({ editor, roll }: { editor: RollEditor; roll: Roll }) {
@@ -291,8 +322,9 @@ interface ProblemsProps extends RollCardProps {}
 
 /** Why DIM would never show this roll. */
 function Problems({ editor, roll, index }: ProblemsProps) {
-  const { active, update, remove, move, select, rolls } = editor
+  const { active, update, remove, move, select, rolls, canEdit } = editor
   const isActive = roll === active
+  const canRepair = isActive && canEdit
   const hiddenBy = editor.problems[index]?.coveredBy
   const isCopy = hiddenBy !== undefined && isSameRoll(roll, rolls[hiddenBy]!)
   const { names, perks } = withoutMissing(editor, roll)
@@ -306,7 +338,7 @@ function Problems({ editor, roll, index }: ProblemsProps) {
           look="warning"
           {...(place && { className: place })}
           actions={
-            isActive && (
+            canRepair && (
               <button
                 type="button"
                 className={noticeActionClass}
@@ -317,7 +349,7 @@ function Problems({ editor, roll, index }: ProblemsProps) {
             )
           }
         >
-          {`This weapon does not have ${names.join(', ')}, so the roll never matches.${isActive && isAllMissing ? ' Pick other perks, or delete it.' : ''}`}
+          {`This weapon does not have ${names.join(', ')}, so the roll never matches.${canRepair && isAllMissing ? ' Pick other perks, or delete it.' : ''}`}
         </Notice>
       )}
       {hiddenBy !== undefined && (
@@ -328,7 +360,7 @@ function Problems({ editor, roll, index }: ProblemsProps) {
             isActive && (
               <>
                 {/* Then the other one would be the copy. */}
-                {!isCopy && (
+                {!isCopy && canEdit && (
                   <button
                     type="button"
                     className={noticeActionClass}
@@ -349,7 +381,7 @@ function Problems({ editor, roll, index }: ProblemsProps) {
           }
         >
           {isCopy
-            ? `Same perks as roll ${hiddenBy + 1}. DIM only shows this one once you change a perk.`
+            ? `Same perks as roll ${hiddenBy + 1}. DIM only shows this one once a perk is different.`
             : `DIM never shows this roll. Roll ${hiddenBy + 1} comes first and covers the same drops.`}
         </Notice>
       )}
@@ -388,13 +420,13 @@ function ChosenPerks({ editor, roll, index }: RollCardProps) {
     <div>
       <dl className="flex flex-col gap-2">
         {picks.map((pick) => (
-          <Choices key={pick.column.socket} {...pick} />
+          <Choices key={pick.column.socket} {...pick} canEdit={editor.canEdit} />
         ))}
       </dl>
       {lines > 1 && (
         <p className="mt-2.5 text-note text-pretty text-quiet">
           <b className="font-semibold text-ink">{plural(lines, 'combination')}</b>
-          {!editor.knowsOrder && '. Drag your favorites to the front.'}
+          {editor.canEdit && !editor.knowsOrder && '. Drag your favorites to the front.'}
         </p>
       )}
     </div>
@@ -404,7 +436,7 @@ function ChosenPerks({ editor, roll, index }: RollCardProps) {
 /** Fits into one row beside the label. */
 const ROW = 5
 
-function Choices({ column, options }: ColumnPicks) {
+function Choices({ column, options, canEdit }: ColumnPicks & { canEdit: boolean }) {
   const [expanded, setExpanded] = useState(false)
   const [only] = options
   const shown = expanded || options.length <= ROW ? options : options.slice(0, ROW - 1)
@@ -434,7 +466,13 @@ function Choices({ column, options }: ColumnPicks) {
           </span>
         ) : (
           shown.map((option, index) => (
-            <SortablePerk key={option.name} column={column} option={option} index={index} />
+            <SortablePerk
+              key={option.name}
+              column={column}
+              option={option}
+              index={index}
+              canEdit={canEdit}
+            />
           ))
         )}
         {options.length > ROW && (
@@ -457,24 +495,27 @@ interface SortablePerkProps {
   column: PerkColumn
   option: PerkOption
   index: number
+  canEdit: boolean
 }
 
-function SortablePerk({ column, option, index }: SortablePerkProps) {
+function SortablePerk({ column, option, index, canEdit }: SortablePerkProps) {
   const type = perkType(column.socket)
   const { ref, isDragging } = useSortable({
     id: `${type}-${option.name}`,
     index,
     data: { name: option.name },
+    disabled: !canEdit,
     ...sortableKind(type),
   })
   return (
     <Hint text={option.name} side="top">
       <button
         type="button"
-        ref={ref}
-        aria-label={`${option.name}, choice ${index + 1}. Drag to reorder.`}
+        ref={canEdit ? ref : null}
+        aria-label={`${option.name}, choice ${index + 1}${canEdit ? '. Drag to reorder.' : ''}`}
         className={cx(
-          'relative flex shrink-0 cursor-grab touch-none rounded-full transition-[scale] pointer-coarse:after:absolute pointer-coarse:after:-inset-1',
+          'relative flex shrink-0 rounded-full transition-[scale] pointer-coarse:after:absolute pointer-coarse:after:-inset-1',
+          canEdit ? 'cursor-grab touch-none' : 'cursor-default',
           isDragging && 'z-10 scale-115 cursor-grabbing shadow-float',
         )}
       >

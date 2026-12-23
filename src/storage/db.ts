@@ -3,7 +3,8 @@ import { Dexie, type EntityTable, type Table } from 'dexie'
 import type { ExportOptions } from '../domain/dim/serialize.ts'
 import type { Roll } from '../domain/roll.ts'
 import type { Publication } from '../domain/publication.ts'
-import type { Change, Role } from '../domain/sharing/messages.ts'
+import type { Change } from '../domain/sharing/messages.ts'
+import type { Role } from '../domain/sharing/roles.ts'
 
 export type { Roll } from '../domain/roll.ts'
 
@@ -43,8 +44,8 @@ export interface Share {
   role: Role
   /** Proves the role to the server. */
   key: string
-  /** The key for others. It is the same as the own one, except for whoever shared the wishlist. */
-  link: string
+  /** The keys for others. Whoever may only look at the wishlist has no other one to give away. */
+  links: { edit?: string; view: string }
   /** This browser, for the server. */
   client: string
   /** The last version of the server that is in here. */

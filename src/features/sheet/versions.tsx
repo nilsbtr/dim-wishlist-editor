@@ -36,6 +36,8 @@ interface VersionsProps {
   sheets: Sheets
   /** The export adds the rolls to duplicates by itself. */
   sharesWithDuplicates: boolean
+  /** Copying the rolls is an edit too. */
+  canEdit: boolean
   onOpen: (weapon: number) => void
   onCopy: (changes: [weapon: number, change: RollsChange][]) => void
 }
@@ -43,6 +45,7 @@ interface VersionsProps {
 /** DIM treats every version of a weapon separately, so rolls have to be copied to each of them. */
 export function Versions(props: VersionsProps) {
   const { armory, weapon, versions, rolls, sheets, sharesWithDuplicates, onOpen, onCopy } = props
+  const canCopy = props.canEdit && rolls.length > 0
   const [results, setResults] = useState<Record<number, string>>({})
   const covered = sharesWithDuplicates ? armory.duplicatesOf(weapon) : []
   const targets = versions.filter((version) => !covered.includes(version))
@@ -77,9 +80,11 @@ export function Versions(props: VersionsProps) {
         <Popover.Positioner align="end" sideOffset={6} className="z-40">
           <Popover.Popup className={cx(popupClass, 'w-96 max-w-[calc(100vw-1.5rem)] p-3')}>
             <Popover.Description className="px-1 pb-2 text-small text-quiet">
-              {targets.length > 0
-                ? 'DIM matches each version separately. Copy your rolls to the ones you want to keep too.'
-                : 'The game has this weapon more than once. Your rolls count for all of them.'}
+              {targets.length === 0
+                ? 'The game has this weapon more than once. Your rolls count for all of them.'
+                : props.canEdit
+                  ? 'DIM matches each version separately. Copy your rolls to the ones you want to keep too.'
+                  : 'DIM matches each version separately, so each of them has its own rolls.'}
             </Popover.Description>
             <ul className="-mx-1 max-h-80 overflow-y-auto">
               {versions.map((version) => (
@@ -110,7 +115,7 @@ export function Versions(props: VersionsProps) {
                       {results[version.hash]}
                     </p>
                   </div>
-                  {rolls.length > 0 && open.includes(version) && (
+                  {canCopy && open.includes(version) && (
                     <Button
                       look="outline"
                       size="small"
@@ -124,7 +129,7 @@ export function Versions(props: VersionsProps) {
                 </li>
               ))}
             </ul>
-            {rolls.length > 0 && open.length > 1 && (
+            {canCopy && open.length > 1 && (
               <Button look="primary" className="mt-2" onClick={() => copyTo(open)}>
                 Copy {plural(rolls.length, 'roll')} to{' '}
                 {open.length === targets.length ? 'all' : 'the other'} {open.length}

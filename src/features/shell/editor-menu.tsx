@@ -19,7 +19,7 @@ interface EditorMenuProps {
 
 /** Everything that is needed less often. */
 export function EditorMenu({ session, onShare }: EditorMenuProps) {
-  const { list } = useSyncExternalStore(session.subscribe, session.getState)
+  const { list, canEdit } = useSyncExternalStore(session.subscribe, session.getState)
   const [editing, setEditing] = useState(false)
   const [helping, setHelping] = useState(false)
   useShortcut('?', () => setHelping(true))
@@ -34,9 +34,11 @@ export function EditorMenu({ session, onShare }: EditorMenuProps) {
   return (
     <>
       <ActionMenu label="More">
-        <Action icon={Pencil} onClick={() => setEditing(true)}>
-          Edit details
-        </Action>
+        {canEdit && (
+          <Action icon={Pencil} onClick={() => setEditing(true)}>
+            Edit details
+          </Action>
+        )}
         {SYNC_URL && (
           <Action icon={Users} onClick={onShare}>
             Share
@@ -65,7 +67,7 @@ export function EditorMenu({ session, onShare }: EditorMenuProps) {
         details={list}
         onSave={(details) => session.setDetails(details)}
       />
-      <ShortcutsDialog open={helping} onOpenChange={setHelping} />
+      <ShortcutsDialog open={helping} onOpenChange={setHelping} canEdit={canEdit} />
     </>
   )
 }

@@ -9,6 +9,7 @@ import { LIMITS, PROTOCOL } from '../src/domain/sharing/limits.ts'
 import { nextPortion, rebase } from '../src/domain/sharing/merge.ts'
 import {
   type Change,
+  type Person,
   readContent,
   readToBrowser,
   type Request,
@@ -60,7 +61,7 @@ class Socket implements Connection {
   }
 }
 
-const KEYS = { owner: 'the-owner', edit: 'the-link' }
+const KEYS = { owner: 'the-owner', edit: 'the-link', view: 'the-view-link' }
 
 async function openRoom() {
   const store = openStore()
@@ -74,16 +75,21 @@ async function openRoom() {
   const ask = (request: Omit<Request, 'protocol'> & Record<string, unknown>) =>
     room.answer({ protocol: PROTOCOL, ...request } as Request)
   const create = async () =>
-    ask({ do: 'create', owner: await hashOf(KEYS.owner), edit: await hashOf(KEYS.edit) })
+    ask({
+      do: 'create',
+      owner: await hashOf(KEYS.owner),
+      edit: await hashOf(KEYS.edit),
+      view: await hashOf(KEYS.view),
+    })
   const connect = () => {
     const socket = new Socket()
     sockets.push(socket)
     return socket
   }
   const say = (socket: Socket, message: ToServer) => room.receive(socket, JSON.stringify(message))
-  const enter = async (client: string, key = KEYS.edit, since = 0) => {
+  const enter = async (client: string, key = KEYS.edit, since = 0, person: Person = {}) => {
     const socket = connect()
-    await say(socket, { type: 'hello', protocol: PROTOCOL, key, client, since })
+    await say(socket, { type: 'hello', protocol: PROTOCOL, key, client, since, person })
     return socket
   }
   expect(await create()).toEqual({ json: '{}' })
@@ -160,6 +166,7 @@ class Browser {
         key: KEYS.edit,
         client: this.#name,
         since: this.version,
+        person: {},
       },
     })
   }
@@ -336,14 +343,18 @@ describe('the room', () => {
     const { enter, ask, create, room } = await openRoom()
     const [owner, guest] = [await enter('a', KEYS.owner), await enter('b')]
     expect(await ask({ do: 'stop', key: KEYS.edit })).toEqual({ refused: 'gone' })
-    expect(await ask({ do: 'reset', key: KEYS.edit, edit: 'x' })).toEqual({ refused: 'gone' })
+    const fake = { do: 'reset', edit: 'x', view: 'x' } as const
+    for (const key of [KEYS.edit, KEYS.view])
+      expect(await ask({ ...fake, key })).toEqual({ refused: 'gone' })
     expect(await create()).toEqual({ refused: 'failed' })
 
-    const edit = await hashOf('new-link')
-    expect(await ask({ do: 'reset', key: KEYS.owner, edit })).toEqual({ json: '{}' })
-    expect(reasons(guest)).toEqual(['gone'])
+    const viewer = await enter('c', KEYS.view)
+    const [edit, view] = [await hashOf('new-link'), await hashOf('new-view-link')]
+    expect(await ask({ do: 'reset', key: KEYS.owner, edit, view })).toEqual({ json: '{}' })
+    expect([guest, viewer].map(reasons)).toEqual([['gone'], ['gone']])
+    expect(reasons(await enter('c', KEYS.view))).toEqual(['gone'])
     expect(owner.isOpen).toBe(true)
-    expect(only(owner, 'people').at(-1)).toMatchObject({ count: 1 })
+    expect(only(owner, 'people').at(-1)?.people).toEqual([])
     expect(reasons(await enter('b'))).toEqual(['gone'])
     const back = await enter('b', 'new-link')
     expect(only(back, 'welcome')).toHaveLength(1)
@@ -354,12 +365,52 @@ describe('the room', () => {
     expect(room.nextLook()).toBeUndefined()
   })
 
-  it('never stores a key', async () => {
-    const { store, enter } = await openRoom()
-    await enter('a', KEYS.owner)
-    await enter('b')
-    const [meta] = store.sql('SELECT * FROM meta')
-    expect(JSON.stringify(meta)).not.toMatch(new RegExp(Object.values(KEYS).join('|')))
+  it('lets nobody change anything with the view link', async () => {
+    const { enter, say, ask } = await openRoom()
+    const [writer, viewer] = [await enter('a'), await enter('b', KEYS.view)]
+    expect(only(viewer, 'welcome')).toMatchObject([{ role: 'view' }])
+    const [mine, theirs] = [makeRoll('mine'), makeRoll('theirs')]
+    await say(viewer, { type: 'change', changes: [add(1, 1, theirs)] })
+    await say(viewer, { type: 'change', changes: [{ id: 2, details: { name: 'Mine now' } }] })
+    expect(reasons(viewer)).toEqual(['failed', 'failed'])
+    await say(writer, { type: 'change', changes: [add(1, 1, mine)] })
+    expect(only(viewer, 'sheets')).toMatchObject([{ version: 1, sheets: [{ rolls: [mine] }] }])
+
+    const answer = await ask({ do: 'read', key: KEYS.view })
+    const content = readContent('json' in answer ? answer.json : '')
+    expect(content).toMatchObject({ role: 'view', version: 1, sheets: [{ rolls: [mine] }] })
+    expect(content?.details.name).toBeUndefined()
+    expect(await ask({ do: 'stop', key: KEYS.view })).toEqual({ refused: 'gone' })
+  })
+
+  it('tells everybody who else is here and what they have open', async () => {
+    const { enter, say, connect } = await openRoom()
+    const one = await enter('a', KEYS.edit, 0, { name: 'Alex' })
+    const other = await enter('b', KEYS.view, 0, { weapon: 7 })
+    const seenBy = (socket: Socket) => only(socket, 'people').at(-1)?.people
+    expect(seenBy(one)).toEqual([{ weapon: 7 }])
+    expect(seenBy(other)).toEqual([{ name: 'Alex' }])
+    await say(one, { type: 'here', person: { name: 'Kim', weapon: 9 } })
+    expect(seenBy(one)).toEqual([{ weapon: 7 }])
+    expect(seenBy(other)).toEqual([{ name: 'Kim', weapon: 9 }])
+    await say(one, { type: 'here', person: { name: 'x'.repeat(LIMITS.person + 1) } })
+    expect(seenBy(other)).toEqual([{ name: 'Kim', weapon: 9 }])
+
+    const stranger = connect()
+    await say(stranger, { type: 'here', person: { name: 'Eve' } })
+    expect(reasons(stranger)).toEqual(['gone'])
+    expect(seenBy(other)).toEqual([{ name: 'Kim', weapon: 9 }])
+  })
+
+  it('never stores a key or a name', async () => {
+    const { store, enter, say } = await openRoom()
+    await enter('a', KEYS.owner, 0, { name: 'Alex' })
+    const socket = await enter('b')
+    await say(socket, { type: 'change', changes: [add(1, 1, makeRoll('1'))] })
+    const stored = ['meta', 'clients', 'sheets'].map((table) => store.sql(`SELECT * FROM ${table}`))
+    expect(stored.map((rows) => rows.length)).toEqual([1, 1, 1])
+    const secrets = new RegExp([...Object.values(KEYS), 'Alex'].join('|'))
+    expect(JSON.stringify(stored)).not.toMatch(secrets)
   })
 
   it('refuses what is broken, and changes nothing then', async () => {
@@ -432,14 +483,21 @@ describe('the room', () => {
     expect(first.isOpen).toBe(false)
     let last = first
     for (let index = 1; index < LIMITS.people; index += 1) last = await enter(`${index}`)
-    expect(only(last, 'people').at(-1)).toMatchObject({ count: LIMITS.people })
+    expect(only(last, 'people').at(-1)?.people).toHaveLength(LIMITS.people - 1)
     expect(reasons(await enter('late'))).toEqual(['busy'])
   })
 
   it('tells an app from another day so', async () => {
     const { connect, room, ask } = await openRoom()
     const socket = connect()
-    const hello = { type: 'hello', protocol: PROTOCOL + 1, key: KEYS.edit, client: 'a', since: 0 }
+    const hello = {
+      type: 'hello',
+      protocol: PROTOCOL + 1,
+      key: KEYS.edit,
+      client: 'a',
+      since: 0,
+      person: {},
+    }
     await room.receive(socket, JSON.stringify(hello))
     expect(only(socket, 'refused')).toMatchObject([{ reason: 'version', protocol: PROTOCOL }])
     expect(await ask({ do: 'read', key: KEYS.edit, protocol: 0 })).toEqual({ refused: 'version' })

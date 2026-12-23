@@ -13,9 +13,12 @@ import { Bench } from './bench.tsx'
 import { keepFocus, notesField, RollHead, RollList } from './roll-panel.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
+const START = 'Tap a perk to start it'
+const NOBODY = 'Nobody has added one'
+
 /** The open roll at the bottom of a small screen. It pulls up to show all of them. */
 export function Dock({ editor }: { editor: RollEditor }) {
-  const { active, rolls, columns, perks, problems, test, drawer, setDrawer } = editor
+  const { active, rolls, columns, perks, problems, test, drawer, setDrawer, canEdit } = editor
   const { tab } = drawer
   const index = active ? rolls.indexOf(active) : -1
   const problem = problems[index]
@@ -49,7 +52,7 @@ export function Dock({ editor }: { editor: RollEditor }) {
         {active && <VerdictThumb verdict={active.verdict} size={20} />}
         <span className="min-w-0 grow">
           <span className="block font-semibold whitespace-nowrap">
-            {active ? `Roll ${index + 1}` : 'New roll'}
+            {active ? `Roll ${index + 1}` : canEdit ? 'New roll' : 'No rolls yet'}
             {rolls.length > 1 && active && (
               <span className="font-normal text-quiet"> of {rolls.length}</span>
             )}
@@ -59,7 +62,7 @@ export function Dock({ editor }: { editor: RollEditor }) {
           >
             {state && <TriangleAlert size={14} aria-hidden className="shrink-0 text-warn" />}
             <span className="truncate">
-              {state ?? result ?? (active ? titleOf(columns, perks) : 'Tap a perk to start it')}
+              {state ?? result ?? (active ? titleOf(columns, perks) : canEdit ? START : NOBODY)}
             </span>
           </span>
         </span>

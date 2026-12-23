@@ -2,6 +2,7 @@ import { diffRolls } from '../domain/sharing/changes.ts'
 import { PROTOCOL } from '../domain/sharing/limits.ts'
 import { nextPortion, rebase } from '../domain/sharing/merge.ts'
 import {
+  type Person,
   readToBrowser,
   type Refusal,
   type ToBrowser,
@@ -9,11 +10,13 @@ import {
 } from '../domain/sharing/messages.ts'
 import { db, type Share } from './db.ts'
 import type { Connection, ListSession } from './session.ts'
-import { forgetShare } from './share.ts'
+import { forgetShare, readName } from './share.ts'
 import { SYNC_URL } from './sync-server.ts'
 
 /** Quick edits, such as typing, travel together. */
 const GATHER_MS = 250
+/** Nobody has to see every letter of a name, or every weapon that is only passed by. */
+const INTRODUCE_MS = 700
 /** How long to wait before the next attempt, the longer the more have failed. */
 const RETRY_MS = [1000, 2000, 5000, 15_000, 30_000, 60_000]
 /** A connection that lasts so long has worked. */
@@ -34,8 +37,8 @@ const untilMidnight = () => 864e5 - (Date.now() % 864e5) + Math.random() * 3e5
 
 const waitingFor = (list: string) => db.outbox.where('list').equals(list)
 
-/** Why a connection has ended. */
-type End = 'lost' | 'left' | 'gone' | 'outdated'
+/** Why a connection has ended. With another key it starts again at once. */
+type End = 'lost' | 'left' | 'gone' | 'outdated' | 'new-key'
 
 /**
  * Keeps one shared wishlist the same as on the server. Everything goes through the database: local
@@ -51,12 +54,18 @@ class Sync {
   #isWelcome = false
   #isSending = false
   #expectAnswer: (() => void) | undefined
+  /** The key of the current connection, and the way to end that. */
+  #visitKey: string | undefined
+  #finish: ((end: End) => void) | undefined
+  /** What the others know about this browser. */
+  #introduced: string | undefined
   /** The server did not want the last changes, so only further ones are worth another try. */
   #isTooLarge = false
   #notBefore = 0
-  #connection: Connection = { status: 'offline', people: 0, isWaiting: false }
+  #connection: Connection = { status: 'offline', people: [], isWaiting: false }
   #timer: ReturnType<typeof setTimeout> | undefined
   #patience: ReturnType<typeof setTimeout> | undefined
+  #introduction: ReturnType<typeof setTimeout> | undefined
 
   constructor(session: ListSession) {
     this.#session = session
@@ -119,7 +128,8 @@ class Sync {
         const end = await this.#visit(share, signal)
         if (end === 'gone') await forgetShare(this.#session)
         if (end === 'gone' || end === 'left') return
-        this.#report({ status: end === 'lost' ? 'offline' : end, people: 0 })
+        if (end === 'new-key') continue
+        this.#report({ status: end === 'lost' ? 'offline' : end, people: [] })
         await this.#reportWaiting()
         if (end === 'outdated') {
           await until(signal)
@@ -151,8 +161,10 @@ class Sync {
         clearInterval(checking)
         clearTimeout(this.#timer)
         this.#timer = undefined
+        clearTimeout(this.#introduction)
         this.#socket = undefined
         this.#expectAnswer = undefined
+        this.#finish = undefined
         this.#isWelcome = false
         this.#isSending = false
         socket.close()
@@ -163,6 +175,8 @@ class Sync {
         deadline ??= setTimeout(() => finish('lost'), ANSWER_MS)
       }
       this.#expectAnswer = expectAnswer
+      this.#finish = finish
+      this.#visitKey = share.key
       const check = () => {
         if (document.visibilityState !== 'visible' || !this.#isWelcome) return
         expectAnswer()
@@ -179,8 +193,10 @@ class Sync {
         'open',
         () => {
           const { key, client, version } = share
+          const person = this.#person()
           this.#socket = socket
-          this.#say({ type: 'hello', protocol: PROTOCOL, key, client, since: version })
+          this.#introduced = JSON.stringify(person)
+          this.#say({ type: 'hello', protocol: PROTOCOL, key, client, since: version, person })
         },
         options,
       )
@@ -230,13 +246,14 @@ class Sync {
       const isWaiting = (await waitingFor(this.#list).count()) > 0
       this.#report({ status: 'online', isWaiting })
       void this.#send()
+      this.introduce()
     } else if (message.type === 'done') {
       await this.#confirm(message.id, message.version)
       this.#isSending = false
       this.#report({ status: 'online' })
       void this.#send()
     } else if (message.type === 'sheets') await this.#takeOver(message)
-    else if (message.type === 'people') this.#report({ people: message.count })
+    else if (message.type === 'people') this.#report({ people: message.people })
     else return this.#obey(message.reason, message.protocol)
     return undefined
   }
@@ -315,8 +332,30 @@ class Sync {
     if (changed.length > 0 || details) await this.#session.refresh(changed)
   }
 
+  #person(): Person {
+    const [name, weapon] = [readName(), this.#session.openWeapon]
+    return { ...(name && { name }), ...(weapon !== undefined && { weapon }) }
+  }
+
+  /** Lets the others know what has changed about this browser. */
+  introduce() {
+    clearTimeout(this.#introduction)
+    this.#introduction = setTimeout(() => {
+      const person = this.#person()
+      const text = JSON.stringify(person)
+      if (!this.#isWelcome || text === this.#introduced) return
+      this.#introduced = text
+      this.#say({ type: 'here', person })
+    }, INTRODUCE_MS)
+  }
+
   /** There is something new to send. */
   flush() {
+    const key = this.#session.getState().share?.key
+    if (this.#finish && key !== undefined && key !== this.#visitKey) {
+      this.#finish('new-key')
+      return
+    }
     this.#isTooLarge = false
     if (this.#isWelcome) this.#sendIn(Math.max(GATHER_MS, this.#notBefore - Date.now()))
     else if (this.#session.isLeading) void this.#reportWaiting()
@@ -393,6 +432,9 @@ function syncOf(session: ListSession) {
   syncs.set(session, sync)
   return sync
 }
+
+/** Tells the others what is open here. */
+export const introduce = (session: ListSession) => syncOf(session).introduce()
 
 /** Keeps a shared wishlist up to date until the function that it returns is called. */
 export const stayInSync = (session: ListSession) => syncOf(session).hold()

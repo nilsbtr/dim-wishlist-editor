@@ -15,7 +15,7 @@ import { ColumnHead, columnClass, gridOf, PerkFace, perkRowClass } from '../../u
 import { isSmallScreen } from '../../ui/screen.ts'
 import { Trace } from '../../ui/trace.tsx'
 import { ColumnStrip } from './column-strip.tsx'
-import { PerkTrigger } from './perk-details.tsx'
+import { openPerkSheet, PerkTrigger } from './perk-details.tsx'
 import type { RollEditor } from './use-roll-editor.ts'
 
 interface BoardProps {
@@ -25,6 +25,9 @@ interface BoardProps {
 }
 
 const NOWHERE: undefined[] = []
+
+const isTouch = (event: MouseEvent) =>
+  event instanceof PointerEvent && event.pointerType === 'touch'
 
 /** Every perk the weapon can have, one column per socket. */
 export function Board({ editor, wanted }: BoardProps) {
@@ -40,6 +43,7 @@ export function Board({ editor, wanted }: BoardProps) {
     pick,
     setHovered,
     showsUnlikely,
+    canEdit,
   } = editor
   /** Icons only pop in answer to a click, not when another roll opens. */
   const [popped, setPopped] = useState<string>()
@@ -110,7 +114,9 @@ export function Board({ editor, wanted }: BoardProps) {
         />
       )}
       <p className="mb-3 hidden text-note text-quiet pointer-coarse:block">
-        Tap to pick a perk, hold it to read what it does.
+        {canEdit
+          ? 'Tap to pick a perk, hold it to read what it does.'
+          : 'Tap a perk to read what it does.'}
       </p>
       <div
         ref={board}
@@ -158,9 +164,14 @@ export function Board({ editor, wanted }: BoardProps) {
                       data-stop={stops[place] === index || undefined}
                       data-compared={isTesting ? undefined : other}
                       aria-pressed={lit !== undefined}
+                      aria-disabled={!canEdit || undefined}
                       tabIndex={option === entrance ? 0 : -1}
                       data-entrance={option === entrance || undefined}
-                      onClick={({ shiftKey }) => {
+                      onClick={({ shiftKey, nativeEvent }) => {
+                        if (!canEdit) {
+                          if (isTouch(nativeEvent)) openPerkSheet({ socket, option })
+                          return
+                        }
                         setPopped(lit ? undefined : id)
                         pick(socket, option, shiftKey)
                       }}

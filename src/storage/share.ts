@@ -1,5 +1,5 @@
 import { diffRolls } from '../domain/sharing/changes.ts'
-import { createKey, hashOf, readLink, writeLink } from '../domain/sharing/keys.ts'
+import { createKey, hashOf, readLink, viewKeyOf, writeLink } from '../domain/sharing/keys.ts'
 import { PROTOCOL } from '../domain/sharing/limits.ts'
 import {
   type Content,
@@ -9,8 +9,9 @@ import {
   type Refusal,
   type Request,
 } from '../domain/sharing/messages.ts'
+import { mayEdit, type Role } from '../domain/sharing/roles.ts'
 import { db, type NewChange, type Share } from './db.ts'
-import { createList, type ListSession } from './session.ts'
+import { createList, type ListSession, openSession } from './session.ts'
 import { SYNC_URL } from './sync-server.ts'
 
 export class ShareError extends Error {
@@ -39,8 +40,24 @@ async function ask(room: string, question: Question) {
   return text
 }
 
-/** The link for others. */
-export const linkOf = ({ room, link }: Share) => writeLink(location.origin, room, link)
+const NAME = 'your-name'
+
+/** What the others see. Every wishlist gets the same name, and none has to have one. */
+export const readName = () => localStorage.getItem(NAME) ?? ''
+export function saveName(name: string) {
+  if (name) localStorage.setItem(NAME, name)
+  else localStorage.removeItem(NAME)
+}
+
+/** The address for others. */
+export const linkOf = ({ room }: Share, key: string) => writeLink(location.origin, room, key)
+
+/** Both keys for others, and what the server gets to know of them. */
+async function createLinks() {
+  const edit = createKey()
+  const links = { edit, view: await viewKeyOf(edit) }
+  return { links, hashes: { edit: await hashOf(edit), view: await hashOf(links.view) } }
+}
 
 /**
  * Shares a wishlist. The server starts with an empty one, and everything in it follows like any
@@ -53,8 +70,9 @@ export async function shareList(session: ListSession) {
   const content = [...sheets].map(([weapon, rolls]) => ({ weapon, rolls }))
   if (!isShareable({ name, description }, content)) throw new ShareError('too-large')
 
-  const [room, key, link] = [createKey(16), createKey(), createKey()]
-  await ask(room, { do: 'create', owner: await hashOf(key), edit: await hashOf(link) })
+  const [room, key] = [createKey(16), createKey()]
+  const { links, hashes } = await createLinks()
+  await ask(room, { do: 'create', owner: await hashOf(key), ...hashes })
   await db.transaction('rw', db.sheets, db.shares, db.outbox, async () => {
     // Another tab can have been faster.
     if (await db.shares.get(list.id)) return
@@ -64,7 +82,7 @@ export async function shareList(session: ListSession) {
       room,
       role: 'owner',
       key,
-      link,
+      links,
       client: createKey(16),
       version: 0,
     })
@@ -80,13 +98,13 @@ export async function shareList(session: ListSession) {
   await session.refresh([])
 }
 
-/** Replaces the link. Everybody who came with the old one keeps a copy of their own. */
-export async function resetLink(session: ListSession) {
+/** Replaces the links. Everybody who came with an old one keeps a copy of their own. */
+export async function resetLinks(session: ListSession) {
   const { share } = session.getState()
   if (!share) return
-  const link = createKey()
-  await ask(share.room, { do: 'reset', key: share.key, edit: await hashOf(link) })
-  await db.shares.update(share.list, { link })
+  const { links, hashes } = await createLinks()
+  await ask(share.room, { do: 'reset', key: share.key, ...hashes })
+  await db.shares.update(share.list, { links })
   await session.refresh([])
 }
 
@@ -117,12 +135,30 @@ export type Found = { list: string } | { room: string; key: string; content: Con
 export async function openLink(hash: string): Promise<Found> {
   const link = readLink(hash)
   if (!link) throw new ShareError('gone')
-  const known = await db.shares.where('room').equals(link.room).first()
-  if (known) return { list: known.list }
-  const content = readContent(await ask(link.room, { do: 'read', key: link.key }))
+  const { room, key } = link
+  const known = await db.shares.where('room').equals(room).first()
+  // The one for looking at it is of no use to somebody who can do more.
+  if (known && (known.role === 'owner' || [known.key, known.links.view].includes(key)))
+    return { list: known.list }
+  const content = readContent(await ask(room, { do: 'read', key }))
   if (!content) throw new ShareError('version')
-  return { ...link, content }
+  if (!known) return { room, key, content }
+
+  // The wishlist stays the same one, but from now on it goes by the new key.
+  const session = await openSession(known.list)
+  if (!session) return { room, key, content }
+  if (mayEdit(known.role) && !mayEdit(content.role)) {
+    await forgetShare(session)
+    return { room, key, content }
+  }
+  const { role } = content
+  await db.shares.update(known.list, { role, key, links: await linksFrom(role, key) })
+  await session.refresh([])
+  return { list: known.list }
 }
+
+const linksFrom = async (role: Role, key: string): Promise<Share['links']> =>
+  mayEdit(role) ? { edit: key, view: await viewKeyOf(key) } : { view: key }
 
 /** Adds a shared wishlist to those of this browser. Returns its id. */
 export async function joinList(found: Found) {
@@ -133,7 +169,7 @@ export async function joinList(found: Found) {
     details.name ?? 'Shared wishlist',
     { description: details.description ?? '' },
     new Map(content.sheets.map(({ weapon, rolls }) => [weapon, rolls])),
-    { room, key, link: key, role, version, client: createKey(16) },
+    { room, key, links: await linksFrom(role, key), role, version, client: createKey(16) },
   )
   return id
 }

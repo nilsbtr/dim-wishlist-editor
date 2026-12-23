@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import {
   createList,
+  crumb,
   dock,
   exportList,
   hideRolls,
@@ -476,4 +477,79 @@ test('two tabs change the same roll, and each takes back only its own changes', 
   await expect(perk(page, 'Trait 1', 'Osmosis')).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Redo' }).click()
   await isPicked(other, 'Firefly', true)
+})
+
+test('undo keeps a roll that another tab has worked on', async ({ page, context }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await expect.poll(async () => JSON.stringify(await stored(page))).toContain('perks')
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await pick(other, 'Trait 2', 'Firefly')
+  await expect(perk(page, 'Trait 2', 'Firefly')).toHaveAttribute('aria-pressed', 'true')
+
+  // The first tab made the roll, but by now there is more in it.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  await expect(perk(page, 'Trait 1', 'Osmosis')).toHaveAttribute('aria-pressed', 'true')
+  await expect(perk(other, 'Trait 2', 'Firefly')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('redo only repeats what was undone', async ({ page, context }) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 2', 'Firefly')
+  const { pathname } = new URL(page.url())
+  await showDetails(page)
+  await page.getByRole('button', { name: '3 other versions' }).click()
+  await page.getByRole('button', { name: 'Copy 1 roll to all 3' }).click()
+  const weapons = async () => {
+    const { sheets } = (await stored(page)) as { sheets: { weapon: number }[] }
+    return sheets.map(({ weapon }) => weapon)
+  }
+  await expect.poll(async () => (await weapons()).length).toBe(4)
+  const copy = (await weapons()).find((weapon) => !pathname.endsWith(`/${weapon}`))!
+
+  // Another tab deletes one of the copies.
+  const other = await context.newPage()
+  await other.goto(pathname.replace(/\d+$/, String(copy)))
+  await expect(perk(other, 'Trait 2', 'Firefly')).toHaveAttribute('aria-pressed', 'true')
+  await showRolls(other)
+  await other.getByRole('button', { name: 'Actions for roll 1' }).click()
+  await other.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await expect(page.getByText(/, has 1 roll$/)).toHaveCount(2)
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(async () => (await weapons()).length).toBe(1)
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect.poll(async () => (await weapons()).length).toBeGreaterThan(1)
+  const again = await weapons()
+  expect(again).toHaveLength(3)
+  expect(again).not.toContain(copy)
+})
+
+test('bringing a wishlist back keeps what another tab did in between', async ({
+  page,
+  context,
+}) => {
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await pick(page, 'Trait 1', 'Osmosis')
+  await expect.poll(async () => JSON.stringify(await stored(page))).toContain('perks')
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await expect(perk(other, 'Trait 1', 'Osmosis')).toHaveAttribute('aria-pressed', 'true')
+
+  await crumb(page, 'My wishlist').click()
+  await crumb(page, 'Wishlists').click()
+  await page.getByRole('button', { name: 'Actions for My wishlist' }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete wishlist' }).click()
+  await expect(page.getByRole('article')).toHaveCount(0)
+  // An edit elsewhere brings back all of it.
+  await pick(other, 'Trait 2', 'Firefly')
+  await expect(page.getByRole('article')).toContainText('1 roll on 1 weapon')
+  const before = await stored(page)
+  await page.locator('[data-toast]').getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('[data-toast]')).toHaveCount(0)
+  expect(await stored(page)).toEqual(before)
 })

@@ -139,9 +139,11 @@ export function revertRolls(now: Roll[], before: readonly Roll[], after: readonl
   const current = new Map(now.map((roll) => [roll.id, roll]))
   const own = new Map(after.map((roll) => [roll.id, roll]))
   const steps = diffRolls(after, before).flatMap((step): RollStep[] => {
-    if (step.do !== 'set') return [step]
+    if (step.do === 'add' || step.do === 'move') return [step]
     const [mine, theirs] = [own.get(step.id), current.get(step.id)]
     if (!mine || !theirs) return []
+    // Without the roll, what somebody else has put into it would be gone too.
+    if (step.do === 'remove') return diffRoll(mine, theirs) ? [] : [step]
     const { verdict, usage, notes, perks } = step
     const columns = Object.entries(perks ?? {}).filter(([socket]) =>
       isSame(mine.perks[Number(socket)] ?? [], theirs.perks[Number(socket)] ?? []),

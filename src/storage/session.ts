@@ -150,26 +150,29 @@ export class ListSession {
 
   /** Returns the weapon to show, so the player sees what happened. */
   undo(): number | undefined {
-    return this.#step(this.#past, this.#future, ({ before, after }) => [before, after])
+    return this.#step(this.#past, this.#future, 'after', 'before')
   }
 
   redo(): number | undefined {
-    return this.#step(this.#future, this.#past, ({ before, after }) => [after, before])
+    return this.#step(this.#future, this.#past, 'before', 'after')
   }
 
   /** Takes the last change of one side back that still makes a difference. */
-  #step(from: Change[], to: Change[], ends: (change: Change) => [goal: Sheets, now: Sheets]) {
+  #step(from: Change[], to: Change[], start: 'before' | 'after', goal: 'before' | 'after') {
     for (let change = from.pop(); change; change = from.pop()) {
-      const [goal, now] = ends(change)
+      const previous = new Map<number, Roll[]>()
       const changes = new Map<number, Roll[]>()
-      for (const [weapon, target] of goal) {
+      for (const [weapon, target] of change[goal]) {
         const rolls = this.rolls(weapon)
-        const next = revertRolls(rolls, target, now.get(weapon) ?? [])
-        if (next !== rolls) changes.set(weapon, next)
+        const next = revertRolls(rolls, target, change[start].get(weapon) ?? [])
+        if (next === rolls) continue
+        previous.set(weapon, rolls)
+        changes.set(weapon, next)
       }
       if (changes.size === 0) continue
-      // Later typing must not merge into a step that was redone.
-      to.push({ ...change, key: undefined })
+      // The way back only knows what really happened now, not what was left out. And later typing
+      // must not merge into a step that was redone.
+      to.push({ ...change, [start]: previous, [goal]: changes, key: undefined })
       this.#apply(changes, change.from)
       return change.from
     }
@@ -345,9 +348,11 @@ export async function deleteList(id: string) {
     await db.lists.delete(id)
     await db.sheets.where('list').equals(id).delete()
   })
-  return async () => {
-    if (session) await putList(session.getState())
-  }
+  return () =>
+    db.transaction('rw', db.lists, db.sheets, async () => {
+      // An edit in another tab may have brought it back already, with more in it.
+      if (session && !(await db.lists.get(id))) await putList(session.getState())
+    })
 }
 
 /** Saves all of a wishlist. */

@@ -114,4 +114,10 @@ describe('revertRolls', () => {
     expect(revertRolls(now, start, mine)).toEqual([{ ...one, notes: 'Theirs' }])
     expect(revertRolls([two], start, mine)).toEqual([two])
   })
+
+  it('only takes away an added roll that nobody else has worked on', () => {
+    expect(revertRolls([two, one], [one], [one, two])).toEqual([one])
+    const now = [one, { ...two, notes: 'Theirs' }]
+    expect(revertRolls(now, [one], [one, two])).toBe(now)
+  })
 })

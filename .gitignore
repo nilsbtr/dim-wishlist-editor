@@ -6,6 +6,7 @@ node_modules
 .nitro
 .tanstack
 .vite
+.wrangler
 dist
 test-results
 playwright-report

@@ -1,7 +1,10 @@
 import { DEFAULT_OPTIONS } from '../domain/dim/serialize.ts'
 import type { RollContent } from '../domain/roll.ts'
 import { applySteps, diffRolls, revertRolls, type RollStep } from '../domain/sharing/changes.ts'
-import { db, type Published, type Roll, type Wishlist } from './db.ts'
+import { replaces } from '../domain/sharing/merge.ts'
+import type { Details } from '../domain/sharing/messages.ts'
+import { db, type NewChange, type Published, type Roll, type Share, type Wishlist } from './db.ts'
+import { SYNC_URL } from './sync-server.ts'
 
 export type Sheets = ReadonlyMap<number, Roll[]>
 
@@ -10,6 +13,28 @@ export interface SessionState {
   sheets: Sheets
   canUndo: boolean
   canRedo: boolean
+  /** Set while others can have the wishlist too. */
+  share: Share | undefined
+  /** How it stands with the server. Undefined as long as nobody has tried to reach it. */
+  connection: Connection | undefined
+}
+
+/** Whether changes get to the others right now, and why not. */
+export interface Connection {
+  status:
+    | 'online'
+    /** No network, or the server does not answer. Changes wait. */
+    | 'offline'
+    /** The free limits of the server are used up until midnight UTC. */
+    | 'paused'
+    /** With the last changes the wishlist would be larger than the server allows. */
+    | 'too-large'
+    /** The app in this tab is older than the server. */
+    | 'outdated'
+  /** How many have the wishlist open, with this browser. */
+  people: number
+  /** Some changes have not arrived yet. */
+  isWaiting: boolean
 }
 
 /** What a change makes of the rolls of a weapon, whatever they are by then. */
@@ -42,11 +67,14 @@ export const createRoll = (content: Partial<RollContent> = {}): Roll => ({
   perks: content.perks ?? {},
 })
 
-/** Tells other tabs which weapons of a wishlist were saved. */
-interface SavedMessage {
-  list: string
-  weapons: number[]
-}
+/** What the tabs of a browser tell each other about a wishlist. */
+type TabMessage = { list: string } & (
+  | { type: 'saved'; weapons: number[] }
+  /** From the one tab that talks to the server. */
+  | { type: 'connection'; connection: Connection | undefined }
+  /** A new tab wants to know how it stands. */
+  | { type: 'hello' }
+)
 
 /** Opened on first use, because an open channel would keep the server process alive. */
 let channel: BroadcastChannel | undefined
@@ -89,16 +117,44 @@ export class ListSession {
   #retry: ReturnType<typeof setTimeout> | undefined
   readonly #listeners = new Set<() => void>()
 
-  private constructor(list: Wishlist, sheets: Sheets) {
-    this.#state = { list, sheets, canUndo: false, canRedo: false }
-    getChannel().addEventListener('message', ({ data }: MessageEvent<SavedMessage>) => {
-      if (data.list === list.id) void this.#queue(() => this.#reload(data.weapons))
+  /** Set in the tab that talks to the server, to answer new tabs. */
+  isLeading = false
+
+  private constructor({ list, sheets, share }: Pick<SessionState, 'list' | 'sheets' | 'share'>) {
+    this.#state = { list, sheets, share, canUndo: false, canRedo: false, connection: undefined }
+    getChannel().addEventListener('message', ({ data }: MessageEvent<TabMessage>) => {
+      if (data.list !== list.id) return
+      if (data.type === 'saved') void this.#queue(() => this.#reload(data.weapons))
+      else if (data.type === 'connection') this.#update({ connection: data.connection })
+      else if (this.isLeading) this.setConnection(this.#state.connection)
     })
   }
 
   static async open(id: string): Promise<ListSession | undefined> {
     const content = await load(id)
-    return content && new ListSession(content.list, content.sheets)
+    return content && new ListSession(content)
+  }
+
+  #tell(message: TabMessage) {
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- not a window
+    getChannel().postMessage(message)
+  }
+
+  /** Asks the tab that talks to the server how it stands. */
+  askForConnection() {
+    this.#tell({ list: this.#state.list.id, type: 'hello' })
+  }
+
+  /** Shows in all tabs how it stands with the server. */
+  setConnection(connection: Connection | undefined) {
+    this.#update({ connection })
+    this.#tell({ list: this.#state.list.id, type: 'connection', connection })
+  }
+
+  /** Takes over what somebody else has written into the database, here and in all other tabs. */
+  refresh(weapons: number[]) {
+    this.#tell({ list: this.#state.list.id, type: 'saved', weapons })
+    return this.#queue(() => this.#reload(weapons))
   }
 
   readonly subscribe = (listener: () => void) => {
@@ -231,12 +287,22 @@ export class ListSession {
     const { list, sheets } = this.#state
     const weapons = [...new Set(edits.map(({ weapon }) => weapon))]
     try {
-      await db.transaction('rw', db.lists, db.sheets, async () => {
-        const stored = await db.lists.get(list.id)
+      await db.transaction('rw', db.lists, db.sheets, db.shares, db.outbox, async () => {
+        const [stored, share] = await Promise.all([db.lists.get(list.id), db.shares.get(list.id)])
         // Another tab may have deleted the wishlist. An edit then brings back all of it.
         if (!stored) {
           await putList({ list, sheets })
           return
+        }
+        // They are sent from there, also when this page is closed right now.
+        if (share) {
+          for (const edit of edits) await wait({ list: list.id, ...edit })
+          const { name, description } = details
+          const shared: Details = {
+            ...(name !== undefined && name !== stored.name && { name }),
+            ...(description !== undefined && description !== stored.description && { description }),
+          }
+          if (Object.keys(shared).length > 0) await wait({ list: list.id, details: shared })
         }
         const sums = { weapons: stored.weapons, rolls: stored.rolls }
         for (const weapon of weapons) {
@@ -262,16 +328,21 @@ export class ListSession {
     this.#unsaved = this.#unsaved.slice(edits.length)
     if (this.#unsavedDetails === details) this.#unsavedDetails = {}
     setUnsaved(this, false)
-    const message: SavedMessage = { list: list.id, weapons }
-    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- not a window
-    getChannel().postMessage(message)
+    this.#tell({ list: list.id, type: 'saved', weapons })
+    this.#send()
+  }
+
+  /** Sends what is new to the others, if there are any. */
+  #send() {
+    if (this.#state.share) void import('./sync.ts').then(({ sendChanges }) => sendChanges(this))
   }
 
   /** Takes over what another tab saved. Changes of this tab that are not saved yet stay. */
   async #reload(weapons: number[]) {
     const { id } = this.#state.list
-    const [list, records] = await Promise.all([
+    const [list, share, records] = await Promise.all([
       loadList(id),
+      loadShare(id),
       db.sheets.bulkGet(weapons.map((weapon): [string, number] => [id, weapon])),
     ])
     if (!list) return
@@ -282,7 +353,8 @@ export class ListSession {
       if (rolls.length > 0) sheets.set(weapon, rolls)
       else sheets.delete(weapon)
     }
-    this.#update({ list: { ...list, ...this.#unsavedDetails, ...totals(sheets) }, sheets })
+    this.#update({ list: { ...list, ...this.#unsavedDetails, ...totals(sheets) }, sheets, share })
+    this.#send()
   }
 
   /** Nothing of a deleted wishlist may come back by saving it once more. */
@@ -320,12 +392,24 @@ async function loadList(id: string) {
   return list && { ...list, options: { ...DEFAULT_OPTIONS, ...list.options } }
 }
 
+/** Without the address of a server, every wishlist is one of this browser alone. */
+const loadShare = async (id: string) => (SYNC_URL ? db.shares.get(id) : undefined)
+
 async function load(id: string) {
-  const [list, records] = await Promise.all([
+  const [list, share, records] = await Promise.all([
     loadList(id),
+    loadShare(id),
     db.sheets.where('list').equals(id).toArray(),
   ])
-  return list && { list, sheets: new Map(records.map(({ weapon, rolls }) => [weapon, rolls])) }
+  const sheets = new Map(records.map(({ weapon, rolls }) => [weapon, rolls]))
+  return list && { list, share, sheets }
+}
+
+/** Remembers a change until the server has it. Typing in one field takes the place of itself. */
+async function wait(change: NewChange) {
+  const last = await db.outbox.where('list').equals(change.list).last()
+  const id = await db.outbox.add(change)
+  if (last && replaces({ ...change, id }, last)) await db.outbox.delete(last.id)
 }
 
 const sessions = new Map<string, Promise<ListSession | undefined>>()
@@ -339,19 +423,33 @@ export async function openSession(id: string) {
   return opened
 }
 
+/** Everything that is stored about a wishlist. */
+const inAll = <T>(run: () => Promise<T>) =>
+  db.transaction('rw', db.lists, db.sheets, db.shares, db.outbox, run)
+
 /** Deletes a wishlist and all of its rolls. Returns the way back. */
 export async function deleteList(id: string) {
   const session = await openSession(id)
   session?.forget()
   sessions.delete(id)
-  await db.transaction('rw', db.lists, db.sheets, async () => {
+  const [share, waiting] = await inAll(async () => {
+    const shared = await Promise.all([
+      db.shares.get(id),
+      db.outbox.where('list').equals(id).toArray(),
+    ])
     await db.lists.delete(id)
     await db.sheets.where('list').equals(id).delete()
+    await db.shares.delete(id)
+    await db.outbox.where('list').equals(id).delete()
+    return shared
   })
   return () =>
-    db.transaction('rw', db.lists, db.sheets, async () => {
+    inAll(async () => {
       // An edit in another tab may have brought it back already, with more in it.
-      if (session && !(await db.lists.get(id))) await putList(session.getState())
+      if (!session || (await db.lists.get(id))) return
+      await putList(session.getState())
+      if (share) await db.shares.put(share)
+      await db.outbox.bulkPut(waiting)
     })
 }
 
@@ -368,6 +466,8 @@ export async function createList(
   name: string,
   content: Partial<Wishlist> = {},
   sheets: Sheets = new Map(),
+  /** Where it comes from, if somebody else shared it. */
+  share?: Omit<Share, 'list'>,
 ) {
   const now = Date.now()
   const list: Wishlist = {
@@ -380,7 +480,10 @@ export async function createList(
     createdAt: now,
     updatedAt: now,
   }
-  await putList({ list, sheets })
+  await inAll(async () => {
+    await putList({ list, sheets })
+    if (share) await db.shares.put({ ...share, list: list.id })
+  })
   return list
 }
 

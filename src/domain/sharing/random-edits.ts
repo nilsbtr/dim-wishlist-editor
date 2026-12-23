@@ -45,7 +45,7 @@ export function editRandomly({ below, pick }: Random, rolls: Roll[]): Roll[] {
       const { [below(4)]: _, ...others } = roll.perks
       return set({ perks: others })
     },
-    () => set({ perks: { ...roll.perks, [below(4)]: [below(3), 3 + below(3)] } }),
-    () => set({ perks: { ...roll.perks, [-1]: [below(9)] } }),
+    () => set({ perks: { ...roll.perks, [below(4)]: [1 + below(3), 4 + below(3)] } }),
+    () => set({ perks: { ...roll.perks, [-1]: [1 + below(9)] } }),
   ])()
 }

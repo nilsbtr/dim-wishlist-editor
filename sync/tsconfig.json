@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["worker.ts"],
+  "exclude": [],
+  "compilerOptions": {
+    "lib": ["ES2025"],
+    "types": ["@cloudflare/workers-types/experimental"]
+  }
+}

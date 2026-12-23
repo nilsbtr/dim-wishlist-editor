@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, CopyPlus, Download, Link2, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, CopyPlus, Download, Link2, Pencil, Plus, Trash2, Users } from 'lucide-react'
 
 import type { Armory } from '../../domain/armory.ts'
 import { plural } from '../../domain/labels.ts'
 import type { ListSummary } from '../../storage/overview.ts'
+import { SYNC_URL } from '../../storage/sync-server.ts'
 import { Action, ActionMenu } from '../../ui/action-menu.tsx'
 import { Badge } from '../../ui/badge.tsx'
 import { Info } from '../../ui/info.tsx'
@@ -26,13 +27,14 @@ interface ListCardProps {
   armory: Armory
   list: ListSummary
   onEdit: () => void
+  onShare: () => void
   onDuplicate: () => void
   onExport: () => void
   onDelete: () => void
 }
 
 export function ListCard(props: ListCardProps) {
-  const { armory, list, onEdit, onDuplicate, onExport, onDelete } = props
+  const { armory, list, onEdit, onShare, onDuplicate, onExport, onDelete } = props
   const { id, name, description, weapons, rolls, preview, updatedAt } = list
   return (
     <article className="group sheen relative flex h-full flex-col overflow-hidden p-5 transition duration-200 hover:-translate-y-0.5 hover:border-accent/45 hover:shadow-float">
@@ -59,6 +61,11 @@ export function ListCard(props: ListCardProps) {
           <Action icon={Pencil} onClick={onEdit}>
             Edit details
           </Action>
+          {SYNC_URL && (
+            <Action icon={Users} onClick={onShare}>
+              Share
+            </Action>
+          )}
           <Action icon={CopyPlus} onClick={onDuplicate}>
             Duplicate
           </Action>
@@ -73,7 +80,12 @@ export function ListCard(props: ListCardProps) {
       {description && (
         <p className="mt-1 line-clamp-2 text-small text-pretty text-quiet">{description}</p>
       )}
-      {list.published && <LinkState outdated={isOutdated(list)} />}
+      {(list.shared || list.published) && (
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {list.shared && <SharedState />}
+          {list.published && <LinkState outdated={isOutdated(list)} />}
+        </div>
+      )}
 
       {/* At the end of the card, so the weapons of all cards in a row line up. */}
       <div className="mt-auto pt-4.5">
@@ -109,6 +121,20 @@ export function ListCard(props: ListCardProps) {
   )
 }
 
+const SharedState = () => (
+  <Info
+    about="Sharing"
+    text="Everybody who has its link can work on this wishlist."
+    side="top"
+    className="relative z-2 flex rounded-full"
+  >
+    <Badge>
+      <Users size={14} aria-hidden />
+      Shared
+    </Badge>
+  </Info>
+)
+
 /** Tells whether DIM can load the newest version of a published wishlist. */
 function LinkState({ outdated }: { outdated: boolean }) {
   const text = outdated
@@ -119,7 +145,7 @@ function LinkState({ outdated }: { outdated: boolean }) {
       about="The link of this wishlist"
       text={text}
       side="top"
-      className="relative z-2 mt-2.5 flex self-start rounded-full"
+      className="relative z-2 flex rounded-full"
     >
       <Badge tone={outdated ? 'amber' : 'emerald'}>
         <Link2 size={14} aria-hidden />

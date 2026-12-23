@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
 import { nitro } from 'nitro/vite'
-import { defineConfig } from 'vite-plus'
+import { defineConfig, loadEnv } from 'vite-plus'
 
 // Generated files and copies of other people's code stay as they are.
 const generated = [
@@ -12,15 +12,15 @@ const generated = [
   'src/domain/dim/vendor/{types,wishlist-file,wishlists}.ts',
 ]
 
-const securityHeaders = {
+const securityHeaders = (syncUrl = '') => ({
   'Content-Security-Policy': [
     "default-src 'self'",
     // The theme and the first data of a page are inline scripts.
     "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://www.bungie.net",
-    // Wishlists can be imported from any link.
-    "connect-src 'self' https:",
+    // Wishlists can be imported from any link. A web socket needs its address on its own.
+    `connect-src 'self' https: ${syncUrl} ${syncUrl.replace(/^http/, 'ws')}`.trim(),
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
@@ -28,7 +28,7 @@ const securityHeaders = {
   ].join('; '),
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-}
+})
 
 export default defineConfig(({ mode }) => ({
   server: { port: 3100 },
@@ -45,10 +45,14 @@ export default defineConfig(({ mode }) => ({
             pages: [{ path: '/' }],
           }),
           react({ compiler: true }),
-          nitro({ routeRules: { '/**': { headers: securityHeaders } } }),
+          nitro({
+            routeRules: {
+              '/**': { headers: securityHeaders(loadEnv(mode, import.meta.dirname).VITE_SYNC_URL) },
+            },
+          }),
         ],
   test: {
-    include: ['src/**/*.test.ts', 'pipeline/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'pipeline/**/*.test.ts', 'sync/**/*.test.ts'],
   },
   fmt: {
     printWidth: 100,

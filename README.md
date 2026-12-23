@@ -24,15 +24,17 @@ pnpm install
 pnpm dev        # http://localhost:3100
 ```
 
-| Command            | What it does                                                                                       |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| `pnpm check`       | Formatting, lint and types. `pnpm fix` repairs what it can                                         |
-| `pnpm test`        | Unit tests, including the dataset and DIM's own parser                                             |
-| `pnpm build`       | Production build                                                                                   |
-| `pnpm e2e`         | Browser tests against that build, on desktop and phone. A stand-in for GitHub runs along with them |
-| `pnpm data:fetch`  | Downloads Bungie's manifest if there is a new one                                                  |
-| `pnpm data:build`  | Builds and validates the weapon dataset                                                            |
-| `pnpm brand:build` | Builds the icon files and the picture for shared links from the logo                               |
+| Command            | What it does                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`       | Formatting, lint and types. `pnpm fix` repairs what it can                                                            |
+| `pnpm test`        | Unit tests, including the dataset and DIM's own parser                                                                |
+| `pnpm build`       | Production build                                                                                                      |
+| `pnpm build:e2e`   | The same for the browser tests, with the address of their sync server                                                 |
+| `pnpm e2e`         | Browser tests against that build, on desktop and phone. A stand-in for GitHub and the sync server run along with them |
+| `pnpm sync`        | The sync server for shared wishlists, on this computer. Its address belongs into `.env.local`, see `.env.example`     |
+| `pnpm data:fetch`  | Downloads Bungie's manifest if there is a new one                                                                     |
+| `pnpm data:build`  | Builds and validates the weapon dataset                                                                               |
+| `pnpm brand:build` | Builds the icon files and the picture for shared links from the logo                                                  |
 
 ## Structure
 
@@ -47,6 +49,7 @@ src/
   server/     signing in to GitHub and publishing
   ui/         theme and shared components
   routes/     addresses
+sync/         server for shared wishlists, a Cloudflare Worker
 e2e/          browser tests
 docs/         where the weapon data comes from, how stats are calculated, logo, settings of the repository
 ```

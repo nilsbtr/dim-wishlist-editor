@@ -1,5 +1,6 @@
 {
-  "include": ["src", "pipeline", "brand", "e2e", "vite.config.ts", "playwright.config.ts"],
+  "include": ["src", "sync", "pipeline", "brand", "e2e", "vite.config.ts", "playwright.config.ts"],
+  "exclude": ["sync/worker.ts"],
   "compilerOptions": {
     "target": "ES2024",
     "lib": ["ES2025", "DOM", "DOM.Iterable"],

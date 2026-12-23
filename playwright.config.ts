@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 import { CREDENTIALS, FAKE_GITHUB } from './e2e/fake-github.ts'
 
 const port = 3101
+const syncPort = 3103
 
 // Tests run against the production build, because that is what users get.
 export default defineConfig({
@@ -38,6 +39,17 @@ export default defineConfig({
     {
       command: 'node e2e/fake-github.ts',
       url: `${FAKE_GITHUB}/test-account`,
+      reuseExistingServer: false,
+    },
+    // The real sync server, on this computer. The address is built into the app by "build:e2e".
+    {
+      command: [
+        `wrangler dev --config sync/wrangler.jsonc --port ${syncPort}`,
+        `--var STORAGE:local --var ORIGINS:http://localhost:${port}`,
+        '--persist-to test-results/.wrangler --log-level warn --show-interactive-dev-session=false',
+      ].join(' '),
+      env: { WRANGLER_HIDE_BANNER: 'true' },
+      port: syncPort,
       reuseExistingServer: false,
     },
   ],

@@ -3,6 +3,7 @@ import { ToggleGroup } from '@base-ui/react/toggle-group'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { type KeyboardEvent, useId } from 'react'
 
+import { LIMITS } from '../../domain/sharing/limits.ts'
 import type { Roll } from '../../storage/db.ts'
 import { USAGES } from '../../ui/badge.tsx'
 import { cx } from '../../ui/classes.ts'
@@ -99,6 +100,7 @@ export function RollForm({ roll, onChange }: RollFormProps) {
         rows={1}
         onKeyDown={leaveField}
         placeholder="Notes, shown in DIM"
+        maxLength={LIMITS.notes}
         value={roll.notes}
         onChange={({ target }) => onChange({ notes: target.value }, `notes:${roll.id}`)}
         className={cx(

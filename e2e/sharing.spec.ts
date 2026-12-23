@@ -1,0 +1,376 @@
+import { type Browser, expect, type Page, test } from '@playwright/test'
+
+import {
+  exportList,
+  openWeapon,
+  perk,
+  pick,
+  rolls,
+  showRolls,
+  stored,
+  weaponLink,
+} from './steps.ts'
+
+const SERVER = 'http://localhost:3103'
+
+// The address of the server is built into the app, so there are two kinds of it to test.
+let canShare = false
+test.beforeAll(async ({ request }) => {
+  const response = await request.get('/')
+  canShare = (response.headers()['content-security-policy'] ?? '').includes('ws://localhost:3103')
+})
+
+const failOnError = (page: Page) =>
+  page.on('pageerror', (error) => {
+    throw error
+  })
+test.beforeEach(({ page }) => {
+  failOnError(page)
+})
+
+test.describe('with a server', () => {
+  test.beforeEach(() => test.skip(!canShare, 'built without the address of a server'))
+
+  test('two people work on the same weapon', async ({ page, browser }) => {
+    await openWeapon(page, 'Fatebringer', 'Fatebringer')
+    await pick(page, 'Trait 1', 'Osmosis')
+    const link = await share(page)
+    await expect(status(page)).toContainText('Only you are here. Everything is up to date.')
+    await page.keyboard.press('Escape')
+
+    // What somebody else gets to see before anything is added.
+    const other = await visit(browser, link)
+    await expect(other.getByRole('heading', { name: 'My wishlist' })).toBeVisible()
+    await expect(other.getByRole('main')).toContainText('1 roll on 1 weapon.')
+    await other.getByRole('button', { name: 'Open wishlist' }).click()
+    await expect(other).toHaveURL(/\/lists\/[\w-]+\?mine=true$/)
+    await expect(shareButton(page)).toHaveAccessibleName('Shared. 2 people are here.')
+    await expect(shareButton(other)).toHaveAccessibleName('Shared. 2 people are here.')
+
+    await weaponLink(other, 'Fatebringer').click()
+    await isPicked(other, 'Trait 1', 'Osmosis')
+    await pick(page, 'Trait 2', 'Firefly')
+    await isPicked(other, 'Trait 2', 'Firefly')
+    await pick(other, 'Barrel', 'Smallbore')
+    await isPicked(page, 'Barrel', 'Smallbore')
+
+    // Everybody takes back only what they did themselves.
+    await undo(page).click()
+    await isPicked(other, 'Trait 2', 'Firefly', false)
+    await isPicked(page, 'Barrel', 'Smallbore')
+    await undo(other).click()
+    await isPicked(page, 'Barrel', 'Smallbore', false)
+    await isPicked(page, 'Trait 1', 'Osmosis')
+    await expect(undo(other)).toBeDisabled()
+
+    // Texts and rolls arrive as well.
+    await other.getByRole('button', { name: 'More' }).click()
+    await other.getByRole('menuitem', { name: 'Edit details' }).click()
+    await other.getByRole('textbox', { name: 'Name' }).fill('Our wishlist')
+    await other.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('link', { name: 'Our wishlist' })).toBeVisible()
+    await showRolls(page)
+    await page.getByRole('button', { name: 'Add roll' }).click()
+    await pick(page, 'Trait 1', 'Explosive Payload')
+    await showRolls(other)
+    await expect(rolls(other)).toHaveCount(2)
+
+    // The link leads those who have the wishlist right to it.
+    const address = other.url()
+    await other.goto(link)
+    await expect(other).toHaveURL(new RegExp(new URL(address).pathname.split('/')[2]!))
+    await other.goto('/lists')
+    await expect(other.getByRole('article').getByText('Shared', { exact: true })).toBeVisible()
+    await expect(shareButton(page)).toHaveAccessibleName('Shared. Only you are here.')
+  })
+
+  test('changes without a connection arrive later', async ({ page, context, browser }) => {
+    await openWeapon(page, 'Fatebringer', 'Fatebringer')
+    await pick(page, 'Trait 1', 'Osmosis')
+    const other = await join(browser, await share(page))
+    await page.keyboard.press('Escape')
+    await weaponLink(other, 'Fatebringer').click()
+
+    await context.setOffline(true)
+    await expect(shareButton(page)).toHaveAccessibleName(/The server cannot be reached/)
+    await pick(page, 'Trait 2', 'Firefly')
+    await pick(other, 'Barrel', 'Smallbore')
+    await isPicked(other, 'Trait 2', 'Firefly', false)
+    await isPicked(page, 'Barrel', 'Smallbore', false)
+    await context.setOffline(false)
+    await isPicked(page, 'Barrel', 'Smallbore')
+    await isPicked(other, 'Trait 2', 'Firefly')
+    await expect(shareButton(page)).toHaveAccessibleName('Shared. 2 people are here.')
+
+    // What was not sent before the page was closed is sent by the next one.
+    await context.setOffline(true)
+    await pick(page, 'Magazine', 'Tactical Mag')
+    await expect.poll(() => waiting(page)).toBe(1)
+    const address = page.url()
+    await page.close()
+    await context.setOffline(false)
+    await isPicked(other, 'Magazine', 'Tactical Mag', false)
+    const next = await context.newPage()
+    await next.goto(address)
+    await isPicked(other, 'Magazine', 'Tactical Mag')
+    await expect.poll(() => waiting(next)).toBe(0)
+  })
+
+  test('the tabs of a browser share one connection', async ({ page, context, browser }) => {
+    await openWeapon(page, 'Fatebringer', 'Fatebringer')
+    await pick(page, 'Trait 1', 'Osmosis')
+    const link = await share(page)
+    await page.keyboard.press('Escape')
+    const tab = await context.newPage()
+    await tab.goto(page.url())
+    await expect(shareButton(tab)).toHaveAccessibleName('Shared. Only you are here.')
+    const other = await join(browser, link)
+    await expect(shareButton(tab)).toHaveAccessibleName('Shared. 2 people are here.')
+    await weaponLink(other, 'Fatebringer').click()
+
+    // The first tab talks to the server, also for the second one.
+    await pick(tab, 'Trait 2', 'Firefly')
+    await isPicked(other, 'Trait 2', 'Firefly')
+    await isPicked(page, 'Trait 2', 'Firefly')
+    // Once it is closed, the other one goes on.
+    await page.close()
+    await pick(other, 'Barrel', 'Smallbore')
+    await isPicked(tab, 'Barrel', 'Smallbore')
+    await pick(tab, 'Trait 1', 'Explosive Payload')
+    await isPicked(other, 'Trait 1', 'Explosive Payload')
+    await expect(shareButton(other)).toHaveAccessibleName('Shared. 2 people are here.')
+  })
+
+  test('a new link locks out those with the old one', async ({ page, browser }) => {
+    await openWeapon(page, 'Fatebringer', 'Fatebringer')
+    await pick(page, 'Trait 1', 'Osmosis')
+    const link = await share(page)
+    const other = await join(browser, link)
+    // Only whoever shared the wishlist can change that.
+    await shareButton(other).click()
+    await expect(field(other)).toHaveValue(link)
+    await expect(other.getByRole('button', { name: 'Stop sharing' })).toHaveCount(0)
+    await other.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: 'Replace link' }).click()
+    await expect(page.getByRole('dialog')).toContainText('The old link stops working.')
+    await page.getByRole('button', { name: 'Replace link' }).click()
+    await expect(field(page)).not.toHaveValue(link)
+    const next = await field(page).inputValue()
+    await expect(other.getByText('Sharing has ended.')).toBeVisible()
+    await expect(shareButton(other)).toHaveCount(0)
+    await expect(other.getByRole('table')).toContainText('Fatebringer')
+
+    await other.goto(link)
+    await expect(other.getByRole('heading', { name: 'This link no longer works' })).toBeVisible()
+    await other.goto(next)
+    await expect(other.getByRole('button', { name: 'Open wishlist' })).toBeVisible()
+  })
+
+  test('sharing can end', async ({ page, browser }) => {
+    await openWeapon(page, 'Fatebringer', 'Fatebringer')
+    await pick(page, 'Trait 1', 'Osmosis')
+    const link = await share(page)
+    const other = await join(browser, link)
+    await page.getByRole('button', { name: 'Stop sharing' }).click()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(field(page)).toHaveValue(link)
+    await page.getByRole('button', { name: 'Stop sharing' }).click()
+    await page.getByRole('button', { name: 'Stop sharing' }).click()
+    await expect(page.getByRole('button', { name: 'Create link' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(shareButton(page)).toHaveCount(0)
+    await expect(shareButton(other)).toHaveCount(0)
+
+    // Both go on with a copy of their own.
+    await pick(page, 'Trait 2', 'Firefly')
+    await weaponLink(other, 'Fatebringer').click()
+    await isPicked(other, 'Trait 1', 'Osmosis')
+    await isPicked(other, 'Trait 2', 'Firefly', false)
+    await other.goto(link)
+    await expect(other.getByRole('heading', { name: 'This link no longer works' })).toBeVisible()
+  })
+
+  test('a wishlist is shared from the list of all of them', async ({ page, browser }) => {
+    await openWeapon(page, 'Fatebringer', 'Fatebringer')
+    await pick(page, 'Trait 1', 'Osmosis')
+    await expect.poll(async () => JSON.stringify(await stored(page))).toContain('perks')
+    await page.goto('/lists')
+    await page.getByRole('button', { name: 'Actions for My wishlist' }).click()
+    await page.getByRole('menuitem', { name: 'Share' }).click()
+    await page.getByRole('button', { name: 'Create link' }).click()
+    await expect(status(page)).toContainText('Everything is up to date.')
+    const link = await field(page).inputValue()
+    await page.getByRole('button', { name: 'Done' }).click()
+    await expect(page.getByRole('article').getByText('Shared', { exact: true })).toBeVisible()
+    const other = await join(browser, link)
+    await expect(other.getByRole('table')).toContainText('Fatebringer')
+
+    // Deleting it only concerns this browser.
+    await page.getByRole('button', { name: 'Actions for My wishlist' }).click()
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+    await expect(page.getByRole('alertdialog')).toContainText('The others keep it')
+    await page.getByRole('button', { name: 'Delete wishlist' }).click()
+    await expect(page.getByRole('article')).toHaveCount(0)
+    await page.goto(link)
+    await expect(page.getByRole('button', { name: 'Open wishlist' })).toBeVisible()
+  })
+
+  test('a wishlist that is too large stays here', async ({ page }) => {
+    await page.goto('/lists')
+    await page.getByRole('button', { name: 'Import' }).first().click()
+    const notes = 'long '.repeat(2500)
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'long.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(
+        `title:Long notes\ndimwishlist:item=4184168210&perks=9999999#notes:${notes}\n`,
+      ),
+    })
+    await page.getByRole('button', { name: 'Add wishlist' }).click()
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Share' }).click()
+    await page.getByRole('button', { name: 'Create link' }).click()
+    await expect(page.getByRole('dialog')).toContainText('too large to share')
+    await expect(field(page)).toHaveCount(0)
+  })
+
+  test('says why changes do not arrive', async ({ page, browser }) => {
+    await openWeapon(page, 'Fatebringer', 'Fatebringer')
+    const link = await share(page)
+    let reason = 'too-large'
+    const other = await visit(browser, link)
+    await other.routeWebSocket(/\/lists\//, (route) => {
+      const server = route.connectToServer()
+      route.onMessage((message) => {
+        if (String(message).includes('"change"'))
+          route.send(JSON.stringify({ type: 'refused', reason, protocol: 1 }))
+        else server.send(message)
+      })
+    })
+    await other.getByRole('button', { name: 'Open wishlist' }).click()
+    await expect(shareButton(other)).toHaveAccessibleName('Shared. 2 people are here.')
+    await other.getByRole('searchbox').fill('Fatebringer')
+    await weaponLink(other, 'Fatebringer').first().click()
+    await pick(other, 'Trait 1', 'Osmosis')
+    await expect(shareButton(other)).toHaveAccessibleName(/too large to share/)
+    reason = 'paused'
+    await pick(other, 'Trait 2', 'Firefly')
+    await expect(shareButton(other)).toHaveAccessibleName(/has reached its limit for today/)
+    expect(await waiting(other)).toBe(2)
+  })
+
+  test('weapons of a newer version are kept', async ({ page, browser }) => {
+    await openWeapon(page, 'Fatebringer', 'Fatebringer')
+    await pick(page, 'Trait 1', 'Osmosis')
+    const other = await visit(browser, await share(page))
+    const roll = { id: 'new', verdict: 'good', usage: '', notes: '', perks: { 3: [1] } }
+    await other.routeWebSocket(/\/lists\//, (route) => {
+      const server = route.connectToServer()
+      server.onMessage((message) => {
+        route.send(message)
+        if (String(message).includes('"welcome"'))
+          route.send(
+            JSON.stringify({ type: 'sheets', version: 1, sheets: [{ weapon: 7, rolls: [roll] }] }),
+          )
+      })
+    })
+    await other.getByRole('button', { name: 'Open wishlist' }).click()
+    await expect(shareButton(other)).toHaveAccessibleName(/Reload the page to see 1 new weapon/)
+    await expect(weaponLink(other, 'Fatebringer')).toBeVisible()
+    await shareButton(other).click()
+    await expect(other.getByRole('button', { name: 'Reload', exact: true })).toBeVisible()
+    await other.keyboard.press('Escape')
+    // It is in the file for DIM, although nobody here knows its name.
+    expect(await exportList(other)).toContain('item=7&perks=1')
+    await other.goto('/lists')
+    await expect(other.getByRole('article')).toContainText('2 rolls on 2 weapons')
+  })
+
+  test('links and sites that the server does not know', async ({ page, request }) => {
+    for (const hash of ['', '#abc', `#${'a'.repeat(22)}.${'b'.repeat(43)}`]) {
+      await page.goto(`/join${hash}`)
+      await expect(page.getByRole('heading', { name: 'This link no longer works' })).toBeVisible()
+      await page.goto('/lists')
+    }
+    await page.route(`${SERVER}/**`, (route) => route.abort())
+    await page.goto(`/join#${'a'.repeat(22)}.${'b'.repeat(43)}`)
+    await expect(page.getByRole('heading', { name: 'The server cannot be reached' })).toBeVisible()
+    await page.unroute(`${SERVER}/**`)
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.getByRole('heading', { name: 'This link no longer works' })).toBeVisible()
+
+    const room = `${SERVER}/lists/${'a'.repeat(22)}`
+    for (const origin of ['https://example.com', undefined]) {
+      const answer = await request.post(room, {
+        ...(origin && { headers: { origin } }),
+        data: '{}',
+      })
+      expect(answer.status()).toBe(403)
+    }
+  })
+})
+
+test('without a server there is no trace of sharing', async ({ page }) => {
+  test.skip(canShare, 'built with the address of a server')
+  await openWeapon(page, 'Fatebringer', 'Fatebringer')
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit details' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Share' })).toHaveCount(0)
+  await page.goto('/lists')
+  await page.getByRole('button', { name: 'Actions for My wishlist' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit details' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Share' })).toHaveCount(0)
+  await page.goto('/join')
+  await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible()
+})
+
+const field = (page: Page) => page.getByRole('textbox', { name: 'Link to work on it together' })
+const status = (page: Page) => page.getByRole('dialog').getByRole('status')
+const shareButton = (page: Page) => page.getByRole('button', { name: /^Shared\./ })
+const undo = (page: Page) => page.getByRole('button', { name: 'Undo' })
+
+const isPicked = (page: Page, column: string, name: string, picked = true) =>
+  expect(perk(page, column, name)).toHaveAttribute('aria-pressed', String(picked))
+
+/** Shares the open wishlist. The window stays open. */
+async function share(page: Page) {
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Share' }).click()
+  await page.getByRole('button', { name: 'Create link' }).click()
+  await expect(status(page)).toContainText('Everything is up to date.')
+  return field(page).inputValue()
+}
+
+/** Somebody else with a browser of their own. */
+async function visit(browser: Browser, link: string) {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  failOnError(page)
+  await page.goto(link)
+  return page
+}
+
+async function join(browser: Browser, link: string) {
+  const page = await visit(browser, link)
+  await page.getByRole('button', { name: 'Open wishlist' }).click()
+  await expect(shareButton(page)).toHaveAccessibleName(/here\.$/)
+  return page
+}
+
+/** How many changes the browser still has to send. */
+const waiting = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const opening = indexedDB.open('dim-wishlist-editor')
+        opening.addEventListener('error', () => reject(opening.error))
+        opening.addEventListener('success', () => {
+          const counting = opening.result.transaction('outbox').objectStore('outbox').count()
+          counting.addEventListener('success', () => {
+            opening.result.close()
+            resolve(counting.result)
+          })
+        })
+      }),
+  )

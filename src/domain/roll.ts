@@ -209,11 +209,15 @@ export function placeGroups(armory: Armory, weapon: number, groups: number[][]):
   return Object.fromEntries(filled.map((group, index) => [sockets[index]!, group]))
 }
 
-/** True if the roll contains perks that this weapon does not have. */
+/**
+ * True if the roll contains perks that this weapon does not have. Nobody can tell for a weapon that
+ * only a newer version of the app knows.
+ */
 export const hasUnmatched = (
   armory: Armory,
   { weapon, perks }: Pick<RollContent, 'weapon' | 'perks'>,
 ) =>
+  armory.weapon(weapon) !== undefined &&
   chosenColumns(perks).some(([socket, hashes]) => {
     const column = armory.columns(weapon).find((entry) => entry.socket === socket)
     return !hashes.every((hash) => column?.options.some((option) => option.hashes.includes(hash)))

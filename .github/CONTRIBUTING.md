@@ -27,7 +27,7 @@ The weapon data is committed, so nothing has to be downloaded from Bungie. The [
 ## Before a pull request
 
 ```sh
-pnpm fix && pnpm check && pnpm test && pnpm build && pnpm e2e
+pnpm fix && pnpm check && pnpm test && pnpm build:e2e && pnpm e2e
 ```
 
 - One topic per pull request. For anything larger, open an issue first.
@@ -35,6 +35,7 @@ pnpm fix && pnpm check && pnpm test && pnpm build && pnpm e2e
 - New behavior comes with a test: next to the code for `src/domain` and `pipeline`, in `e2e/` for what a player does.
 - Pages work with the keyboard, on a phone, and in both themes. The accessibility tests cover part of it.
 - `src/domain` stays free of React and the browser.
+- App and sync server are deployed one after the other. If they could misunderstand each other, `PROTOCOL` in `src/domain/sharing/limits.ts` goes up.
 
 ## Weapon data
 

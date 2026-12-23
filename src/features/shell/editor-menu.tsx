@@ -1,8 +1,9 @@
 import { useNavigate } from '@tanstack/react-router'
-import { CopyPlus, Keyboard, Pencil } from 'lucide-react'
+import { CopyPlus, Keyboard, Pencil, Users } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 
 import { duplicateList, type ListSession } from '../../storage/session.ts'
+import { SYNC_URL } from '../../storage/sync-server.ts'
 import { Action, ActionMenu } from '../../ui/action-menu.tsx'
 import { Kbd } from '../../ui/surfaces.tsx'
 import { ThemeIcon, toggleTheme } from '../../ui/theme-switch.tsx'
@@ -11,8 +12,13 @@ import { DetailsDialog } from '../lists/details-dialog.tsx'
 import { ShortcutsDialog } from './shortcuts-dialog.tsx'
 import { useShortcut } from '../../ui/use-shortcut.ts'
 
+interface EditorMenuProps {
+  session: ListSession
+  onShare: () => void
+}
+
 /** Everything that is needed less often. */
-export function EditorMenu({ session }: { session: ListSession }) {
+export function EditorMenu({ session, onShare }: EditorMenuProps) {
   const { list } = useSyncExternalStore(session.subscribe, session.getState)
   const [editing, setEditing] = useState(false)
   const [helping, setHelping] = useState(false)
@@ -31,6 +37,11 @@ export function EditorMenu({ session }: { session: ListSession }) {
         <Action icon={Pencil} onClick={() => setEditing(true)}>
           Edit details
         </Action>
+        {SYNC_URL && (
+          <Action icon={Users} onClick={onShare}>
+            Share
+          </Action>
+        )}
         <Action
           icon={CopyPlus}
           onClick={() =>

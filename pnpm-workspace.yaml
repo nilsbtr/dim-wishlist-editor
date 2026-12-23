@@ -3,3 +3,8 @@
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vitest@*: 5.1.2
+
+# Both only check in their scripts that the program for this computer is there. It works without.
+allowBuilds:
+  esbuild: false
+  workerd: false

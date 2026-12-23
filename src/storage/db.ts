@@ -3,6 +3,7 @@ import { Dexie, type EntityTable, type Table } from 'dexie'
 import type { ExportOptions } from '../domain/dim/serialize.ts'
 import type { Roll } from '../domain/roll.ts'
 import type { Publication } from '../domain/publication.ts'
+import type { Change, Role } from '../domain/sharing/messages.ts'
 
 export type { Roll } from '../domain/roll.ts'
 
@@ -34,13 +35,38 @@ export interface SheetRecord {
   rolls: Roll[]
 }
 
+/** What this browser needs to keep a wishlist the same as on the sync server. */
+export interface Share {
+  list: string
+  /** Where the server keeps it. */
+  room: string
+  role: Role
+  /** Proves the role to the server. */
+  key: string
+  /** The key for others. It is the same as the own one, except for whoever shared the wishlist. */
+  link: string
+  /** This browser, for the server. */
+  client: string
+  /** The last version of the server that is in here. */
+  version: number
+}
+
+/** A change that the server has not confirmed yet. Later ones have higher numbers. */
+export type Waiting = Change & { list: string }
+type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never
+/** The database gives it its number. */
+export type NewChange = WithoutId<Change> & { list: string }
+
 class Database extends Dexie {
   lists!: EntityTable<Wishlist, 'id'>
   sheets!: Table<SheetRecord, [list: string, weapon: number]>
+  shares!: EntityTable<Share, 'list'>
+  outbox!: Table<Waiting, number, NewChange>
 
   constructor() {
     super('dim-wishlist-editor')
     this.version(1).stores({ lists: 'id, updatedAt', sheets: '[list+weapon], list' })
+    this.version(2).stores({ shares: 'list, room', outbox: '++id, list' })
   }
 }
 

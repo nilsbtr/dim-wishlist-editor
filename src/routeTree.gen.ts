@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as JoinRouteImport } from './routes/join'
 import { Route as ListsIndexRouteImport } from './routes/lists.index'
 import { Route as ListsListIdRouteImport } from './routes/lists.$listId'
 import { Route as AuthGithubIndexRouteImport } from './routes/auth.github.index'
@@ -20,6 +21,11 @@ import { Route as ListsListIdWeaponsWeaponRouteImport } from './routes/lists.$li
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinRoute = JoinRouteImport.update({
+  id: '/join',
+  path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ListsIndexRoute = ListsIndexRouteImport.update({
@@ -56,6 +62,7 @@ const ListsListIdWeaponsWeaponRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/join': typeof JoinRoute
   '/lists/$listId': typeof ListsListIdRouteWithChildren
   '/lists/': typeof ListsIndexRoute
   '/auth/github/callback': typeof AuthGithubCallbackRoute
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/join': typeof JoinRoute
   '/lists': typeof ListsIndexRoute
   '/auth/github/callback': typeof AuthGithubCallbackRoute
   '/auth/github': typeof AuthGithubIndexRoute
@@ -74,6 +82,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/join': typeof JoinRoute
   '/lists/$listId': typeof ListsListIdRouteWithChildren
   '/lists/': typeof ListsIndexRoute
   '/auth/github/callback': typeof AuthGithubCallbackRoute
@@ -85,6 +94,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/join'
     | '/lists/$listId'
     | '/lists/'
     | '/auth/github/callback'
@@ -94,6 +104,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/join'
     | '/lists'
     | '/auth/github/callback'
     | '/auth/github'
@@ -102,6 +113,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/join'
     | '/lists/$listId'
     | '/lists/'
     | '/auth/github/callback'
@@ -112,6 +124,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  JoinRoute: typeof JoinRoute
   ListsListIdRoute: typeof ListsListIdRouteWithChildren
   ListsIndexRoute: typeof ListsIndexRoute
   AuthGithubCallbackRoute: typeof AuthGithubCallbackRoute
@@ -125,6 +138,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join': {
+      id: '/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lists/': {
@@ -188,6 +208,7 @@ const ListsListIdRouteWithChildren = ListsListIdRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  JoinRoute: JoinRoute,
   ListsListIdRoute: ListsListIdRouteWithChildren,
   ListsIndexRoute: ListsIndexRoute,
   AuthGithubCallbackRoute: AuthGithubCallbackRoute,
